@@ -28,7 +28,7 @@ onAuthStateChanged(auth, async (user) => {
 });
 
 function gate(text, withLogin) {
-  clear(root).append(h('div', { class: 'ad-center' },
+  clear(root).append(h('div', { class: 'dsh-center' },
     h('div', { html: logoSvg(72, true) }), h('h1', {}, 'Sport+ Admin'), h('p', { style: { color: 'var(--muted)' } }, text),
     withLogin ? h('a', { class: 'sp-btn primary', href: '/app/' }, 'Vai all’accesso') : null));
 }
@@ -62,14 +62,14 @@ async function commit(ops, audit) {
 
 // ── Interfaccia ─────────────────────────────────────────────
 function render() {
-  const nav = h('nav', { class: 'ad-nav sp-card', 'aria-label': 'Sezioni admin' },
+  const nav = h('nav', { class: 'dsh-nav sp-card', 'aria-label': 'Sezioni admin' },
     h('div', { class: 'brand' }, h('span', { html: logoSvg(26) }), 'Sport+ Admin'),
     [['utenti', 'Utenti e abbonamenti'], ['admin', 'Admin e collaboratori'], ['registro', 'Registro attività']].map(([id, label]) =>
       h('button', { 'aria-current': S.view === id ? 'page' : false, onclick: () => { S.view = id; render(); } }, label)),
     h('a', { href: '/app/' }, 'Apri l’app'),
     h('button', { onclick: () => auth.signOut() }, 'Esci'),
     h('div', { class: 'me' }, S.me));
-  const main = h('main', { class: 'ad-main' });
+  const main = h('main', { class: 'dsh-main' });
   try {
     if (S.view === 'utenti') renderUsers(main);
     if (S.view === 'admin') renderAdmins(main);
@@ -79,7 +79,7 @@ function render() {
     clear(main).append(h('div', { class: 'sp-note err' }, 'Errore nella dashboard: ' + (e && e.message ? e.message : String(e))));
     console.error(e);
   }
-  clear(root).append(h('div', { class: 'ad-page' }, nav, main));
+  clear(root).append(h('div', { class: 'dsh-page' }, nav, main));
 }
 
 function renderUsers(main) {
@@ -89,9 +89,9 @@ function renderUsers(main) {
   const cash = S.payments.reduce((t, p) => t + (Number(p.amount) || 0), 0);
 
   main.append(
-    h('div', { class: 'ad-head' }, h('h1', {}, 'Utenti e abbonamenti'),
+    h('div', { class: 'dsh-head' }, h('h1', {}, 'Utenti e abbonamenti'),
       h('button', { class: 'sp-btn primary', onclick: () => openForm('new') }, '+ Abilita email')),
-    h('div', { class: 'ad-kpis' },
+    h('div', { class: 'dsh-kpis' },
       kpi('Abbonati attivi', count('active') + count('soon'), `su ${rows.length} registrati`, 'var(--over)'),
       kpi('In scadenza (7 giorni)', count('soon'), 'da contattare', 'var(--warn)'),
       kpi('Scaduti o sospesi', count('expired') + count('suspended'), 'accesso bloccato', 'var(--under)'),
@@ -107,9 +107,9 @@ function renderUsers(main) {
   const search = h('input', { class: 'sp-input', type: 'search', placeholder: 'Cerca per email', value: S.search, 'aria-label': 'Cerca per email',
     oninput: (e) => { S.search = e.target.value; const pos = e.target.selectionStart; render(); const el = $('input[type=search]'); el.focus(); el.setSelectionRange(pos, pos); } });
   const chips = [['tutti', 'Tutti'], ['attivi', 'Attivi'], ['scadenza', 'In scadenza'], ['bloccati', 'Scaduti / sospesi']].map(([id, l]) =>
-    h('button', { class: 'ad-chip', 'aria-pressed': String(S.filter === id), onclick: () => { S.filter = id; render(); } }, l));
+    h('button', { class: 'dsh-chip', 'aria-pressed': String(S.filter === id), onclick: () => { S.filter = id; render(); } }, l));
 
-  const body = filtered.length ? h('div', { class: 'ad-tablewrap' }, h('table', { class: 'ad-table' },
+  const body = filtered.length ? h('div', { class: 'dsh-tablewrap' }, h('table', { class: 'dsh-table' },
     h('thead', {}, h('tr', {}, ['Email', 'Piano', 'Scadenza', 'Stato', 'Ultimo importo', 'Azioni'].map((t) => h('th', {}, t)))),
     h('tbody', {}, filtered.map((r) => h('tr', {},
       h('td', { class: 'em' }, r.id),
@@ -117,7 +117,7 @@ function renderUsers(main) {
       h('td', {}, r.expiresAt ? formatDay(lastDayFromExpiresAt(r.expiresAt)) : '—'),
       h('td', {}, h('span', { class: `sp-pill ${r.st.key}` }, r.st.label)),
       h('td', {}, r.amount != null ? `${fmtEuro(r.amount)}${r.method ? ' · ' + r.method : ''}` : '—'),
-      h('td', {}, h('div', { class: 'ad-actions' },
+      h('td', {}, h('div', { class: 'dsh-actions' },
         h('button', { class: 'sp-btn sm ok', onclick: () => openForm('renew', r) }, 'Rinnova'),
         h('button', { class: 'sp-btn sm', onclick: () => openForm('edit', r) }, 'Modifica'),
         h('a', { class: 'sp-btn sm', href: reminderMail(r) }, 'Email'),
@@ -125,13 +125,13 @@ function renderUsers(main) {
           ? h('button', { class: 'sp-btn sm warn', onclick: () => setStatus(r, 'active') }, 'Riattiva')
           : h('button', { class: 'sp-btn sm danger', onclick: () => setStatus(r, 'suspended') }, 'Sospendi'),
         h('button', { class: 'sp-btn sm danger', 'aria-label': `Elimina ${r.id}`, onclick: () => removeSub(r) }, 'Elimina'))))))))
-    : h('div', { class: 'ad-empty' }, rows.length ? 'Nessun utente corrisponde ai filtri.' : 'Nessun utente ancora: premi "+ Abilita email".');
+    : h('div', { class: 'dsh-empty' }, rows.length ? 'Nessun utente corrisponde ai filtri.' : 'Nessun utente ancora: premi "+ Abilita email".');
 
-  main.append(h('section', { class: 'ad-panel sp-card' }, h('div', { class: 'ad-tools' }, search, chips), body));
+  main.append(h('section', { class: 'dsh-panel sp-card' }, h('div', { class: 'dsh-tools' }, search, chips), body));
 }
 
 function kpi(l, v, s, color) {
-  return h('div', { class: 'ad-kpi sp-card' }, h('span', { class: 'l' }, l), h('span', { class: 'v', style: { color } }, String(v)), h('span', { class: 's' }, s));
+  return h('div', { class: 'dsh-kpi sp-card' }, h('span', { class: 'l' }, l), h('span', { class: 'v', style: { color } }, String(v)), h('span', { class: 's' }, s));
 }
 
 function reminderMail(r) {
@@ -161,7 +161,7 @@ function openForm(mode, r) {
   const method = h('select', { class: 'sp-input' }, ['Bonifico', 'PayPal', 'Contanti', 'Altro'].map((m) => h('option', { selected: r?.method === m }, m)));
   const note = h('input', { class: 'sp-input', type: 'text', maxlength: '500', value: r?.note || '', placeholder: 'Facoltativa' });
   const pay = h('input', { type: 'checkbox', checked: mode !== 'edit' });
-  const calc = h('div', { class: 'ad-calc' });
+  const calc = h('div', { class: 'dsh-calc' });
   const msg = h('div', { class: 'sp-hidden', role: 'alert' });
   const endWrap = h('label', { class: 'sp-field' }, 'Ultimo giorno valido', endIn);
 
@@ -216,14 +216,14 @@ function openForm(mode, r) {
 
   const { close } = modal(h('div', {},
     h('h2', {}, { new: 'Abilita nuova email', renew: `Rinnova ${r?.id}`, edit: `Modifica ${r?.id}` }[mode]),
-    mode === 'renew' ? h('p', { class: 'ad-calc', style: { color: 'var(--muted)' } }, 'Il nuovo periodo parte dal giorno dopo la scadenza attuale: non si perdono giorni.') : null,
+    mode === 'renew' ? h('p', { class: 'dsh-calc', style: { color: 'var(--muted)' } }, 'Il nuovo periodo parte dal giorno dopo la scadenza attuale: non si perdono giorni.') : null,
     h('label', { class: 'sp-field' }, 'Email dell’utente', email),
     h('label', { class: 'sp-field' }, 'Piano', plan),
-    h('div', { class: 'ad-grid2' }, h('label', { class: 'sp-field' }, 'Inizio', startIn), endWrap),
+    h('div', { class: 'dsh-grid2' }, h('label', { class: 'sp-field' }, 'Inizio', startIn), endWrap),
     calc,
-    h('div', { class: 'ad-grid2' }, h('label', { class: 'sp-field' }, 'Importo incassato (€)', amount), h('label', { class: 'sp-field' }, 'Metodo', method)),
+    h('div', { class: 'dsh-grid2' }, h('label', { class: 'sp-field' }, 'Importo incassato (€)', amount), h('label', { class: 'sp-field' }, 'Metodo', method)),
     h('label', { class: 'sp-field' }, 'Nota', note),
-    h('label', { class: 'ad-check' }, pay, 'Registra questo importo negli incassi'),
+    h('label', { class: 'dsh-check' }, pay, 'Registra questo importo negli incassi'),
     msg,
     h('div', { class: 'btns' }, h('button', { class: 'sp-btn', onclick: () => close() }, 'Annulla'), save)));
   update();
@@ -265,11 +265,11 @@ function renderAdmins(main) {
     catch { toast('Operazione non riuscita.'); }
   } }, 'Aggiungi admin');
 
-  main.append(h('div', { class: 'ad-head' }, h('h1', {}, 'Admin e collaboratori')),
-    h('section', { class: 'ad-panel sp-card' },
+  main.append(h('div', { class: 'dsh-head' }, h('h1', {}, 'Admin e collaboratori')),
+    h('section', { class: 'dsh-panel sp-card' },
       h('p', { style: { margin: 0, color: 'var(--muted)', fontSize: '13px' } }, 'Tutti gli admin hanno gli stessi poteri. Entrano con "Accedi con Google" usando questa email e non hanno bisogno di abbonamento.'),
-      h('div', { class: 'ad-tools' }, email, add),
-      h('div', { class: 'ad-list' }, S.admins.map((a) => h('div', { class: 'row' },
+      h('div', { class: 'dsh-tools' }, email, add),
+      h('div', { class: 'dsh-list' }, S.admins.map((a) => h('div', { class: 'row' },
         h('span', {}, a, a === S.me ? h('span', { style: { color: 'var(--muted-2)' } }, ' (tu)') : null),
         a === S.me ? h('span') : h('button', { class: 'sp-btn sm danger', onclick: async () => {
           if (!(await confirmBox(`Togliere ${a} dagli admin?`, 'Perderà subito l’accesso alla dashboard.', 'Togli'))) return;
@@ -279,18 +279,18 @@ function renderAdmins(main) {
 }
 
 function renderLog(main) {
-  main.append(h('div', { class: 'ad-head' }, h('h1', {}, 'Registro attività')),
-    h('section', { class: 'ad-panel sp-card' },
-      S.log.length ? S.log.map((l) => h('div', { class: 'ad-log' }, h('time', {}, fmtDateTime(l.at)), ` · ${l.by} · ${l.action} · ${l.target}${l.details ? ' · ' + l.details : ''}`))
-        : h('div', { class: 'ad-empty' }, 'Ancora nessuna attività.'),
+  main.append(h('div', { class: 'dsh-head' }, h('h1', {}, 'Registro attività')),
+    h('section', { class: 'dsh-panel sp-card' },
+      S.log.length ? S.log.map((l) => h('div', { class: 'dsh-log' }, h('time', {}, fmtDateTime(l.at)), ` · ${l.by} · ${l.action} · ${l.target}${l.details ? ' · ' + l.details : ''}`))
+        : h('div', { class: 'dsh-empty' }, 'Ancora nessuna attività.'),
       h('p', { style: { margin: 0, color: 'var(--muted-2)', fontSize: '12px' } }, 'Ultime 40 operazioni. Il registro non si può modificare né cancellare.')));
 }
 
 // ── Finestre ────────────────────────────────────────────────
 function modal(content, onClose) {
   const prev = document.activeElement;
-  const overlay = h('div', { class: 'ad-modal', onclick: (e) => { if (e.target === overlay) close(); } },
-    h('div', { class: 'ad-dialog', role: 'dialog', 'aria-modal': 'true' }, content));
+  const overlay = h('div', { class: 'dsh-modal', onclick: (e) => { if (e.target === overlay) close(); } },
+    h('div', { class: 'dsh-dialog', role: 'dialog', 'aria-modal': 'true' }, content));
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   function close() { overlay.remove(); document.removeEventListener('keydown', onKey); prev?.focus?.(); onClose?.(); }
   document.addEventListener('keydown', onKey);
