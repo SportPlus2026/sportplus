@@ -115,6 +115,15 @@ def norm_cdf(x: float) -> float:
     y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * math.exp(-z * z)
     return 0.5 * (1 + (y if x >= 0 else -y))
 
+# Calibrazione stimata con il test sul passato (pipeline/backtest.py, 8 dic 2026):
+# 25.600 casi reali, stimata sulla prima metà della stagione e verificata sulla
+# seconda. Il modello grezzo era troppo sicuro sugli estremi (diceva 74%, era 67%).
+# p_calibrata = 0,5 + 0,8 × (p − 0,5) − 0,01  → Brier sui dati nuovi 0,2321 → 0,2311.
+CAL_K, CAL_C = 0.8, -0.01
+
+def calibrate(p: float) -> float:
+    return min(0.99, max(0.01, 0.5 + CAL_K * (p - 0.5) + CAL_C))
+
 def p_over_model(recent: list[float], line: float, projection: float, base: float, sd: float) -> float | None:
     """Probabilità dell'Over secondo il modello: ultime 20 partite riscalate per
     stasera (× proiezione/base) contate sulla linea, fuse con la curva normale
@@ -125,7 +134,7 @@ def p_over_model(recent: list[float], line: float, projection: float, base: floa
     scale = projection / base if base else 1.0
     over = sum(1 for v in last if v * scale > line)
     p_norm = 1 - norm_cdf((line - projection) / sd)
-    return (over + 6 * p_norm) / (len(last) + 6)
+    return calibrate((over + 6 * p_norm) / (len(last) + 6))
 
 def p_over_final(p_model: float | None, market: dict | None, line: float,
                  p_model_at_market_line: float | None = None) -> dict:

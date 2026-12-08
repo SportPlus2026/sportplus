@@ -11,6 +11,10 @@ export function normCdf(x) {
 
 const clip = (p) => Math.min(0.99, Math.max(0.01, p));
 
+// Calibrazione dal test sul passato (vedi model.py): p → 0,5 + 0,8 × (p − 0,5) − 0,01
+export const CAL_K = 0.8, CAL_C = -0.01;
+export const calibrate = (p) => clip(0.5 + CAL_K * (p - 0.5) + CAL_C);
+
 // Probabilità dell'Over secondo il modello: ultime 20 partite riscalate per
 // stasera (× proiezione/base) contate sulla linea, fuse con la curva normale
 // (media = proiezione) che pesa come 6 partite.
@@ -20,7 +24,7 @@ export function pOverModel(recent, line, projection, base, sd) {
   const scale = base ? projection / base : 1;
   const over = last.filter((v) => v * scale > line).length;
   const pNorm = 1 - normCdf((line - projection) / sd);
-  return (over + 6 * pNorm) / (last.length + 6);
+  return calibrate((over + 6 * pNorm) / (last.length + 6));
 }
 
 // 35% modello + 65% mercato DraftKings senza margine; se la linea è diversa da

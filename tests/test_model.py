@@ -91,7 +91,8 @@ class TestProiezione(unittest.TestCase):
 class TestProbabilita(unittest.TestCase):
     def test_simmetria_giocatore_costante(self):
         recent = [20.0] * 20
-        self.assertEqual(M.p_over_model(recent, 19.5, 20, 20, 4.47), (20 + 6 * (1 - M.norm_cdf(-0.5 / 4.47))) / 26)
+        raw = (20 + 6 * (1 - M.norm_cdf(-0.5 / 4.47))) / 26
+        self.assertAlmostEqual(M.p_over_model(recent, 19.5, 20, 20, 4.47), 0.5 + 0.8 * (raw - 0.5) - 0.01)
         self.assertLess(M.p_over_model(recent, 20.5, 20, 20, 4.47), 0.5)
 
     def test_monotona_rispetto_alla_linea(self):
@@ -122,6 +123,18 @@ class TestProbabilita(unittest.TestCase):
         self.assertEqual(M.min_odds(0.58), 1.72)
         self.assertAlmostEqual(M.ev(0.58, 1.85), 0.073)
         self.assertAlmostEqual(M.ev(0.5, 2.0), 0.0)
+
+class TestCalibrazione(unittest.TestCase):
+    def test_valori(self):
+        self.assertAlmostEqual(M.calibrate(0.5), 0.49)
+        self.assertAlmostEqual(M.calibrate(0.75), 0.69)
+        self.assertEqual(M.calibrate(2.0), 0.99)
+        self.assertEqual(M.calibrate(-1.0), 0.01)
+
+    def test_mantiene_l_ordine(self):
+        ps = [i / 100 for i in range(101)]
+        cs = [M.calibrate(p) for p in ps]
+        self.assertTrue(all(a <= b for a, b in zip(cs, cs[1:])))
 
 class TestStella(unittest.TestCase):
     OK = dict(p=0.60, hasDK=True, odds=1.85, projection=26.4, line=24.5, l10=0.7, season=0.62, dvpRank=27, status='Active', games=29)

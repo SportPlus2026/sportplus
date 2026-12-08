@@ -62,20 +62,21 @@ def build_player(player: dict, games: list[dict], *, season_games: list[dict], q
         line = dk['line'] if dk else estimate_line(proj['projection'])
         p_model = M.p_over_model(vals, line, proj['projection'], proj['base'], proj['sd'])
         fin = M.p_over_final(p_model, dk, line, p_model)
+        p_fin = _r(fin['p'])  # tutti i numeri mostrati partono dalla stessa probabilità arrotondata
         season_vals = M.series(season_games, mk) if mk not in Q1 else vals
         h2h_vals = M.series(career_vs_opp or [g for g in games if g.get('oppId') == opp_id], mk) if mk not in Q1 else []
         rates = {f'L{n}': M.hit_rate(vals, line, n) for n in (5, 10, 20, 30, 50)}
         rates['season'] = M.hit_rate(season_vals, line)
         rates['h2h'] = M.hit_rate(h2h_vals, line)
-        star_in = {'p': fin['p'], 'hasDK': bool(dk), 'odds': dk['over'] if dk else None, 'projection': proj['projection'],
+        star_in = {'p': p_fin, 'hasDK': bool(dk), 'odds': dk['over'] if dk else None, 'projection': proj['projection'],
                    'line': line, 'l10': rates['L10'], 'season': rates['season'], 'dvpRank': d['rank'] if d else None,
                    'status': status, 'games': out['gamesSeason']}
         fails = M.star_fails(star_in)
         out['markets'][mk] = {
             'projection': proj['projection'], 'base': proj['base'], 'sd': proj['sd'], 'seasonAvg': proj['seasonAvg'],
             'factors': proj['factors'], 'line': line, 'lineSource': 'dk' if dk else 'stima', 'dk': dk,
-            'pModel': _r(p_model), 'p': _r(fin['p']), 'pMarket': _r(fin.get('pMarket')),
-            'minOdds': M.min_odds(fin['p']), 'ev': _r(M.ev(fin['p'], dk['over'])) if dk else None,
+            'pModel': _r(p_model), 'p': p_fin, 'pMarket': _r(fin.get('pMarket')),
+            'minOdds': M.min_odds(p_fin), 'ev': _r(M.ev(p_fin, dk['over'])) if dk else None,
             'rates': {k: _r(v) for k, v in rates.items()}, 'h2hGames': len(h2h_vals),
             'dvp': {k: v for k, v in d.items() if k != 'factor'} if d else None,
             'star': not fails, 'starFails': fails,
