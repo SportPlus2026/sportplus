@@ -375,7 +375,10 @@ def main():
             store.write(og, 'out', 'game_' + og['game']['id'] + '.json')
     else:
         write_firestore(day_doc, out_games, verification)
-        settle_open_bets(archive)
+        try:
+            settle_open_bets(archive)
+        except Exception as e:  # i dati del giorno sono già scritti: la chiusura riprova al giro dopo
+            print(f'ATTENZIONE chiusura giocate non riuscita, riprovo al prossimo giro: {str(e)[:200]}', flush=True)
     print(f"fatto in {time.time() - t0:.0f}s: {len(out_games)} partite, {len(day_doc['picks'])} stelle, "
           f"{STATS['requests']} richieste, {STATS['errors']} errori", flush=True)
 
