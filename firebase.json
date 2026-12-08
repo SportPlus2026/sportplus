@@ -11,16 +11,7 @@
     ],
     "headers": [
       {
-        "source": "**/*.@(js|css|html|webmanifest)",
-        "headers": [
-          {
-            "key": "Cache-Control",
-            "value": "no-cache"
-          }
-        ]
-      },
-      {
-        "source": "/sw.js",
+        "source": "**",
         "headers": [
           {
             "key": "Cache-Control",

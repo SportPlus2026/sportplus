@@ -117,6 +117,9 @@ with sync_playwright() as pw:
     p.wait_for_selector('text=Julian Champagnie')
     check('home: Over consigliati reali (4)', p.locator('.vw-pick').count() == 4, p.locator('.vw-pick').count())
     check('home: data della giornata', p.is_visible('text=mar 8 dic · Oggi'))
+    # lo stile delle schermate deve esserci davvero (bug del telefono con pagina in cache)
+    check('home: stile delle schede applicato', p.evaluate("getComputedStyle(document.querySelector('.vw-pick')).display") == 'flex'
+          and p.evaluate("getComputedStyle(document.querySelector('.vw-date button')).backgroundColor") in ('rgba(0, 0, 0, 0)', 'transparent'))
     check('home: assenze importanti', p.locator('.vw-abs').count() >= 1)
     p.screenshot(path='/tmp/ui-home-real.png', full_page=True)
     # scheda giocatore dalla Home: stessa probabilità del server

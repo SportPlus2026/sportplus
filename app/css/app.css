@@ -1,3 +1,4 @@
+@import url('/css/views.css');
 /* Schermate dell'app (telefono prima di tutto) */
 .ap-center { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px; }
 

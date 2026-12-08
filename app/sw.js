@@ -1,7 +1,7 @@
 // Service worker di Sport+: l'app si apre anche con rete assente o lenta.
 // Tutto si chiede prima alla rete (sempre aggiornato); se manca la rete
 // si usa la copia salvata.
-const VERSION = 'sp-v2';
+const VERSION = 'sp-v3';
 const SHELL = [
   '/app/', '/css/sp.css', '/css/app.css', '/js/app.js', '/js/fb.js', '/js/session.js',
   '/js/lib/dom.js', '/js/lib/calc.js', '/js/lib/props.js', '/js/nba.js', '/js/screens.js', '/js/lines.js', '/css/views.css', '/js/lib/access.js', '/js/lib/subscription.js', '/firebase-config.js',
