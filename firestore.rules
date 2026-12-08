@@ -1,0 +1,158 @@
+rules_version = '2';
+
+// ─────────────────────────────────────────────────────────────
+// Sport+ — regole di sicurezza Firestore
+//
+// Principi:
+// - Nessun dato è leggibile senza login.
+// - I dati sportivi (tabellone, linee, suggerimenti) si leggono
+//   solo con abbonamento attivo e non scaduto, oppure da admin.
+// - L'abbonamento è legato all'EMAIL (minuscola) e vale solo se
+//   l'email è verificata (Google la verifica sempre; con email e
+//   password serve il link di verifica). Così nessuno può
+//   registrarsi con l'email di un altro abbonato.
+// - I dati sportivi li scrivono solo i server (Admin SDK, che
+//   non passa da queste regole). I client non possono scriverli.
+// - Gli admin hanno tutti gli stessi poteri, compreso aggiungere
+//   altri admin. Ogni azione admin lascia una riga nel registro.
+// ─────────────────────────────────────────────────────────────
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Funzioni di supporto ────────────────────────────────
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function verifiedEmail() {
+      return signedIn()
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
+    }
+
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isAdmin() {
+      return verifiedEmail()
+        && exists(/databases/$(database)/documents/admins/$(myEmail()));
+    }
+
+    function subPath() {
+      return /databases/$(database)/documents/subscriptions/$(myEmail());
+    }
+
+    // Abbonamento attivo: esiste, non è sospeso, non è scaduto.
+    function hasActiveSub() {
+      return verifiedEmail()
+        && exists(subPath())
+        && get(subPath()).data.status == 'active'
+        && get(subPath()).data.expiresAt > request.time;
+    }
+
+    function canUseApp() {
+      return hasActiveSub() || isAdmin();
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // Controllo dei campi di un abbonamento scritto da un admin.
+    function validSubscription(d) {
+      return d.keys().hasOnly(['email', 'plan', 'startAt', 'expiresAt', 'status',
+                               'amount', 'method', 'note', 'updatedAt', 'updatedBy'])
+        && d.email is string && d.email == d.email.lower()
+        && d.plan in ['mensile', 'trimestrale', 'semestrale', 'annuale', 'personalizzato']
+        && d.startAt is timestamp
+        && d.expiresAt is timestamp
+        && d.expiresAt > d.startAt
+        && d.status in ['active', 'suspended']
+        && (!('amount' in d) || d.amount is number)
+        && (!('method' in d) || d.method is string)
+        && (!('note' in d) || (d.note is string && d.note.size() <= 500))
+        && d.updatedBy == myEmail()
+        && d.updatedAt == request.time;
+    }
+
+    // ── Admin ───────────────────────────────────────────────
+    // Il primo admin si crea a mano dalla console Firebase.
+    match /admins/{email} {
+      allow read: if isAdmin() || (verifiedEmail() && email == myEmail());
+      allow create: if isAdmin()
+        && email == email.lower()
+        && request.resource.data.keys().hasOnly(['addedBy', 'addedAt'])
+        && request.resource.data.addedBy == myEmail()
+        && request.resource.data.addedAt == request.time;
+      // Un admin non può togliere se stesso (evita di restare senza admin).
+      allow delete: if isAdmin() && email != myEmail();
+      allow update: if false;
+    }
+
+    // ── Abbonamenti (chiave = email minuscola) ──────────────
+    match /subscriptions/{email} {
+      allow read: if isAdmin() || (verifiedEmail() && email == myEmail());
+      allow create, update: if isAdmin()
+        && email == email.lower()
+        && request.resource.data.email == email
+        && validSubscription(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // ── Registro attività admin (solo aggiunta) ─────────────
+    match /auditLog/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['by', 'at', 'action', 'target', 'details'])
+        && request.resource.data.by == myEmail()
+        && request.resource.data.at == request.time
+        && request.resource.data.action is string
+        && request.resource.data.target is string;
+      allow update, delete: if false;
+    }
+
+    // ── Profilo e dati personali dell'utente ────────────────
+    // Il proprietario legge sempre i suoi dati (anche da scaduto,
+    // così ritrova lo storico al rinnovo); scrive solo se può usare l'app.
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && canUseApp()
+        && request.resource.data.keys().hasOnly(['email', 'sites', 'lastSite', 'lastStake',
+              'bankrollStart', 'sessionId', 'notify', 'updatedAt'])
+        && (!('sites' in request.resource.data)
+            || (request.resource.data.sites is list && request.resource.data.sites.size() <= 12));
+      allow delete: if false;
+
+      // Token per le notifiche push di questo utente.
+      match /pushTokens/{token} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && canUseApp();
+      }
+
+      // Giocate, selezioni, linee e quote personali.
+      match /{coll}/{docId} {
+        allow read: if isOwner(uid) && coll in ['bets', 'lines'];
+        allow create, update, delete: if isOwner(uid) && canUseApp() && coll in ['bets', 'lines'];
+      }
+    }
+
+    // ── Dati sportivi (scritti solo dai server) ─────────────
+    match /sports/{document=**} {
+      allow read: if canUseApp();
+      allow write: if false;
+    }
+
+    // ── Configurazione (piani e prezzi indicativi) ──────────
+    match /config/{doc} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Tutto il resto è chiuso.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

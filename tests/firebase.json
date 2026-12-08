@@ -1,0 +1,12 @@
+{
+  "firestore": { "rules": "../firestore.rules", "indexes": "../firestore.indexes.json" },
+  "hosting": {
+    "public": "../app",
+    "ignore": ["**/.*", "**/*.test.*"],
+    "headers": [
+      { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+      { "source": "**/*.@(js|css)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }] }
+    ]
+  },
+  "emulators": { "firestore": { "port": 8080 }, "singleProjectMode": true }
+}
