@@ -70,9 +70,15 @@ function render() {
     h('button', { onclick: () => auth.signOut() }, 'Esci'),
     h('div', { class: 'me' }, S.me));
   const main = h('main', { class: 'ad-main' });
-  if (S.view === 'utenti') renderUsers(main);
-  if (S.view === 'admin') renderAdmins(main);
-  if (S.view === 'registro') renderLog(main);
+  try {
+    if (S.view === 'utenti') renderUsers(main);
+    if (S.view === 'admin') renderAdmins(main);
+    if (S.view === 'registro') renderLog(main);
+  } catch (e) {
+    // Se qualcosa va storto lo mostriamo, invece di lasciare la pagina vuota.
+    clear(main).append(h('div', { class: 'sp-note err' }, 'Errore nella dashboard: ' + (e && e.message ? e.message : String(e))));
+    console.error(e);
+  }
   clear(root).append(h('div', { class: 'ad-page' }, nav, main));
 }
 
