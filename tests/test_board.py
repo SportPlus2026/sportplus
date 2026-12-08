@@ -86,15 +86,32 @@ class TestTabellone(unittest.TestCase):
         self.assertFalse(B.rotation([]))
 
 class TestAssenze(unittest.TestCase):
-    def test_effetto(self):
-        def p(pid, pts):
-            return {'id': pid, 'team': 'A', **{k: 0.0 for k in S.STATS}, 'pts': pts}
-        games = [{'id': str(i), 'date': '2026-12-01', 'teams': {'A': {}, 'Z': {}},
-                  'players': [p('star', 30), p('b', 20), p('c', 50)]} for i in range(4)]
-        eff = B.team_absence(games, 'A', {'star'})
-        # liberati 30 punti, il resto della squadra ne fa 70 → 30/70 × peso 1
-        self.assertAlmostEqual(eff['pts'], 30 / 70)
-        self.assertEqual(B.team_absence(games, 'A', set()), {})
+    @staticmethod
+    def arch(n, roster):
+        """n partite (la più recente per prima) con roster = {id: (punti, minuti, giocate)}"""
+        games = []
+        for i in range(n):
+            players = []
+            for pid, (pts, mins, played) in roster.items():
+                if i < played:  # ha giocato le ultime `played` partite
+                    players.append({'id': pid, 'team': 'A', 'min': mins, **{k: 0.0 for k in S.STATS}, 'pts': pts})
+            games.append({'id': str(i), 'date': f'2026-12-{28 - i:02d}', 'teams': {'A': {}, 'Z': {}}, 'players': players})
+        return games
+
+    def test_assenza_nuova_conta(self):
+        g = self.arch(10, {'star': (30, 34, 10), 'b': (20, 30, 10), 'c': (50, 30, 10)})
+        eff = B.team_absence(g, 'A', {'star'})
+        self.assertAlmostEqual(eff['pts'], 30 / 70)  # 30 liberati, il resto ne fa 70
+
+    def test_assenza_vecchia_non_conta(self):
+        # fuori da 8 partite: le ultime 10 dei compagni già lo "contengono"
+        g = self.arch(10, {'star': (30, 34, 2), 'b': (20, 30, 10), 'c': (50, 30, 10)})
+        self.assertEqual(B.team_absence(g, 'A', {'star'}), {})
+
+    def test_riserva_non_conta(self):
+        g = self.arch(10, {'pan': (4, 9, 10), 'b': (20, 30, 10)})
+        self.assertEqual(B.team_absence(g, 'A', {'pan'}), {})
+        self.assertEqual(B.team_absence(g, 'A', set()), {})
 
     def test_back_to_back(self):
         arch = [{'date': '2026-12-07', 'teams': {'A': {}, 'B': {}}}]

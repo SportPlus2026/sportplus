@@ -88,16 +88,21 @@ def build_player(player: dict, games: list[dict], *, season_games: list[dict], q
     out['bestStar'] = best[0] if best else None
     return out
 
-def team_absence(season_archive: list[dict], team_id: str, out_ids: set[str]) -> dict:
-    """Effetto assenze per statistica: volume medio a partita dei compagni "Out"
-    rispetto al resto della squadra (stagione in corso)."""
-    games = [g for g in season_archive if team_id in g['teams']]
+def team_absence(season_archive: list[dict], team_id: str, out_ids: set[str],
+                 recent_games: int = 10, min_played: int = 5, min_minutes: float = 20.0) -> dict:
+    """Effetto assenze per statistica: volume a partita dei compagni "Out" rispetto
+    al resto della squadra.
+
+    Contano solo le assenze NUOVE: compagni che hanno giocato almeno 5 delle ultime
+    10 partite della squadra con almeno 20 minuti di media. Chi è fuori da tempo è
+    già "dentro" le partite recenti dei compagni: contarlo di nuovo gonfierebbe le
+    proiezioni (doppio conteggio)."""
+    games = sorted([g for g in season_archive if team_id in g['teams']], key=lambda g: g['date'], reverse=True)[:recent_games]
     if not games or not out_ids:
         return {}
     n = len(games)
     team_tot = {k: 0.0 for k in S.STATS}
-    out_tot = {k: 0.0 for k in S.STATS}
-    played: dict[str, int] = {}
+    per_player: dict[str, list] = {}
     for g in games:
         for p in g['players']:
             if p['team'] != team_id:
@@ -105,17 +110,14 @@ def team_absence(season_archive: list[dict], team_id: str, out_ids: set[str]) ->
             for k in S.STATS:
                 team_tot[k] += p[k]
             if p['id'] in out_ids:
-                played[p['id']] = played.get(p['id'], 0) + 1
-                for k in S.STATS:
-                    out_tot[k] += p[k]
+                per_player.setdefault(p['id'], []).append(p)
+    regulars = {pid: rows for pid, rows in per_player.items()
+                if len(rows) >= min_played and sum(r['min'] for r in rows) / len(rows) >= min_minutes}
+    if not regulars:
+        return {}
     eff = {}
     for k in S.STATS:
-        # media a partita degli assenti calcolata sulle partite che hanno giocato
-        freed = 0.0
-        for pid in out_ids:
-            if played.get(pid):
-                tot_p = sum(p[k] for g in games for p in g['players'] if p['id'] == pid)
-                freed += tot_p / played[pid]
+        freed = sum(sum(r[k] for r in rows) / len(rows) for rows in regulars.values())
         rest = team_tot[k] / n - freed
         eff[k] = M.absence_effect(freed, rest, k) if rest > 0 else 0.0
     return eff
