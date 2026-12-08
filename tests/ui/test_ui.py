@@ -99,6 +99,64 @@ with sync_playwright() as pw:
     check('sessione unica: accesso da altro dispositivo scollega questo', True)
     check('app: nessun errore in pagina', not p.errors, p.errors)
 
+    # 4b. Dati NBA reali (partite dell'8 dicembre 2026)
+    FX = os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'nba')
+    day = json.load(open(os.path.join(FX, 'board_day.json')))
+    nba_docs = {'subscriptions/mario@gmail.com': {'email': 'mario@gmail.com', 'plan': 'mensile', 'status': 'active', 'startAt': START, 'expiresAt': FUT},
+                'sports/nba/days/2026-12-08': day}
+    for fn in ('board_game.json', 'board_game2.json'):
+        g = json.load(open(os.path.join(FX, fn)))
+        gid = g['game']['id']
+        nba_docs[f'sports/nba/days/2026-12-08/games/{gid}'] = {'game': g['game'], 'pace': g['pace']}
+        for side in ('home', 'away'):
+            tid = g['game'][side]['id']
+            nba_docs[f'sports/nba/days/2026-12-08/games/{gid}/teams/{tid}'] = {'players': [x for x in g['players'] if x['teamId'] == tid]}
+    p = page_with(b, {'user': U, 'docs': nba_docs})
+    p.clock.set_fixed_time('2026-12-08T22:00:00Z')  # sera dell'8 dicembre a New York
+    p.goto(BASE + '/app/')
+    p.wait_for_selector('text=Julian Champagnie')
+    check('home: Over consigliati reali (4)', p.locator('.vw-pick').count() == 4, p.locator('.vw-pick').count())
+    check('home: data della giornata', p.is_visible('text=mar 8 dic · Oggi'))
+    check('home: assenze importanti', p.locator('.vw-abs').count() >= 1)
+    p.screenshot(path='/tmp/ui-home-real.png', full_page=True)
+    # scheda giocatore dalla Home: stessa probabilità del server
+    pick = day['picks'][0]
+    p.tap('.vw-pick >> nth=0')
+    p.wait_for_selector('text=La giocata')
+    server_p = round(pick['p'] * 100)
+    check('scheda: probabilità Over = server', p.is_visible(f'.pl-ou.best >> text={server_p}%'), server_p)
+    check('scheda: fonte linea DraftKings', p.is_visible('text=Fonte: DraftKings'))
+    before = p.inner_text('.pl-ou >> nth=0')
+    p.tap('button[aria-label="Più mezzo punto"]')
+    after = p.inner_text('.pl-ou >> nth=0')
+    check('scheda: cambiare la linea ricalcola subito', before != after and p.is_visible('text=Fonte: mia'))
+    p.tap('text=Casa')
+    check('scheda: filtro casa/trasferta', p.get_attribute('.vw-chip.sq >> text=Casa', 'aria-pressed') == 'true')
+    p.tap('text=Ripristina')
+    check('scheda: ripristina la linea DraftKings', p.is_visible('text=Fonte: DraftKings'))
+    p.screenshot(path='/tmp/ui-player-real.png', full_page=True)
+    p.tap('button[aria-label=Indietro]')
+    # partite
+    p.tap('nav.ap-tabs >> text=Partite')
+    p.wait_for_selector('.vw-game')
+    check('partite: 2 partite del giorno', p.locator('.vw-game').count() == 2)
+    p.tap('.vw-game >> nth=1')
+    p.wait_for_selector('.vw-prop')
+    check('partite → props filtrato sulla partita', p.locator('.vw-prop').count() >= 10)
+    first = p.inner_text('.vw-prop >> nth=0')
+    p.tap('.vw-prop >> nth=0 >> button[aria-label="Linea più mezzo punto"]')
+    check('props: linea modificabile con ricalcolo', p.inner_text('.vw-prop >> nth=0') != first)
+    p.tap('text=Combo'); p.tap('.vw-chip.sq >> text=PRA')
+    p.tap('text=Solo suggeriti')
+    stars = p.locator('.vw-prop').count()
+    check('props: solo suggeriti su PRA mostra la stella di Champagnie', stars == 1 and p.is_visible('.vw-prop >> text=Julian Champagnie'), stars)
+    p.screenshot(path='/tmp/ui-props-real.png', full_page=True)
+    p.tap('text=Solo suggeriti')
+    p.tap('button[aria-label="Giorno successivo"]')
+    p.wait_for_selector('text=Nessuna partita NBA')
+    check('giorno senza dati: messaggio chiaro', True)
+    check('dati NBA: nessun errore in pagina', not p.errors, p.errors)
+
     # 5. Scaduto / sospeso / non abilitato
     for status, exp, label in [('active', PAST, 'Abbonamento scaduto'), ('suspended', FUT, 'Accesso sospeso')]:
         p = page_with(b, {'user': U, 'docs': {'subscriptions/mario@gmail.com': {'email': 'mario@gmail.com', 'plan': 'mensile', 'status': status, 'startAt': START, 'expiresAt': exp}}})

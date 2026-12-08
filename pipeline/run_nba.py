@@ -239,7 +239,7 @@ def key_absences(out_games, injuries, archive, min_minutes=15.0):
         if not a or a[2] / a[0] < min_minutes:
             continue  # conta solo chi ha un ruolo vero
         out.append({'playerId': pid, 'name': inj.get('name'), 'team': t['abbr'], 'status': inj['status'],
-                    'detail': inj.get('short'), 'ppg': round(a[1] / a[0], 1), 'mpg': round(a[2] / a[0], 1)})
+                    'detail': inj.get('it'), 'returnDate': inj.get('returnDate'), 'ppg': round(a[1] / a[0], 1), 'mpg': round(a[2] / a[0], 1)})
     out.sort(key=lambda x: (x['status'].lower() != 'out', -x['ppg']))
     return out
 

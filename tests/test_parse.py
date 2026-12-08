@@ -52,6 +52,17 @@ class TestParse(unittest.TestCase):
     def test_infortuni(self):
         inj = parse_injuries(L('injuries'))
         self.assertEqual(inj['4397020']['status'], 'Out')
+        self.assertEqual(inj['4397020']['it'], 'spalla (distorsione)')
+
+    def test_infortuni_stato_affidabile_e_italiano(self):
+        it = {'status': 'Out', 'athlete': {'links': [{'href': '/id/7/x'}]},
+              'details': {'fantasyStatus': {'abbreviation': 'GTD'}, 'type': 'Calf', 'detail': 'Strain', 'returnDate': '2026-12-08'}}
+        r = parse_injuries({'injuries': [{'displayName': 'X', 'injuries': [it]}]})['7']
+        self.assertEqual(r['status'], 'Questionable')   # ESPN dice Out, ma è una decisione dell'ultimo momento
+        self.assertEqual(r['it'], 'polpaccio (stiramento)')
+        it['details'] = {'fantasyStatus': {'abbreviation': 'OUT'}, 'type': 'Inventato'}
+        r = parse_injuries({'injuries': [{'displayName': 'X', 'injuries': [it]}]})['7']
+        self.assertEqual((r['status'], r['it']), ('Out', None))  # tipo sconosciuto: niente testo inventato
 
     def test_linee_draftkings(self):
         p = parse_propbets(L('propbets')['items'])['4251']['pts']

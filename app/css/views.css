@@ -1,0 +1,93 @@
+/* Schermate con i dati (dal prototipo approvato) */
+.vw-date { display: flex; align-items: center; justify-content: space-between; height: 44px; border-radius: 14px;
+  background: var(--glass); border: 1px solid var(--line); }
+.vw-date button { width: 44px; height: 44px; border: 0; background: none; color: var(--muted); font-size: 22px; }
+.vw-date span { font-size: 14px; font-weight: 600; color: var(--text-hi); }
+.vw-h2 { display: flex; align-items: baseline; justify-content: space-between; margin-top: 4px; }
+.vw-h2 h2 { font-size: 18px; font-weight: 600; }
+.vw-h2 span { font-size: 12px; color: var(--muted-2); }
+.vw-msg { padding: 22px 18px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.6; }
+
+.vw-av { flex-shrink: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,0.18); display: flex; align-items: center; justify-content: center;
+  font-family: var(--display); font-weight: 700; color: #fff; }
+.vw-pick { display: flex; align-items: center; gap: 12px; padding: 12px; width: 100%; text-align: left; color: inherit; }
+.vw-pick .nm { font-size: 14px; font-weight: 600; color: var(--text-hi); }
+.vw-pick .mk { font-size: 13px; color: var(--over); font-weight: 600; }
+.vw-pick .sub { font-size: 11px; color: var(--muted-2); }
+.vw-prob { padding: 4px 9px; border-radius: 999px; background: rgba(61,255,154,0.14); border: 1px solid rgba(61,255,154,0.45); color: var(--over);
+  font-size: 14px; font-weight: 700; box-shadow: 0 0 12px rgba(61,255,154,0.25); }
+.vw-star { color: var(--warn); }
+.vw-tag { padding: 3px 8px; border-radius: 8px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.vw-tag.out { color: var(--under); background: rgba(255,77,109,0.14); }
+.vw-tag.doubt, .vw-tag.b2b { color: var(--warn); background: rgba(255,197,61,0.14); }
+.vw-abs { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.vw-abs .nm { font-size: 13px; font-weight: 600; color: var(--text-hi); }
+.vw-abs .sub { font-size: 11px; color: var(--muted-2); }
+
+.vw-game { padding: 14px; display: flex; flex-direction: column; gap: 12px; width: 100%; text-align: left; color: inherit; }
+.vw-teams { display: flex; align-items: center; gap: 10px; }
+.vw-team { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; font-weight: 600; color: var(--text-hi); }
+.vw-team.r { justify-content: flex-end; }
+.vw-score { text-align: center; } .vw-score b { display: block; font-family: var(--display); font-size: 18px; color: var(--text-hi); }
+.vw-score span { font-size: 10px; color: var(--muted-2); } .vw-score .live { color: var(--under); font-weight: 700; }
+.vw-odds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.vw-odds div { padding: 9px 10px; border-radius: 12px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); }
+.vw-odds small { display: block; font-size: 10px; color: var(--muted-2); text-transform: uppercase; letter-spacing: 0.5px; }
+.vw-odds b { font-size: 13px; color: var(--text-hi); }
+
+.vw-filters { display: flex; flex-direction: column; gap: 8px; }
+.vw-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.vw-row::-webkit-scrollbar { display: none; }
+.vw-chip { flex-shrink: 0; height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  border: 1px solid var(--line); background: rgba(255,255,255,0.04); color: var(--muted); }
+.vw-chip[aria-pressed="true"] { border-color: rgba(34,211,238,0.55); background: rgba(34,211,238,0.14); color: var(--brand-hi); }
+.vw-chip.sq { border-radius: 10px; }
+.vw-sel { height: 44px; }
+
+.vw-prop { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.vw-prop.star { border-color: rgba(61,255,154,0.45); box-shadow: 0 0 18px rgba(61,255,154,0.16); }
+.vw-prop .top { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; text-align: left; color: inherit; width: 100%; }
+.vw-side { padding: 4px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.vw-side.o { color: var(--over); background: rgba(61,255,154,0.14); } .vw-side.u { color: var(--under); background: rgba(255,77,109,0.14); }
+.vw-mid { display: flex; align-items: center; gap: 8px; }
+.vw-proj small { display: block; font-size: 10px; color: var(--muted-2); } .vw-proj b { font-family: var(--display); font-size: 17px; color: var(--text-hi); }
+.vw-step { display: flex; align-items: center; border-radius: 12px; border: 1px solid rgba(34,211,238,0.35); background: rgba(34,211,238,0.06); }
+.vw-step button { width: 40px; height: 40px; border: 0; background: none; color: var(--brand-hi); font-size: 20px; }
+.vw-step span { min-width: 44px; text-align: center; font-family: var(--display); font-size: 16px; font-weight: 700; color: var(--text-hi); }
+.vw-dk { flex: 1; text-align: right; font-size: 11px; line-height: 1.4; color: var(--muted-2); }
+.vw-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.vw-rate { padding: 5px 0; border-radius: 9px; text-align: center; font-size: 11px; font-weight: 700; }
+.vw-rate small { display: block; font-size: 10px; font-weight: 500; color: var(--muted); }
+.r-g { color: var(--over); background: rgba(61,255,154,0.13); } .r-r { color: var(--under); background: rgba(255,77,109,0.13); }
+.r-n { color: var(--text-2); background: rgba(255,255,255,0.07); }
+
+/* Scheda giocatore */
+.pl-head { display: flex; align-items: center; gap: 14px; }
+.pl-head h1 { font-size: 24px; line-height: 1.1; }
+.pl-head .sub { font-size: 13px; color: var(--text-2); }
+.pl-sec { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.pl-sec h2 { font-size: 16px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pl-sec h2 small { font-family: var(--font); font-size: 11px; font-weight: 500; color: var(--muted-2); }
+.pl-line { display: flex; align-items: center; gap: 10px; }
+.pl-line button { width: 48px; height: 48px; border-radius: 14px; border: 1px solid rgba(34,211,238,0.4); background: rgba(34,211,238,0.08); color: var(--brand-hi); font-size: 22px; }
+.pl-line input { flex: 1; height: 48px; text-align: center; font-family: var(--display); font-size: 24px; font-weight: 700; }
+.pl-range { width: 100%; accent-color: var(--brand); }
+.pl-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.pl-grid3 input { height: 42px; text-align: center; }
+.pl-box { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pl-ou { padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: rgba(255,255,255,0.03); }
+.pl-ou.best { border-color: rgba(61,255,154,0.5); background: rgba(61,255,154,0.08); box-shadow: 0 0 22px rgba(61,255,154,0.18); }
+.pl-ou .t { font-size: 12px; font-weight: 600; } .pl-ou .p { font-family: var(--display); font-size: 32px; font-weight: 700; }
+.pl-ou .s { font-size: 12px; color: var(--text-2); }
+.pl-chart { position: relative; height: 170px; display: flex; align-items: flex-end; gap: 4px; padding-top: 20px; }
+.pl-chart .bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; min-width: 0; }
+.pl-chart .bar span { font-size: 10px; font-weight: 700; }
+.pl-chart .bar i { width: 100%; border-radius: 5px 5px 2px 2px; }
+.pl-chart .lineh { position: absolute; left: 0; right: 0; border-top: 2px dashed rgba(255,255,255,0.55); }
+.pl-chart .linel { position: absolute; right: 0; font-size: 10px; color: var(--text-2); }
+.pl-why { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+.pl-why span:first-child { color: var(--text-2); } .pl-why span:last-child { font-weight: 600; text-align: right; }
+.pl-dvp { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+.pl-dvp .nm { width: 110px; color: var(--text-2); } .pl-dvp .tr { flex: 1; height: 8px; border-radius: 4px; background: rgba(255,255,255,0.08); }
+.pl-dvp .tr i { display: block; height: 8px; border-radius: 4px; }
+.pl-fails { font-size: 12px; color: var(--muted); line-height: 1.6; }

@@ -1,0 +1,349 @@
+// Schermate NBA con i dati reali: Home, Partite, Props, scheda giocatore.
+import { h, clear, fill, toast } from './lib/dom.js';
+import { MARKETS, GROUPS, SHORT, evaluate, value, rowsFor, COL } from './lib/calc.js';
+import { loadDay, loadGame, loadAllGames, nyToday, shiftDay, dayLabel, tipTime, tipDay, statusIt } from './nba.js';
+import { getLine, saveLine, resetLine } from './lines.js';
+
+const pct = (x) => (x == null ? '—' : Math.round(x * 100) + '%');
+const num = (x, d = 1) => (x == null ? '—' : Number(x).toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d }));
+const odds = (x) => (x == null ? '—' : Number(x).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const evTxt = (x) => (x == null ? '—' : (x >= 0 ? '+' : '') + num(x * 100, 1) + '%');
+const initials = (name) => (name || '?').split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+const rateCls = (x) => (x == null ? 'r-n' : x >= 0.6 ? 'r-g' : x < 0.45 ? 'r-r' : 'r-n');
+
+function avatar(name, color, size = 40) {
+  return h('div', { class: 'vw-av', 'aria-hidden': 'true', style: { width: size + 'px', height: size + 'px', background: color || '#1F2A37', fontSize: Math.round(size / 3) + 'px' } }, initials(name));
+}
+
+function teamColors(day) {
+  const c = {};
+  for (const g of day?.games || []) for (const s of ['home', 'away']) c[g[s].abbr] = g[s].color;
+  return c;
+}
+
+export function dateBar(ctx) {
+  const d = ctx.state.date;
+  const label = d === nyToday() ? `${dayLabel(d)} · Oggi` : dayLabel(d);
+  return h('div', { class: 'vw-date', role: 'group', 'aria-label': 'Giornata' },
+    h('button', { 'aria-label': 'Giorno precedente', onclick: () => ctx.setDate(shiftDay(d, -1)) }, '‹'),
+    h('span', {}, label),
+    h('button', { 'aria-label': 'Giorno successivo', onclick: () => ctx.setDate(shiftDay(d, 1)) }, '›'));
+}
+
+function loading(box) { fill(box, h('div', { class: 'vw-msg' }, h('div', { class: 'sp-spinner', style: { margin: '0 auto' } }))); }
+function message(box, text) { fill(box, h('div', { class: 'sp-card vw-msg' }, text)); }
+
+async function withDay(box, ctx, fn) {
+  loading(box);
+  try {
+    const day = await loadDay(ctx.state.date);
+    if (!day || !(day.games || []).length) return message(box, 'Nessuna partita NBA in questa giornata, oppure i dati non sono ancora pronti.');
+    await fn(day);
+  } catch (e) {
+    console.error(e);
+    message(box, 'Non riesco a leggere i dati. Controlla la connessione e riprova.');
+  }
+}
+
+// ── Home ─────────────────────────────────────────────────────
+export function renderHome(box, ctx) {
+  withDay(box, ctx, (day) => {
+    const colors = teamColors(day);
+    const picks = day.picks || [];
+    fill(box, 
+      h('div', { class: 'vw-h2' }, h('h2', {}, 'Over consigliati'), h('span', {}, picks.length ? `${picks.length} oggi · 1 per giocatore` : '')),
+      picks.length ? picks.map((p) => h('button', { class: 'sp-card vw-pick', onclick: () => ctx.openPlayer(p.gameId, p.playerId, p.market) },
+        avatar(p.name, colors[p.team], 46),
+        h('div', { style: { flex: '1', minWidth: '0', display: 'flex', flexDirection: 'column', gap: '3px' } },
+          h('div', { class: 'nm' }, p.name, ' ', h('span', { class: 'vw-star' }, '★')),
+          h('div', { class: 'mk' }, `Over ${num(p.line)} ${MARKETS[p.market][1]}`),
+          h('div', { class: 'sub' }, `${p.team} vs ${p.opp} · quota min ${odds(p.minOdds)}`)),
+        h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' } },
+          h('span', { class: 'vw-prob' }, pct(p.p)), h('span', { class: 'sub' }, p.ev != null ? 'EV ' + evTxt(p.ev) : 'senza linea DK'))))
+        : h('div', { class: 'sp-card vw-msg' }, 'Oggi nessun Over supera tutti i controlli. Meglio nessun suggerimento che uno sbagliato.'),
+      h('div', { class: 'vw-h2' }, h('h2', {}, 'Assenze da tenere d’occhio')),
+      (day.absences || []).length ? day.absences.slice(0, 12).map((a) => {
+        const st = statusIt(a.status) || { label: a.status, cls: 'doubt' };
+        return h('div', { class: 'sp-card vw-abs' }, h('span', { class: `vw-tag ${st.cls}` }, st.label.toUpperCase()),
+          h('div', { style: { flex: '1', minWidth: '0' } }, h('div', { class: 'nm' }, `${a.name} · ${a.team}`),
+            h('div', { class: 'sub' }, `${num(a.ppg)} punti · ${num(a.mpg, 0)} min a partita${a.detail ? ' · ' + a.detail : ''}${a.returnDate ? ' · rientro previsto ' + dayLabel(a.returnDate.slice(0, 10)) : ''}`)));
+      }) : h('div', { class: 'sp-card vw-msg' }, 'Nessuna assenza importante segnalata.'));
+  });
+}
+
+// ── Partite ──────────────────────────────────────────────────
+export function renderGames(box, ctx) {
+  withDay(box, ctx, (day) => {
+    const stars = {};
+    for (const p of day.picks || []) stars[p.gameId] = (stars[p.gameId] || 0) + 1;
+    fill(box, day.games.map((g) => {
+      const live = g.state === 'in', done = g.state === 'post';
+      const mid = live || done ? `${g.away.score ?? 0} – ${g.home.score ?? 0}` : tipTime(g.date);
+      const sub = live ? 'IN CORSO · ' + (g.detail || '') : done ? 'Finale' : tipDay(g.date);
+      return h('button', { class: 'sp-card vw-game', onclick: () => ctx.openProps(g.id) },
+        h('div', { class: 'vw-teams' },
+          h('div', { class: 'vw-team' }, avatar(g.away.abbr, g.away.color, 36), g.away.short || g.away.abbr),
+          h('div', { class: 'vw-score' }, h('b', {}, mid), h('span', { class: live ? 'live' : '' }, sub)),
+          h('div', { class: 'vw-team r' }, g.home.short || g.home.abbr, avatar(g.home.abbr, g.home.color, 36))),
+        h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
+          g.away.b2b ? h('span', { class: 'vw-tag b2b' }, `${g.away.abbr} 2ª sera di fila`) : null,
+          g.home.b2b ? h('span', { class: 'vw-tag b2b' }, `${g.home.abbr} 2ª sera di fila`) : null,
+          stars[g.id] ? h('span', { class: 'vw-tag', style: { color: 'var(--over)', background: 'rgba(61,255,154,0.12)' } }, `★ ${stars[g.id]} Over consigliati`) : null),
+        g.odds ? h('div', { class: 'vw-odds' },
+          h('div', {}, h('small', {}, 'Handicap (DraftKings)'), h('b', {}, g.odds.details || '—')),
+          h('div', {}, h('small', {}, 'Totale punti (DraftKings)'), h('b', {}, g.odds.total != null ? num(g.odds.total) : '—'))) : null);
+    }), h('p', { class: 'vw-msg', style: { padding: '4px 8px', fontSize: '12px' } }, 'Tocca una partita per vedere i giocatori.'));
+  });
+}
+
+// ── Props (il tabellone) ─────────────────────────────────────
+export function renderProps(box, ctx) {
+  const f = ctx.state.props;
+  withDay(box, ctx, async (day) => {
+    const games = await loadAllGames(ctx.state.date, day);
+    const colors = teamColors(day);
+    const draw = () => {
+      const q = f.search.trim().toLowerCase();
+      let rows = [];
+      for (const g of games) {
+        if (f.game !== 'all' && g.game.id !== f.game) continue;
+        for (const p of g.players) {
+          if (!p.markets[f.market]) continue;
+          if (q && !p.name.toLowerCase().includes(q)) continue;
+          rows.push({ g, p, m: p.markets[f.market] });
+        }
+      }
+      if (f.onlyStar) rows = rows.filter((r) => r.p.bestStar === f.market);
+      rows.sort((a, b) => (b.m.lineSource === 'dk') - (a.m.lineSource === 'dk') || (b.p.min || 0) - (a.p.min || 0));
+      fill(list, rows.length ? rows.slice(0, 120).map((r) => propRow(r, ctx, colors)) :
+        h('div', { class: 'sp-card vw-msg' }, f.onlyStar ? 'Nessun Over suggerito su questo mercato.' : 'Nessun giocatore per questi filtri.'));
+    };
+    const list = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } });
+    const groupMarkets = Object.keys(MARKETS).filter((k) => MARKETS[k][0] === f.group);
+    fill(box, 
+      h('div', { class: 'vw-filters' },
+        h('select', { class: 'sp-input vw-sel', 'aria-label': 'Partita', onchange: (e) => { f.game = e.target.value; draw(); } },
+          h('option', { value: 'all', selected: f.game === 'all' }, `Tutte le partite (${games.length})`),
+          games.map((g) => h('option', { value: g.game.id, selected: f.game === g.game.id }, `${g.game.away.abbr} @ ${g.game.home.abbr}`))),
+        h('div', { class: 'vw-row' }, GROUPS.map((gr) => h('button', { class: 'vw-chip', 'aria-pressed': String(f.group === gr),
+          onclick: () => { f.group = gr; f.market = Object.keys(MARKETS).find((k) => MARKETS[k][0] === gr); ctx.rerender(); } }, gr))),
+        h('div', { class: 'vw-row' }, groupMarkets.map((k) => h('button', { class: 'vw-chip sq', 'aria-pressed': String(f.market === k),
+          onclick: () => { f.market = k; ctx.rerender(); } }, SHORT[k]))),
+        h('div', { style: { display: 'flex', gap: '8px' } },
+          h('input', { class: 'sp-input', type: 'search', placeholder: 'Cerca giocatore', value: f.search, 'aria-label': 'Cerca giocatore', style: { height: '44px' },
+            oninput: (e) => { f.search = e.target.value; draw(); } }),
+          h('button', { class: 'vw-chip', style: { height: '44px' }, 'aria-pressed': String(f.onlyStar), onclick: () => { f.onlyStar = !f.onlyStar; ctx.rerender(); } },
+            h('span', { class: 'vw-star' }, '★'), ' Solo suggeriti'))),
+      list);
+    draw();
+  });
+}
+
+function propRow({ g, p, m }, ctx, colors) {
+  const mk = ctx.state.props.market;
+  const saved = getLine(ctx.state.date, p.id, mk);
+  let line = saved?.line ?? m.line;
+  const body = h('div', { style: { display: 'contents' } });
+  const card = h('div', { class: 'sp-card vw-prop' });
+  const paint = () => {
+    const r = evaluate(p, mk, line, { overOdds: saved?.over || null });
+    const over = r.p >= 0.5;
+    // la stella è la stessa ovunque: quella del server sulla sua linea; se l'utente
+    // sposta la linea resta solo se l'Over supera ancora tutti i controlli
+    const star = p.bestStar === mk && (line === m.line || r.star);
+    card.classList.toggle('star', !!star);
+    const st = statusIt(p.status);
+    fill(body, 
+      h('button', { class: 'top', onclick: () => ctx.openPlayer(g.game.id, p.id, mk) },
+        avatar(p.name, colors[p.team]),
+        h('div', { style: { flex: '1', minWidth: '0' } },
+          h('div', { style: { fontSize: '14px', fontWeight: '600', color: 'var(--text-hi)' } }, p.name, star ? h('span', { class: 'vw-star' }, ' ★') : null),
+          h('div', { style: { fontSize: '11px', color: 'var(--muted-2)' } }, `${p.team} ${p.home ? 'vs' : '@'} ${p.opp} · ${p.role || p.pos || ''} · ${num(p.min)} min`,
+            st ? h('span', { class: `vw-tag ${st.cls}`, style: { marginLeft: '6px' } }, st.label) : null)),
+        h('span', { class: `vw-side ${over ? 'o' : 'u'}` }, `${over ? 'Over' : 'Under'} ${pct(over ? r.p : 1 - r.p)}`)),
+      h('div', { class: 'vw-mid' },
+        h('div', { class: 'vw-proj' }, h('small', {}, 'Proiezione'), h('b', {}, num(m.projection))),
+        h('div', { class: 'vw-step' },
+          h('button', { 'aria-label': 'Linea meno mezzo punto', onclick: () => { line = Math.max(0, line - 0.5); store(); } }, '−'),
+          h('span', {}, num(line)),
+          h('button', { 'aria-label': 'Linea più mezzo punto', onclick: () => { line += 0.5; store(); } }, '+')),
+        h('div', { class: 'vw-dk' }, m.dk ? [`DK ${num(m.dk.line)}`, h('br'), `O ${odds(m.dk.over)} · U ${odds(m.dk.under)}`] : 'Linea stimata')),
+      h('div', { class: 'vw-chips' },
+        chip('L5', r.rates.L5), chip('L10', r.rates.L10), chip('Stag', r.rates.season),
+        h('div', { class: `vw-rate ${m.dvp ? (m.dvp.rank >= 18 ? 'r-g' : m.dvp.rank <= 12 ? 'r-r' : 'r-n') : 'r-n'}` }, h('small', {}, 'DvP'), m.dvp ? m.dvp.rank + 'ª' : '—')));
+  };
+  const store = () => { saveLine(ctx.state.date, p.id, mk, { line }); paint(); };
+  paint();
+  card.append(body);
+  return card;
+}
+
+function chip(label, v) {
+  return h('div', { class: `vw-rate ${rateCls(v)}` }, h('small', {}, label), pct(v));
+}
+
+// ── Scheda giocatore ─────────────────────────────────────────
+export function renderPlayer(box, ctx) {
+  const st = ctx.state.player;
+  loading(box);
+  loadGame(ctx.state.date, st.gameId).then((g) => {
+    const p = g?.players.find((x) => x.id === st.playerId);
+    if (!p) return message(box, 'Giocatore non trovato in questa partita.');
+    if (!p.markets[st.market]) st.market = Object.keys(p.markets)[0];
+    const color = (g.game.home.id === p.teamId ? g.game.home : g.game.away).color;
+    drawPlayer(box, ctx, g, p, color);
+  }).catch((e) => { console.error(e); message(box, 'Non riesco a leggere i dati del giocatore.'); });
+}
+
+function drawPlayer(box, ctx, g, p, color) {
+  const st = ctx.state.player;
+  const mk = st.market;
+  const m = p.markets[mk];
+  const saved = getLine(ctx.state.date, p.id, mk) || {};
+  const ui = { line: saved.line ?? m.line, over: saved.over ?? null, under: saved.under ?? null, filter: st.filter || 'all', sample: st.sample || 'L10' };
+  const status = statusIt(p.status);
+  const group = MARKETS[mk][0];
+  const out = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' } });
+
+  const lineInput = h('input', { class: 'sp-input', inputmode: 'decimal', 'aria-label': 'Linea', value: num(ui.line) });
+  const maxLine = Math.max(50, Math.ceil(Math.max(...(series => series.length ? series : [0])(rowsFor(p.log, mk).map((r) => value(r, mk)).filter((v) => v != null))) + 10));
+  const range = h('input', { class: 'pl-range', type: 'range', min: '0', max: String(maxLine), step: '0.5', value: String(ui.line), 'aria-label': 'Cursore della linea' });
+  const overIn = h('input', { class: 'sp-input', inputmode: 'decimal', placeholder: m.dk ? odds(m.dk.over) : 'es. 1,85', value: ui.over ? odds(ui.over) : '', 'aria-label': 'Quota Over' });
+  const underIn = h('input', { class: 'sp-input', inputmode: 'decimal', placeholder: m.dk ? odds(m.dk.under) : 'es. 1,95', value: ui.under ? odds(ui.under) : '', 'aria-label': 'Quota Under' });
+  const live = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' } });
+  const parse = (v) => { const x = parseFloat(String(v).replace(',', '.')); return Number.isFinite(x) ? x : null; };
+  const setLine = (v, from) => {
+    v = Math.max(0, Math.round(v * 2) / 2);
+    ui.line = v;
+    if (from !== 'input') lineInput.value = num(v);
+    if (from !== 'range') range.value = String(v);
+    persist(); paint();
+  };
+  const persist = () => saveLine(ctx.state.date, p.id, mk, { line: ui.line, over: ui.over, under: ui.under });
+  lineInput.addEventListener('change', () => { const v = parse(lineInput.value); if (v != null) setLine(v, 'input'); else lineInput.value = num(ui.line); });
+  range.addEventListener('input', () => setLine(parseFloat(range.value), 'range'));
+  overIn.addEventListener('change', () => { ui.over = parse(overIn.value); if (ui.over != null && ui.over <= 1) { ui.over = null; overIn.value = ''; toast('La quota deve essere maggiore di 1.'); } persist(); paint(); });
+  underIn.addEventListener('change', () => { ui.under = parse(underIn.value); if (ui.under != null && ui.under <= 1) { ui.under = null; underIn.value = ''; toast('La quota deve essere maggiore di 1.'); } persist(); paint(); });
+
+  const sourceEl = h('small', {});
+  const source = () => (ui.line !== m.line ? 'mia' : m.lineSource === 'dk' ? 'DraftKings' : 'stimata (proiezione)');
+
+  function paint() {
+    sourceEl.textContent = 'Fonte: ' + source();
+    const r = evaluate(p, mk, ui.line, { overOdds: ui.over, filter: ui.filter });
+    const underOdds = ui.under || (m.dk && ui.line === m.dk.line ? m.dk.under : null);
+    const evU = underOdds ? (1 - r.p) * underOdds - 1 : null;
+    const bestOver = r.p >= 0.5;
+    const samples = { L5: 5, L10: 10, L20: 20, L30: 30, L50: 50 };
+    const rows = rowsFor(ui.filter === 'all' ? p.log : p.log.filter((x) => x[COL.home] === (ui.filter === 'home' ? 1 : 0)), mk);
+    const chartRows = ui.sample === 'H2H' ? rowsFor(p.h2hLog, mk) : rows.slice(0, samples[ui.sample]);
+    const vals = chartRows.map((x) => ({ v: value(x, mk), d: x[COL.date], o: x[COL.opp] })).filter((x) => x.v != null).reverse();
+    const vmax = Math.max(ui.line * 1.4, ...vals.map((x) => x.v), 1);
+    const above = vals.filter((x) => x.v > ui.line).length;
+    fill(live, 
+      h('section', { class: 'sp-card pl-sec' },
+        h('h2', {}, 'La giocata', p.bestStar === mk && (ui.line === m.line || r.star) ? h('small', { style: { color: 'var(--over)' } }, '★ Over suggerito') : null),
+        h('div', { class: 'pl-box' },
+          h('div', { class: 'pl-ou' + (bestOver ? ' best' : '') },
+            h('div', { class: 't', style: { color: 'var(--over)' } }, `OVER ${num(ui.line)}`),
+            h('div', { class: 'p', style: { color: bestOver ? 'var(--over)' : 'var(--text-2)' } }, pct(r.p)),
+            h('div', { class: 's' }, `Quota min ${odds(r.minOdds)}`),
+            h('div', { class: 's', style: { color: r.ev == null ? 'var(--muted)' : r.ev >= 0 ? 'var(--over)' : 'var(--under)', fontWeight: '600' } },
+              r.ev == null ? 'EV: scrivi la tua quota' : `EV ${evTxt(r.ev)} a ${odds(r.odds)}`)),
+          h('div', { class: 'pl-ou' + (!bestOver ? ' best' : '') },
+            h('div', { class: 't', style: { color: 'var(--under)' } }, `UNDER ${num(ui.line)}`),
+            h('div', { class: 'p', style: { color: !bestOver ? 'var(--under)' : 'var(--text-2)' } }, pct(1 - r.p)),
+            h('div', { class: 's' }, `Quota min ${odds(r.minOddsUnder)}`),
+            h('div', { class: 's', style: { color: evU == null ? 'var(--muted)' : evU >= 0 ? 'var(--over)' : 'var(--under)', fontWeight: '600' } },
+              evU == null ? 'EV: scrivi la tua quota' : `EV ${evTxt(evU)} a ${odds(underOdds)}`))),
+        h('div', { class: 'vw-chips' },
+          chip('L5', r.rates.L5), chip('L10', r.rates.L10), chip('L20', r.rates.L20), chip('L50', r.rates.L50),
+          chip('Stagione', r.rates.season), chip(`H2H (${r.h2hGames})`, r.rates.h2h),
+          chip(ui.filter === 'all' ? 'L30' : ui.filter === 'home' ? 'Casa L30' : 'Fuori L30', r.rates.L30),
+          h('div', { class: `vw-rate ${m.dvp ? (m.dvp.rank >= 18 ? 'r-g' : m.dvp.rank <= 12 ? 'r-r' : 'r-n') : 'r-n'}` }, h('small', {}, 'DvP'), m.dvp ? m.dvp.rank + 'ª' : '—')),
+        r.h2hGames > 0 && r.h2hGames < 20 ? h('div', { class: 'pl-fails' }, `Precedenti contro ${p.opp}: ${r.h2hGames} partite in carriera (meno di 20).`) : null,
+        h('div', { class: 'pl-box' },
+          h('button', { class: 'sp-btn over', onclick: () => ctx.openBetSheet({ side: 'over', p, g, market: mk, line: ui.line, prob: r.p, odds: ui.over || r.odds }) }, 'Gioca Over'),
+          h('button', { class: 'sp-btn danger', onclick: () => ctx.openBetSheet({ side: 'under', p, g, market: mk, line: ui.line, prob: 1 - r.p, odds: underOdds }) }, 'Gioca Under')),
+        r.fails.length ? h('div', { class: 'pl-fails' }, 'Non è un Over suggerito: ' + r.fails.join(', ') + '.')
+          : p.bestStar !== mk ? h('div', { class: 'pl-fails' }, `Supera i controlli, ma per ${p.name} il suggerimento è su ${SHORT[p.bestStar] || 'un altro mercato'} (al massimo uno per giocatore).`) : null),
+
+      h('section', { class: 'sp-card pl-sec' },
+        h('h2', {}, 'Ultime partite', h('small', {}, `${above}/${vals.length} sopra ${num(ui.line)}`)),
+        h('div', { class: 'vw-row' }, [['all', 'Tutte'], ['home', 'Casa'], ['away', 'Trasferta']].map(([k, l]) =>
+          h('button', { class: 'vw-chip sq', 'aria-pressed': String(ui.filter === k), onclick: () => { ui.filter = st.filter = k; paint(); } }, l))),
+        h('div', { class: 'vw-row' }, ['L5', 'L10', 'L20', 'L30', 'L50', 'H2H'].map((k) =>
+          h('button', { class: 'vw-chip sq', 'aria-pressed': String(ui.sample === k), onclick: () => { ui.sample = st.sample = k; paint(); } }, k))),
+        vals.length ? h('div', { class: 'pl-chart', role: 'img', 'aria-label': `Grafico: ${above} partite su ${vals.length} sopra la linea` },
+          h('div', { class: 'lineh', style: { bottom: (ui.line / vmax * 150) + 'px' } }),
+          h('span', { class: 'linel', style: { bottom: (ui.line / vmax * 150 + 4) + 'px' } }, num(ui.line)),
+          vals.map((x) => {
+            const up = x.v > ui.line;
+            return h('div', { class: 'bar', title: `${x.d} ${x.o}: ${x.v}` },
+              h('span', { style: { color: up ? 'var(--over)' : 'var(--under)' } }, String(x.v)),
+              h('i', { style: { height: Math.max(2, x.v / vmax * 150) + 'px', background: up ? 'rgba(61,255,154,0.75)' : 'rgba(255,77,109,0.75)' } }));
+          })) : h('div', { class: 'vw-msg' }, 'Nessuna partita per questo filtro.'),
+        h('div', { class: 'pl-fails' }, `Stagioni disponibili: ${(p.seasons || []).map((s) => `${Number(s) - 1}-${String(s).slice(2)}`).join(', ')}`)),
+
+      m.dvp ? h('section', { class: 'sp-card pl-sec' },
+        h('h2', {}, 'Difesa contro il ruolo', h('span', { class: `vw-tag ${m.dvp.rank >= 18 ? '' : m.dvp.rank <= 12 ? 'out' : 'doubt'}`,
+          style: m.dvp.rank >= 18 ? { color: 'var(--over)', background: 'rgba(61,255,154,0.13)' } : {} }, m.dvp.label)),
+        h('div', { style: { display: 'flex', alignItems: 'baseline', gap: '10px' } },
+          h('span', { style: { fontFamily: 'var(--display)', fontSize: '34px', fontWeight: '700', color: m.dvp.rank >= 18 ? 'var(--over)' : m.dvp.rank <= 12 ? 'var(--under)' : 'var(--text-hi)' } }, m.dvp.rank + 'ª'),
+          h('span', { style: { fontSize: '13px', lineHeight: '1.4', color: 'var(--text-2)' } },
+            `${p.opp} concede ${num(m.dvp.perGame)} (${MARKETS[mk][1].toLowerCase()}) a partita ai ${roleName(p.role)}, ${m.dvp.diffPct >= 0 ? '+' : ''}${num(m.dvp.diffPct)}% rispetto alla media (${num(m.dvp.leaguePerGame)}).`)),
+        Object.keys(MARKETS).filter((k) => MARKETS[k][0] === group && p.markets[k]?.dvp).map((k) => {
+          const d = p.markets[k].dvp;
+          const c = d.rank >= 18 ? 'var(--over)' : d.rank <= 12 ? 'var(--under)' : 'var(--text-2)';
+          return h('div', { class: 'pl-dvp' }, h('span', { class: 'nm' }, SHORT[k]),
+            h('div', { class: 'tr' }, h('i', { style: { width: (d.rank / 30 * 100) + '%', background: c } })),
+            h('b', { style: { width: '34px', textAlign: 'right', color: c } }, d.rank + 'ª'));
+        }),
+        h('div', { class: 'pl-fails' }, '30ª = la difesa che concede di più a quel ruolo (favorevole all’Over).')) : null,
+
+      h('section', { class: 'sp-card pl-sec' },
+        h('h2', {}, 'Perché'),
+        why('Proiezione', `${num(m.projection)} ${MARKETS[mk][1].toLowerCase()}`, 'var(--over)'),
+        why('Media stagionale', num(m.seasonAvg)),
+        why('Ritmo previsto della partita', pctDiff(m.factors.pace)),
+        why('Difesa avversaria (squadra + ruolo)', pctDiff(m.factors.defense)),
+        why('Compagni assenti', m.factors.absence > 1 ? pctDiff(m.factors.absence) : 'nessun effetto'),
+        why('Seconda partita in due sere', m.factors.b2b ? 'Sì (−3%)' : 'No'),
+        why('Peso del bookmaker nella stima', m.dk ? '65% (linea DraftKings)' : 'nessuno: linea DraftKings assente')));
+  }
+
+  out.append(
+    h('div', { class: 'pl-head' },
+      avatar(p.name, color, 84),
+      h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '0' } },
+        h('h1', {}, p.name),
+        h('span', { class: 'sub' }, `${roleName(p.role, true)} · ${p.team} ${p.home ? 'vs' : '@'} ${p.opp} · ${tipTime(g.game.date)}`),
+        h('span', { class: 'sub' }, `${num(p.min)} min · media ${num(m.seasonAvg)} ${SHORT[mk].toLowerCase()}`,
+          status ? h('span', { class: `vw-tag ${status.cls}`, style: { marginLeft: '6px' } }, status.label) : null))),
+    h('div', { class: 'vw-row' }, GROUPS.map((gr) => h('button', { class: 'vw-chip', 'aria-pressed': String(group === gr),
+      onclick: () => { st.market = Object.keys(MARKETS).find((k) => MARKETS[k][0] === gr && p.markets[k]) || st.market; drawPlayer(box, ctx, g, p, color); } }, gr))),
+    h('div', { class: 'vw-row' }, Object.keys(MARKETS).filter((k) => MARKETS[k][0] === group && p.markets[k]).map((k) =>
+      h('button', { class: 'vw-chip sq', 'aria-pressed': String(k === mk), onclick: () => { st.market = k; drawPlayer(box, ctx, g, p, color); } }, SHORT[k]))),
+    h('section', { class: 'sp-card pl-sec' },
+      h('h2', {}, 'Linea', sourceEl),
+      h('div', { class: 'pl-line' },
+        h('button', { 'aria-label': 'Meno mezzo punto', onclick: () => setLine(ui.line - 0.5) }, '−'), lineInput,
+        h('button', { 'aria-label': 'Più mezzo punto', onclick: () => setLine(ui.line + 0.5) }, '+')),
+      range,
+      h('div', { class: 'pl-grid3' },
+        h('label', { class: 'sp-field' }, 'Quota Over', overIn), h('label', { class: 'sp-field' }, 'Quota Under', underIn),
+        h('button', { class: 'sp-btn', style: { height: '42px', fontSize: '12px' }, onclick: () => {
+          ui.over = ui.under = null; overIn.value = underIn.value = ''; setLine(m.line); resetLine(ctx.state.date, p.id, mk); paint();
+        } }, 'Ripristina')),
+      m.dk ? h('div', { class: 'pl-fails' }, `DraftKings: ${num(m.dk.line)} · Over ${odds(m.dk.over)} · Under ${odds(m.dk.under)}`) : null),
+    live);
+  fill(box, out);
+  paint();
+}
+
+function why(k, v, color) { return h('div', { class: 'pl-why' }, h('span', {}, k), h('span', { style: color ? { color } : {} }, v)); }
+function pctDiff(f) { if (f == null) return '—'; const d = (f - 1) * 100; return Math.abs(d) < 0.5 ? 'nella media' : `${d > 0 ? '+' : ''}${num(d)}%`; }
+function roleName(r, singular) {
+  const map = { G: ['guardie', 'Guardia'], F: ['ali', 'Ala'], C: ['centri', 'Centro'] };
+  return map[r] ? map[r][singular ? 1 : 0] : (singular ? 'Giocatore' : 'giocatori del ruolo');
+}

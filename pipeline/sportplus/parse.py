@@ -176,8 +176,45 @@ def parse_gamelog(g: dict, season_type: str = 'Regular Season') -> list[dict]:
 
 # ── Infortuni ────────────────────────────────────────────────
 
+INJURY_IT = {
+    'shoulder': 'spalla', 'toe': 'dito del piede', 'calf': 'polpaccio', 'foot': 'piede', 'knee': 'ginocchio',
+    'hamstring': 'bicipite femorale', 'hand': 'mano', 'illness': 'malattia', 'back': 'schiena', 'leg': 'gamba',
+    'ankle': 'caviglia', 'heel': 'tallone', 'thumb': 'pollice', 'groin': 'inguine', 'achilles': "tendine d'Achille",
+    'not injury related': 'motivi non legati a infortuni', 'personal': 'motivi personali', 'hip': 'anca',
+    'suspension': 'squalifica', 'wrist': 'polso', 'elbow': 'gomito', 'finger': 'dito', 'concussion': 'commozione cerebrale',
+    'rest': 'riposo', 'quadriceps': 'quadricipite', 'quad': 'quadricipite', 'abdomen': 'addome', 'ribs': 'costole',
+    'neck': 'collo', 'face': 'viso', 'eye': 'occhio', 'chest': 'petto', 'oblique': 'obliquo', 'shin': 'tibia',
+    'adductor': 'adduttore', 'lower body': 'parte inferiore del corpo', 'upper body': 'parte superiore del corpo',
+}
+DETAIL_IT = {
+    'strain': 'stiramento', 'sprain': 'distorsione', 'soreness': 'dolore', 'fracture': 'frattura', 'surgery': 'operazione',
+    'contusion': 'contusione', 'tear': 'lesione', 'tendinitis': 'tendinite', 'inflammation': 'infiammazione',
+    'bruise': 'contusione', 'tightness': 'contrattura', 'spasms': 'spasmi', 'dislocation': 'lussazione', 'torn': 'lesione',
+    'impingement': 'conflitto articolare', 'bone bruise': 'edema osseo', 'stress reaction': 'reazione da stress',
+}
+
+def injury_status(it: dict) -> str:
+    """Stato affidabile: ESPN a volte marca "Out" chi in realtà è una decisione
+    dell'ultimo momento (fantasyStatus GTD). Si usa il campo più preciso."""
+    fs = (((it.get('details') or {}).get('fantasyStatus') or {}).get('abbreviation') or '').upper()
+    raw = (it.get('status') or '').strip()
+    if fs == 'GTD':
+        return 'Questionable'
+    if fs == 'OUT':
+        return 'Out'
+    return raw or 'Active'
+
+def injury_it(it: dict) -> str | None:
+    """Tipo di infortunio in italiano, es. "polpaccio (stiramento)"."""
+    d = it.get('details') or {}
+    typ = INJURY_IT.get((d.get('type') or '').strip().lower())
+    det = DETAIL_IT.get((d.get('detail') or '').strip().lower())
+    if not typ:
+        return None
+    return f'{typ} ({det})' if det else typ
+
 def parse_injuries(inj: dict) -> dict[str, dict]:
-    """athleteId → {status, short, date}. Status ESPN: Out, Day-To-Day, Questionable…"""
+    """athleteId → {status, it (tipo in italiano), returnDate, date, name, team}."""
     out = {}
     for team in inj.get('injuries', []):
         for it in team.get('injuries', []):
@@ -189,8 +226,8 @@ def parse_injuries(inj: dict) -> dict[str, dict]:
                     pid = m.group(1); break
             if not pid:
                 continue
-            out[pid] = {'status': it.get('status'), 'short': it.get('shortComment'), 'date': it.get('date'),
-                        'name': ath.get('displayName'), 'team': team.get('displayName')}
+            out[pid] = {'status': injury_status(it), 'it': injury_it(it), 'returnDate': (it.get('details') or {}).get('returnDate'),
+                        'date': it.get('date'), 'name': ath.get('displayName'), 'team': team.get('displayName')}
     return out
 
 # ── Linee DraftKings sui giocatori ───────────────────────────

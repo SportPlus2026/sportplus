@@ -3,6 +3,9 @@ import { h, $, clear, toast, logoSvg } from './lib/dom.js';
 import { BLOCK_MESSAGES, authErrorMessage, mailtoLink } from './lib/access.js';
 import { isValidEmail, normalizeEmail, formatDay, lastDayFromExpiresAt } from './lib/subscription.js';
 import { CONTACT_EMAIL } from '../firebase-config.js';
+import { renderHome, renderGames, renderProps, renderPlayer, dateBar } from './screens.js';
+import { nyToday } from './nba.js';
+import { syncLines } from './lines.js';
 import {
   watchAccess, loginWithGoogle, loginWithEmail, registerWithEmail, resetPassword,
   resendVerification, recheckVerification, logout, redirectResult
@@ -10,7 +13,12 @@ import {
 
 const root = $('#root');
 let pendingNotice = null;   // messaggio da mostrare sulla prossima schermata di login
-let state = { sport: 'nba', tab: 'home' };
+let state = {
+  sport: 'nba', tab: 'home', view: 'tabs', date: nyToday(),
+  props: { game: 'all', group: 'Principali', market: 'pts', search: '', onlyStar: false },
+  player: null
+};
+let synced = false;
 
 redirectResult().catch((e) => { pendingNotice = { kind: 'err', text: authErrorMessage(e.code) }; });
 
@@ -138,25 +146,52 @@ const SPORTS = [['nba', 'NBA'], ['calcio', 'Calcio'], ['tennis', 'Tennis']];
 const svg = (d, s = 22) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 
 function renderApp(acc) {
+  if (!synced) { synced = true; syncLines(); }
+  const inPlayer = state.view === 'player' && state.player;
   const tab = TABS.find((t) => t.id === state.tab);
-  const content = h('section', { class: 'sp-card ap-empty' },
-    h('h2', {}, `${tab.label} · ${SPORTS.find((s) => s[0] === state.sport)[1]}`),
-    'Questa sezione arriva con il prossimo aggiornamento: sto collegando i dati reali.');
+  const content = h('section', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } });
+  const rerender = () => renderApp(acc);
+  const ctx = {
+    state, rerender,
+    setDate: (d) => { state.date = d; rerender(); },
+    openPlayer: (gameId, playerId, market) => { state.player = { gameId, playerId, market }; state.view = 'player'; window.scrollTo(0, 0); rerender(); },
+    openProps: (gameId) => { state.props.game = gameId; state.tab = 'props'; state.view = 'tabs'; window.scrollTo(0, 0); rerender(); },
+    openBetSheet: () => toast('Il registro delle giocate arriva con il prossimo aggiornamento.')
+  };
 
+  let showDate = true;
+  if (state.sport !== 'nba') {
+    content.append(h('div', { class: 'sp-card ap-empty' }, h('h2', {}, SPORTS.find((x) => x[0] === state.sport)[1]),
+      'In arrivo: prima finiamo e verifichiamo l’NBA, poi aggiungiamo questo sport con lo stesso metodo.'));
+    showDate = false;
+  } else if (inPlayer) {
+    renderPlayer(content, ctx);
+  } else if (state.tab === 'home') renderHome(content, ctx);
+  else if (state.tab === 'partite') renderGames(content, ctx);
+  else if (state.tab === 'props') renderProps(content, ctx);
+  else {
+    content.append(h('div', { class: 'sp-card ap-empty' }, h('h2', {}, tab.label),
+      'Questa sezione arriva con il prossimo aggiornamento.'));
+  }
+
+  const back = h('button', { class: 'ap-icon', 'aria-label': 'Indietro', onclick: () => { state.view = 'tabs'; rerender(); } },
+    h('span', { html: svg('M15 18l-6-6 6-6', 20) }));
   clear(root).append(
     h('div', { class: 'ap-shell' },
       h('header', { class: 'ap-top' },
-        h('span', { html: logoSvg(28) }),
-        h('h1', {}, tab.label),
-        h('button', { class: 'ap-ask', onclick: () => toast('L’assistente arriva con i dati reali.') },
+        inPlayer ? back : h('span', { html: logoSvg(28) }),
+        h('h1', {}, inPlayer ? 'Giocatore' : tab.label),
+        h('button', { class: 'ap-ask', onclick: () => toast('L’assistente arriva con il prossimo aggiornamento.') },
           h('span', { html: svg('M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z', 18) }), 'Chiedi'),
         h('button', { class: 'ap-icon', 'aria-label': 'Account', onclick: () => openMenu(acc) },
           h('span', { html: svg('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0', 20) }))),
-      h('div', { class: 'ap-seg', role: 'group', 'aria-label': 'Sport' },
-        SPORTS.map(([id, label]) => h('button', { 'aria-pressed': String(state.sport === id), onclick: () => { state.sport = id; renderApp(acc); } }, label))),
+      inPlayer ? null : h('div', { class: 'ap-seg', role: 'group', 'aria-label': 'Sport' },
+        SPORTS.map(([id, label]) => h('button', { 'aria-pressed': String(state.sport === id), onclick: () => { state.sport = id; rerender(); } }, label))),
+      showDate && !inPlayer ? dateBar(ctx) : null,
       content),
     h('nav', { class: 'ap-tabs', 'aria-label': 'Sezioni' },
-      TABS.map((t) => h('button', { 'aria-current': t.id === state.tab ? 'page' : false, onclick: () => { state.tab = t.id; renderApp(acc); } },
+      TABS.map((t) => h('button', { 'aria-current': !inPlayer && t.id === state.tab ? 'page' : false,
+        onclick: () => { state.tab = t.id; state.view = 'tabs'; window.scrollTo(0, 0); rerender(); } },
         h('span', { html: svg(t.icon) }), t.label))));
 }
 
