@@ -347,3 +347,41 @@ function roleName(r, singular) {
   const map = { G: ['guardie', 'Guardia'], F: ['ali', 'Ala'], C: ['centri', 'Centro'] };
   return map[r] ? map[r][singular ? 1 : 0] : (singular ? 'Giocatore' : 'giocatori del ruolo');
 }
+
+// ── Verifica dei suggerimenti ────────────────────────────────
+export function renderVerify(box, ctx) {
+  loading(box);
+  import('./nba.js').then(({ loadVerification }) => loadVerification()).then((v) => {
+    const period = ctx.state.verifyPeriod || '30';
+    if (!v || !v[period]) return message(box, 'Ancora nessun suggerimento verificato. Ogni giorno registriamo gli Over ★ e il giorno dopo controlliamo com’è andata.');
+    const t = v[period].total;
+    const rate = t.rate;
+    const circ = 2 * Math.PI * 40;
+    const ring = `<svg role="img" aria-label="${rate == null ? 'nessun dato' : Math.round(rate * 100) + ' per cento riusciti'}" width="96" height="96" viewBox="0 0 96 96">
+      <circle cx="48" cy="48" r="40" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="9"/>
+      <circle cx="48" cy="48" r="40" fill="none" stroke="#3DFF9A" stroke-width="9" stroke-linecap="round" stroke-dasharray="${((rate || 0) * circ).toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 48 48)"/></svg>`;
+    const days = (v.days || []).slice().reverse();
+    fill(box,
+      h('div', { class: 'vw-row' }, [['7', '7 giorni'], ['30', '30 giorni'], ['tutto', 'Tutto']].map(([k, l]) =>
+        h('button', { class: 'vw-chip sq', 'aria-pressed': String(period === k), onclick: () => { ctx.state.verifyPeriod = k; renderVerify(box, ctx); } }, l))),
+      h('div', { class: 'sp-card', style: { padding: '18px', display: 'flex', alignItems: 'center', gap: '18px', borderColor: 'rgba(61,255,154,0.35)' } },
+        h('div', { style: { position: 'relative', width: '96px', height: '96px', flexShrink: '0' } }, h('div', { html: ring }),
+          h('div', { style: { position: 'absolute', inset: '0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--display)', fontSize: '22px', fontWeight: '700', color: 'var(--over)' } }, pct(rate))),
+        h('div', {}, h('div', { style: { fontSize: '13px', color: 'var(--muted)' } }, 'Over ★ suggeriti'),
+          h('div', { style: { fontFamily: 'var(--display)', fontSize: '22px', fontWeight: '700', color: 'var(--text-hi)' } }, `${t.won} su ${t.n}`),
+          h('div', { style: { fontSize: '12px', color: 'var(--muted)' } }, 'riusciti (i giocatori non scesi in campo non contano)'))),
+      h('div', { class: 'vw-h2' }, h('h2', {}, 'Per mercato')),
+      Object.entries(v[period].byMarket).filter(([, x]) => x.n).sort((a, b) => b[1].n - a[1].n).map(([mk, x]) =>
+        h('div', { class: 'pl-dvp', style: { fontSize: '13px' } }, h('span', { class: 'nm' }, SHORT[mk] || mk),
+          h('div', { class: 'tr' }, h('i', { style: { width: (x.rate * 100) + '%', background: x.rate >= 0.55 ? 'var(--over)' : x.rate >= 0.5 ? 'var(--text-2)' : 'var(--under)' } })),
+          h('b', { style: { width: '64px', textAlign: 'right' } }, `${pct(x.rate)} · ${x.won}/${x.n}`))),
+      h('div', { class: 'vw-h2' }, h('h2', {}, 'Giorno per giorno')),
+      days.length ? days.map((d) => h('div', { class: 'sp-card', style: { padding: '12px', display: 'flex', flexDirection: 'column', gap: '6px' } },
+        h('b', { style: { fontSize: '13px' } }, dayLabel(d.date)),
+        d.picks.length ? d.picks.map((p) => h('div', { class: 'bt-leg' },
+          h('span', {}, `${p.name} Over ${num(p.line)} ${SHORT[p.market] || p.market}`),
+          h('span', { class: `bt-res ${{ vinto: 'won', perso: 'lost', 'non giocato': 'void' }[p.result] || ''}` },
+            p.result ? `${p.result}${p.actual != null ? ' (' + num(p.actual, 0) + ')' : ''}` : 'da giocare'))) : h('span', { class: 'bt-sub' }, 'Nessun suggerimento.')))
+        : null);
+  }).catch(() => message(box, 'Non riesco a leggere la verifica.'));
+}

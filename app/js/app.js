@@ -3,9 +3,10 @@ import { h, $, clear, toast, logoSvg } from './lib/dom.js';
 import { BLOCK_MESSAGES, authErrorMessage, mailtoLink } from './lib/access.js';
 import { isValidEmail, normalizeEmail, formatDay, lastDayFromExpiresAt } from './lib/subscription.js';
 import { CONTACT_EMAIL } from '../firebase-config.js';
-import { renderHome, renderGames, renderProps, renderPlayer, dateBar } from './screens.js';
+import { renderHome, renderGames, renderProps, renderPlayer, renderVerify as renderVerification, dateBar } from './screens.js';
 import { nyToday } from './nba.js';
 import { syncLines } from './lines.js';
+import { renderBets, openBetSheet, slipBar, setSlipListener } from './betsui.js';
 import {
   watchAccess, loginWithGoogle, loginWithEmail, registerWithEmail, resetPassword,
   resendVerification, recheckVerification, logout, redirectResult
@@ -156,7 +157,7 @@ function renderApp(acc) {
     setDate: (d) => { state.date = d; rerender(); },
     openPlayer: (gameId, playerId, market) => { state.player = { gameId, playerId, market }; state.view = 'player'; window.scrollTo(0, 0); rerender(); },
     openProps: (gameId) => { state.props.game = gameId; state.tab = 'props'; state.view = 'tabs'; window.scrollTo(0, 0); rerender(); },
-    openBetSheet: () => toast('Il registro delle giocate arriva con il prossimo aggiornamento.')
+    openBetSheet: (sel) => openBetSheet(ctx, sel)
   };
 
   let showDate = true;
@@ -169,11 +170,16 @@ function renderApp(acc) {
   } else if (state.tab === 'home') renderHome(content, ctx);
   else if (state.tab === 'partite') renderGames(content, ctx);
   else if (state.tab === 'props') renderProps(content, ctx);
+  else if (state.tab === 'giocate') { renderBets(content, ctx); showDate = false; }
+  else if (state.tab === 'verifica') { renderVerification(content, ctx); showDate = false; }
   else {
     content.append(h('div', { class: 'sp-card ap-empty' }, h('h2', {}, tab.label),
       'Questa sezione arriva con il prossimo aggiornamento.'));
   }
 
+  const slipBox = h('div');
+  const drawSlip = () => { slipBox.replaceChildren(...[slipBar(ctx)].filter(Boolean)); };
+  setSlipListener(drawSlip); drawSlip();
   const back = h('button', { class: 'ap-icon', 'aria-label': 'Indietro', onclick: () => { state.view = 'tabs'; rerender(); } },
     h('span', { html: svg('M15 18l-6-6 6-6', 20) }));
   clear(root).append(
@@ -189,6 +195,7 @@ function renderApp(acc) {
         SPORTS.map(([id, label]) => h('button', { 'aria-pressed': String(state.sport === id), onclick: () => { state.sport = id; rerender(); } }, label))),
       showDate && !inPlayer ? dateBar(ctx) : null,
       content),
+    slipBox,
     h('nav', { class: 'ap-tabs', 'aria-label': 'Sezioni' },
       TABS.map((t) => h('button', { 'aria-current': !inPlayer && t.id === state.tab ? 'page' : false,
         onclick: () => { state.tab = t.id; state.view = 'tabs'; window.scrollTo(0, 0); rerender(); } },

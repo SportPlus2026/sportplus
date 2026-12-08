@@ -328,6 +328,31 @@ def write_firestore(day_doc, out_games, verification):
     base.set(day_doc)
     nba.collection('meta').document('verification').set(verification)
 
+def settle_open_bets(archive):
+    """Chiude le giocate aperte di tutti gli utenti con i risultati dell'archivio."""
+    import firebase_admin
+    from firebase_admin import credentials, firestore
+    from sportplus import bets as BT
+    if not firebase_admin._apps:
+        firebase_admin.initialize_app(credentials.ApplicationDefault())
+    db = firestore.client()
+    by_id = {g['id']: g for g in archive}
+    n_open = n_done = 0
+    batch = db.batch(); pending = 0
+    for snap in db.collection_group('bets').where('status', '==', 'open').stream():
+        n_open += 1
+        upd = BT.settle_bet(snap.to_dict(), by_id)
+        if not upd:
+            continue
+        if upd.get('status'):
+            upd['settledAt'] = firestore.SERVER_TIMESTAMP; upd['settledBy'] = 'auto'; n_done += 1
+        batch.update(snap.reference, upd); pending += 1
+        if pending >= 400:
+            batch.commit(); batch = db.batch(); pending = 0
+    if pending:
+        batch.commit()
+    print(f'giocate: {n_open} aperte, {n_done} chiuse in automatico', flush=True)
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', required=True)
@@ -350,6 +375,7 @@ def main():
             store.write(og, 'out', 'game_' + og['game']['id'] + '.json')
     else:
         write_firestore(day_doc, out_games, verification)
+        settle_open_bets(archive)
     print(f"fatto in {time.time() - t0:.0f}s: {len(out_games)} partite, {len(day_doc['picks'])} stelle, "
           f"{STATS['requests']} richieste, {STATS['errors']} errori", flush=True)
 
