@@ -125,6 +125,9 @@ test('glossario, aiuto e domanda non capita', () => {
   assert.match(answer('cosa vuol dire DvP', data).text[0], /^DvP/);
   assert.match(answer('come funziona la proiezione?', data).text[0], /^Proiezione/);
   assert.match(answer('ciao', data).text[0], /Ciao/);
+  for (const q of ['Come scegliete le ★?', 'come scegliete le stelle', 'quali sono i criteri delle stelle?', 'come si decide un over consigliato'])
+    assert.match(answer(q, data).text[0], /^Over ★: /, q);
+  assert.equal(answer('over consigliati di oggi', data).items.length, day.picks.length);
   assert.match(answer('xyz qwerty', data).text[0], /Non ho capito/);
   assert.match(answer('partite', { day: null, games: [] }).text[0], /non ci sono partite/);
 });

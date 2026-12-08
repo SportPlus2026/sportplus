@@ -21,8 +21,10 @@ export function openAsk(ctx) {
   const esc = (e) => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', esc);
   fill(box, h('div', { class: 'ak-head' }, h('b', {}, 'Chiedi'), h('span', { class: 'bt-sub' }, `NBA · ${dayLabel(date)}`),
+    h('button', { class: 'sp-link ak-clear', onclick: () => { history.length = 0; draw(); input.focus(); } }, 'Svuota'),
     h('button', { class: 'sp-link', onclick: close, 'aria-label': 'Chiudi' }, 'Chiudi')), list, chips, form);
   ov.append(box); document.body.append(ov);
+  const clearBtn = box.querySelector('.ak-clear');
 
   let data = null;
   const ready = Promise.all([loadDay(date), loadVerification().catch(() => null)])
@@ -38,6 +40,7 @@ export function openAsk(ctx) {
         : h('div', { class: 'ak-item' }, h('b', {}, it.label), it.sub ? h('small', {}, it.sub) : null))) : null];
   }
   function draw(chipList) {
+    clearBtn.hidden = !history.length;
     fill(list, history.length ? history.map((m) => bubble(m.who, m.who === 'me' ? m.text : render(m.r)))
       : bubble('bot', render(answer('aiuto', data || {}))));
     fill(chips, (chipList || EXAMPLES).map((c) => h('button', { class: 'vw-chip', type: 'button', onclick: () => ask(c) }, c)));

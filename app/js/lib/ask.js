@@ -104,7 +104,7 @@ const ABS_ASK = /assent|infortun|\bout\b|fuori|in dubbio|indisponibil|chi (manca
 const GAMES_ASK = /partit|stasera|programma|calendario|chi gioca|a che ora|orari|match/;
 const VERIFY_ASK = /verifica|com.*andat|risultati.*(suggerit|consigliat|stell)|quante.*(prese|vinte|riuscit)|percentuale di riuscita/;
 const HELP_ASK = /^(aiuto|help|ciao|cosa (sai|puoi) fare|come funzion[ai] (l assistente|chiedi))/;
-const EXPLAIN_ASK = /cos e|cosa (vuol dire|significa|e)|come funziona|come si calcol|spiega|perche/;
+const EXPLAIN_ASK = /cos e|cosa (vuol dire|significa|e)|come funziona|come si calcol|come calcol|spiega|perche|come (scegliete|sceglie|si sceglie|decidete|decide|si decide|nasce|nascono|funzionano)|criteri|regole/;
 
 export function answer(question, data) {
   const q = norm(question);
