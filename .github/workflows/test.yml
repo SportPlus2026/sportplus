@@ -1,4 +1,4 @@
-name: Test
+name: Test e pubblicazione
 on: [push, pull_request]
 jobs:
   test:
@@ -9,10 +9,40 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
       - run: npm ci
         working-directory: tests
       - name: Test della logica
-        run: node --test subscription.test.mjs
+        run: node --test subscription.test.mjs access.test.mjs
         working-directory: tests
       - name: Test delle regole di sicurezza (emulatore Firestore)
         run: tests/node_modules/.bin/firebase emulators:exec --only firestore --project demo-sportplus "cd tests && node --test rules.test.mjs"
+      - name: Test dell'interfaccia (browser vero)
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python tests/ui/test_ui.py
+
+  deploy:
+    # Pubblica su Firebase solo da main, solo se tutti i test sono passati
+    # e solo se la chiave di pubblicazione è stata inserita nei segreti.
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Controllo chiave
+        id: key
+        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
+        run: if [ -n "$SA" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "Chiave non ancora inserita: salto la pubblicazione."; fi
+      - name: Pubblica sito e regole
+        if: steps.key.outputs.ok == 'true'
+        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
+        run: |
+          echo "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@15 deploy --only hosting,firestore:rules,firestore:indexes --project sportplus-20-26 --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07090D">
+<title>Sport+ · Analisi player props NBA, calcio, tennis</title>
+<meta name="description" content="Statistiche giocatore per giocatore, difesa contro il ruolo, proiezioni e probabilità sulle linee reali dei bookmaker.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/sp.css">
+<style>
+.lp { max-width: 1160px; margin: 0 auto; padding: calc(24px + var(--safe-top)) 24px 48px; display: flex; flex-direction: column; gap: 72px; }
+.lp header { display: flex; align-items: center; gap: 12px; }
+.lp header .name { flex: 1; font-family: var(--display); font-size: 22px; font-weight: 700; color: var(--text-hi); }
+.lp header .name b { color: var(--over); }
+.hero { display: flex; flex-wrap: wrap; gap: 48px; align-items: center; }
+.hero .txt { flex: 1 1 460px; display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chips span { padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--brand-hi); background: rgba(34,211,238,0.12); border: 1px solid rgba(34,211,238,0.4); }
+.hero h1 { font-size: clamp(40px, 5.2vw, 64px); line-height: 1.04; letter-spacing: -1.5px; }
+.hero h1 em { font-style: normal; color: var(--over); text-shadow: 0 0 24px rgba(61,255,154,0.55); }
+.hero p { margin: 0; max-width: 540px; font-size: 18px; line-height: 1.6; color: #B5C3D2; }
+.ctas { display: flex; gap: 12px; flex-wrap: wrap; }
+.ctas .sp-btn { height: 54px; padding: 0 24px; font-size: 16px; }
+.demo { flex: 1 1 340px; max-width: 420px; padding: 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 40px 90px rgba(0,0,0,0.5), 0 0 30px rgba(61,255,154,0.1); }
+.demo .top { display: flex; align-items: center; gap: 12px; }
+.demo .av { width: 48px; height: 48px; border-radius: 50%; background: #860038; display: flex; align-items: center; justify-content: center; font-family: var(--display); font-weight: 700; color: #fff; }
+.demo .nm { flex: 1; } .demo .nm b { display: block; font-size: 15px; color: var(--text-hi); } .demo .nm span { font-size: 12px; color: var(--muted-2); }
+.demo .pr { padding: 6px 10px; border-radius: 999px; font-size: 15px; font-weight: 700; color: var(--over); background: rgba(61,255,154,0.14); border: 1px solid rgba(61,255,154,0.45); }
+.bars { display: flex; align-items: flex-end; gap: 6px; height: 110px; }
+.bars i { flex: 1; border-radius: 5px 5px 2px 2px; }
+.rates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.rates span { padding: 6px 0; border-radius: 10px; text-align: center; font-size: 12px; font-weight: 700; color: var(--over); background: rgba(61,255,154,0.12); }
+section h2 { font-size: 32px; margin-bottom: 22px; }
+.feats { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.feat { padding: 20px; display: flex; flex-direction: column; gap: 8px; }
+.feat .ic { width: 38px; height: 38px; border-radius: 12px; background: rgba(34,211,238,0.12); border: 1px solid rgba(34,211,238,0.35); display: flex; align-items: center; justify-content: center; color: var(--brand-hi); }
+.feat h3 { font-family: var(--font); font-size: 17px; font-weight: 600; }
+.feat p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
+.steps { padding: 28px; }
+.steps h2 { font-size: 28px; margin-bottom: 20px; }
+.steps ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; counter-reset: s; }
+.steps li { display: flex; gap: 14px; align-items: flex-start; counter-increment: s; }
+.steps li::before { content: counter(s); width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; background: rgba(61,255,154,0.12); border: 1px solid rgba(61,255,154,0.45); color: var(--over); font-family: var(--display); font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.steps b { display: block; font-size: 16px; color: var(--text-hi); } .steps span { display: block; font-size: 14px; line-height: 1.5; color: var(--muted); margin-top: 4px; }
+footer { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; padding-top: 24px; border-top: 1px solid rgba(255,255,255,0.08); font-size: 13px; color: var(--muted-2); }
+footer .age { padding: 4px 10px; border-radius: 8px; border: 1px solid rgba(255,197,61,0.45); color: var(--warn); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="sp-glow c" aria-hidden="true"></div>
+<div class="sp-glow g" aria-hidden="true"></div>
+<div class="lp sp-wrap">
+  <header>
+    <svg aria-hidden="true" width="35" height="32" viewBox="0 0 122 112" fill="none"><path d="M104 4 V28 M92 16 H116" stroke="#3DFF9A" stroke-width="10" stroke-linecap="round"/><path d="M78 24 C72 12 60 8 48 8 C30 8 20 18 20 30 C20 44 34 50 50 55 C66 60 80 66 80 82 C80 96 68 104 50 104 C36 104 24 98 18 86" stroke="#E8FBFF" stroke-width="16.5" stroke-linecap="round"/></svg>
+    <span class="name">Sport<b>+</b></span>
+    <a class="sp-btn" href="/app/">Accedi</a>
+  </header>
+
+  <section class="hero">
+    <div class="txt">
+      <div class="chips"><span>NBA</span><span>Calcio</span><span>Tennis</span></div>
+      <h1>Studia le giocate sui <em>numeri veri</em>.</h1>
+      <p>Statistiche giocatore per giocatore, difesa contro il ruolo, proiezioni e probabilità sulle linee reali dei bookmaker. E un registro che chiude da solo le tue giocate.</p>
+      <div class="ctas">
+        <a id="cta" class="sp-btn over" href="#">Richiedi l'accesso</a>
+        <a class="sp-btn" href="/app/">Ho già un account</a>
+      </div>
+    </div>
+    <div class="demo sp-card" aria-label="Esempio di scheda giocatore">
+      <div class="top"><div class="av" aria-hidden="true">DM</div><div class="nm"><b>Donovan Mitchell <span style="color:var(--warn)">★</span></b><span>Over 24,5 Punti · esempio</span></div><span class="pr">58%</span></div>
+      <div class="bars" aria-hidden="true">
+        <i style="height:76px;background:rgba(255,77,109,.75)"></i><i style="height:107px;background:rgba(61,255,154,.75)"></i><i style="height:65px;background:rgba(255,77,109,.75)"></i><i style="height:86px;background:rgba(61,255,154,.75)"></i><i style="height:96px;background:rgba(61,255,154,.75)"></i><i style="height:79px;background:rgba(255,77,109,.75)"></i><i style="height:89px;background:rgba(61,255,154,.75)"></i><i style="height:103px;background:rgba(61,255,154,.75)"></i><i style="height:93px;background:rgba(61,255,154,.75)"></i><i style="height:100px;background:rgba(61,255,154,.75)"></i>
+      </div>
+      <div class="rates"><span>L5 4/5</span><span>L10 7/10</span><span>H2H 15/24</span><span>DvP 27ª</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Cosa trovi dentro</h2>
+    <div class="feats">
+      <div class="feat sp-card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10 M10 20V4 M16 20v-7 M22 20H2"/></svg></div><h3>Tabellone dei props</h3><p>Tutti i giocatori del giorno su ogni mercato, con la linea del bookmaker e la tua linea modificabile.</p></div>
+      <div class="feat sp-card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></div><h3>Difesa contro il ruolo</h3><p>Quanto la difesa avversaria concede a guardie, ali, centri, punte o centrocampisti.</p></div>
+      <div class="feat sp-card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8 M14 7h7v7"/></svg></div><h3>Proiezioni e probabilità</h3><p>Il numero atteso per stasera, la probabilità dell’Over, la quota minima e il valore atteso.</p></div>
+      <div class="feat sp-card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></div><h3>Over suggeriti ★</h3><p>Solo quando tutto punta nella stessa direzione. Nessun numero fisso: a volte tre, a volte nessuno.</p></div>
+      <div class="feat sp-card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></div><h3>Registro delle giocate</h3><p>Salvi una giocata in pochi tocchi; quando la partita finisce si chiude da sola.</p></div>
+      <div class="feat sp-card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></div><h3>Verifica dei risultati</h3><p>Ogni giorno controlliamo quanti suggerimenti sono riusciti, per mercato e in totale.</p></div>
+    </div>
+  </section>
+
+  <section class="steps sp-card">
+    <h2>Come si accede</h2>
+    <ol>
+      <li><div><b>Richiedi l’accesso</b><span>Scrivici e scegli la durata dell’abbonamento.</span></div></li>
+      <li><div><b>Ti abilitiamo</b><span>Attiviamo la tua email appena ricevuto il pagamento.</span></div></li>
+      <li><div><b>Entra e installa</b><span>Accedi con Google o crea la password, poi aggiungi Sport+ alla schermata Home del telefono.</span></div></li>
+    </ol>
+  </section>
+
+  <footer>
+    <span>Contatti: <a id="mail" href="#"></a></span>
+    <span>Sport+ è uno strumento di analisi statistica: non accetta scommesse e non garantisce vincite.</span>
+    <span class="age">18+ · Gioca responsabilmente</span>
+  </footer>
+</div>
+<script type="module">
+import { CONTACT_EMAIL } from '/firebase-config.js';
+import { mailtoLink } from '/js/lib/access.js';
+const body = 'Nome: \nEmail con cui accederò: \nDurata (mensile, trimestrale, semestrale, annuale): ';
+document.getElementById('cta').href = mailtoLink(CONTACT_EMAIL, 'Richiesta accesso Sport+', body);
+const m = document.getElementById('mail'); m.href = mailtoLink(CONTACT_EMAIL, 'Informazioni Sport+'); m.textContent = CONTACT_EMAIL;
+</script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+/* Schermate dell'app (telefono prima di tutto) */
+.ap-center { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+
+.ap-auth { min-height: 100dvh; max-width: 440px; margin: 0 auto;
+  padding: calc(56px + var(--safe-top)) 22px calc(28px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 22px; }
+.ap-brand { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.ap-brand h1 { font-size: 28px; }
+.ap-brand p { margin: 0; color: var(--muted); font-size: 14px; }
+.ap-form { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.ap-or { display: flex; align-items: center; gap: 10px; color: var(--muted-2); font-size: 12px; }
+.ap-or::before, .ap-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.ap-google { background: #fff; color: #1f1f1f; border: 0; }
+.ap-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ap-foot { margin-top: auto; text-align: center; font-size: 12px; color: var(--muted-2); }
+
+/* Guscio dell'app */
+.ap-shell { min-height: 100dvh; max-width: 760px; margin: 0 auto;
+  padding: calc(14px + var(--safe-top)) 16px calc(110px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 14px; }
+.ap-top { display: flex; align-items: center; gap: 8px; }
+.ap-top h1 { flex: 1; font-size: 24px; }
+.ap-icon { width: 44px; height: 44px; border-radius: 14px; border: 1px solid var(--line-2); background: rgba(255,255,255,0.06);
+  color: var(--text); display: inline-flex; align-items: center; justify-content: center; }
+.ap-ask { height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid rgba(34,211,238,0.6); background: rgba(34,211,238,0.12);
+  color: var(--brand-hi); font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 0 18px rgba(34,211,238,0.3); }
+.ap-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: 16px;
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); }
+.ap-seg button { height: 40px; border-radius: 12px; border: 1px solid transparent; background: none; color: var(--muted); font-size: 14px; font-weight: 500; }
+.ap-seg button[aria-pressed="true"] { border-color: rgba(34,211,238,0.5); background: rgba(34,211,238,0.14); color: var(--brand-hi); font-weight: 600; box-shadow: 0 0 16px rgba(34,211,238,0.25); }
+
+.ap-tabs { position: fixed; left: 50%; transform: translateX(-50%); width: min(740px, calc(100% - 20px));
+  bottom: calc(12px + var(--safe-bottom)); height: 72px; border-radius: 24px; z-index: 20;
+  background: rgba(16,20,28,0.82); border: 1px solid var(--line); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.ap-tabs button { background: none; border: 0; color: var(--muted-2); font-size: 11px; font-weight: 600;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.ap-tabs button[aria-current="page"] { color: var(--brand-hi); }
+
+.ap-empty { padding: 28px 20px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.ap-empty h2 { font-size: 18px; margin-bottom: 6px; }
+
+.ap-menu { position: fixed; inset: 0; z-index: 40; background: rgba(3,5,8,0.6); display: flex; align-items: flex-end; justify-content: center; }
+.ap-sheet { width: min(560px, 100%); border-radius: 28px 28px 0 0; padding: 18px 18px calc(24px + var(--safe-bottom));
+  background: rgba(18,23,31,0.96); border-top: 1px solid var(--line-2); display: flex; flex-direction: column; gap: 10px; }
+.ap-sheet .who { font-size: 13px; color: var(--muted); }

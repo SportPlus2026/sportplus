@@ -113,6 +113,20 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // ── Pagamenti registrati (per gli incassi in dashboard) ──
+    match /payments/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['email', 'plan', 'amount', 'method', 'at', 'by'])
+        && request.resource.data.email is string
+        && request.resource.data.amount is number
+        && request.resource.data.amount >= 0
+        && request.resource.data.by == myEmail()
+        && request.resource.data.at == request.time;
+      allow delete: if isAdmin(); // correzione di un pagamento inserito per errore
+      allow update: if false;
+    }
+
     // ── Profilo e dati personali dell'utente ────────────────
     // Il proprietario legge sempre i suoi dati (anche da scaduto,
     // così ritrova lo storico al rinnovo); scrive solo se può usare l'app.

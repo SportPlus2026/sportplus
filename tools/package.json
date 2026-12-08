@@ -1,0 +1,1 @@
+{"name":"sportplus-tools","private":true,"type":"module","scripts":{"vendor":"node build-vendor.mjs"},"devDependencies":{"@fontsource/inter":"^5.3.1","@fontsource/space-grotesk":"^5.3.1","esbuild":"0.25.0","firebase":"12.19.0"}}

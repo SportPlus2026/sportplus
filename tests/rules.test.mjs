@@ -102,3 +102,15 @@ test('dati personali: solo il proprietario; scaduto legge ma non scrive', async 
   await assertSucceeds(getDoc(doc(s, 'users/u-scaduto/bets/b1')));
   await assertFails(setDoc(doc(s, 'users/u-scaduto/bets/b2'), { desc: 'nuova' }));
 });
+
+test('pagamenti: solo admin, importo valido, niente modifiche', async () => {
+  const a = as('a', ADMIN);
+  const pay = { email: 'attivo@email.it', plan: 'mensile', amount: 19.9, method: 'Bonifico', at: serverTimestamp(), by: ADMIN };
+  const ref = await assertSucceeds(addDoc(collection(a, 'payments'), pay));
+  await assertFails(addDoc(collection(a, 'payments'), { ...pay, amount: -5 }));
+  await assertFails(addDoc(collection(a, 'payments'), { ...pay, amount: '19,90' }));
+  await assertFails(setDoc(ref, { ...pay, amount: 1 }));
+  await assertFails(addDoc(collection(as('u1', 'attivo@email.it'), 'payments'), { ...pay, by: 'attivo@email.it' }));
+  await assertFails(getDoc(doc(as('u1', 'attivo@email.it'), 'payments', ref.id)));
+  await assertSucceeds(deleteDoc(ref));
+});

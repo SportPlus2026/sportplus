@@ -1,0 +1,172 @@
+"""Test dell'interfaccia con un browser vero (Chromium) e Firebase finto.
+Avvio:  python3 tests/ui/test_ui.py   (dalla cartella principale del progetto)
+"""
+import json, threading, http.server, functools, sys, os, time
+from datetime import datetime, timedelta, timezone
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.join(os.path.dirname(__file__), '..', '..', 'app')
+MOCK = os.path.join(os.path.dirname(__file__), 'mock-firebase.js')
+PORT = 8765
+results = []
+
+def check(name, cond, extra=''):
+    results.append((name, bool(cond)))
+    print(('OK   ' if cond else 'FAIL ') + name + (f'  [{extra}]' if extra and not cond else ''))
+
+def ts(dt): return {'__ts': int(dt.timestamp() * 1000)}
+
+def serve():
+    h = functools.partial(http.server.SimpleHTTPRequestHandler, directory=ROOT)
+    h.log_message = lambda *a: None
+    s = http.server.ThreadingHTTPServer(('127.0.0.1', PORT), h)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    return s
+
+def page_with(browser, mock, mobile=True):
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844} if mobile else {'width': 1280, 'height': 900},
+                              has_touch=mobile, is_mobile=mobile, service_workers='block')
+    ctx.route('**/vendor/firebase.js', lambda r: r.fulfill(path=MOCK, content_type='text/javascript'))
+    ctx.add_init_script('window.__MOCK = ' + json.dumps(mock) + ';'
+                        'if (window.__MOCK.user) Object.assign(window.__MOCK.user, {reload: async()=>{}, getIdToken: async()=>""});')
+    p = ctx.new_page()
+    p.errors = []
+    p.on('pageerror', lambda e: p.errors.append(str(e)))
+    p.on('console', lambda m: p.errors.append(m.text) if m.type == 'error' else None)
+    return p
+
+now = datetime.now(timezone.utc)
+FUT = ts(now + timedelta(days=30)); PAST = ts(now - timedelta(days=2)); START = ts(now - timedelta(days=10))
+U = {'uid': 'u1', 'email': 'mario@gmail.com', 'emailVerified': True}
+BASE = f'http://127.0.0.1:{PORT}'
+
+srv = serve()
+with sync_playwright() as pw:
+    b = pw.chromium.launch()
+
+    # 1. Sito pubblico
+    p = page_with(b, {}, mobile=False)
+    p.goto(BASE + '/')
+    p.wait_for_function("document.getElementById('cta').href.startsWith('mailto:')")
+    href = p.get_attribute('#cta', 'href')
+    check('sito: tasto Richiedi accesso apre la mail giusta', 'sportplus.appweb.2026%40gmail.com' in href or 'sportplus.appweb.2026@gmail.com' in href, href)
+    check('sito: nessun errore in pagina', not [e for e in p.errors if 'favicon' not in e], p.errors)
+    p.screenshot(path='/tmp/ui-landing.png', full_page=True)
+
+    # 2. Login (telefono)
+    p = page_with(b, {})
+    p.goto(BASE + '/app/')
+    p.wait_for_selector('text=Accedi a Sport+')
+    check('login: compare con Google ed email', p.is_visible('text=Accedi con Google') and p.is_visible('input[type=email]'))
+    p.tap('button[type=submit]')
+    check('login: email vuota → messaggio chiaro', p.is_visible('text=Scrivi un indirizzo email valido.'))
+    p.fill('input[type=email]', 'Mario@Gmail.com'); p.fill('input[type=password]', 'sbagliata1')
+    p.tap('button[type=submit]')
+    p.wait_for_selector('text=Email o password non corrette.')
+    check('login: password errata → messaggio in italiano', True)
+    p.tap('text=Password dimenticata?')
+    p.wait_for_selector('text=ti abbiamo mandato il link')
+    check('login: password dimenticata invia il link (email normalizzata)', 'reset:mario@gmail.com' in p.evaluate('window.__MOCK.calls'))
+    p.tap('text=Primo accesso? Crea la password')
+    check('login: modalità crea password mostra "Ripeti la password"', p.is_visible('text=Ripeti la password'))
+    p.screenshot(path='/tmp/ui-login.png')
+    check('login: nessun errore in pagina', not p.errors, p.errors)
+
+    # 3. Registrazione → verifica email
+    p.fill('input[type=email]', 'nuovo@gmail.com'); p.fill('input[autocomplete=new-password] >> nth=0', 'password-lunga'); p.fill('input[autocomplete=new-password] >> nth=1', 'password-lunga')
+    p.tap('button[type=submit]')
+    p.wait_for_selector('text=Conferma la tua email')
+    check('registrazione: chiede di confermare l\'email', 'verify-mail' in p.evaluate('window.__MOCK.calls'))
+
+    # 4. Abbonato attivo → app
+    p = page_with(b, {'user': U, 'docs': {'subscriptions/mario@gmail.com': {'email': 'mario@gmail.com', 'plan': 'mensile', 'status': 'active', 'startAt': START, 'expiresAt': FUT}}})
+    p.goto(BASE + '/app/')
+    p.wait_for_selector('nav.ap-tabs')
+    check('abbonato attivo: entra nell\'app con 5 schede', p.locator('nav.ap-tabs button').count() == 5)
+    p.tap('nav.ap-tabs >> text=Props')
+    check('app: cambio scheda funziona al tocco', p.inner_text('header h1') == 'Props')
+    p.tap('text=Calcio')
+    check('app: cambio sport funziona al tocco', p.get_attribute('.ap-seg button:nth-child(2)', 'aria-pressed') == 'true')
+    time.sleep(0.2)
+    check('app: sessione unica registrata sul profilo', 'sessionId' in (p.evaluate("window.__MOCK.docs['users/u1']") or {}))
+    p.screenshot(path='/tmp/ui-app.png')
+    p.tap('button[aria-label=Account]')
+    check('app: menu account mostra la scadenza', p.is_visible('text=Abbonamento valido fino al'))
+    check('app: utente normale NON vede la dashboard admin', not p.is_visible('text=Apri la dashboard admin'))
+    # altro dispositivo prende la sessione → questo viene scollegato
+    p.evaluate("(async () => { const m = await import('/vendor/firebase.js'); await m.setDoc(m.doc({}, 'users/u1'), { sessionId: 'altro' }, { merge: true }); })()")
+    p.wait_for_selector('text=accesso da un altro dispositivo')
+    check('sessione unica: accesso da altro dispositivo scollega questo', True)
+    check('app: nessun errore in pagina', not p.errors, p.errors)
+
+    # 5. Scaduto / sospeso / non abilitato
+    for status, exp, label in [('active', PAST, 'Abbonamento scaduto'), ('suspended', FUT, 'Accesso sospeso')]:
+        p = page_with(b, {'user': U, 'docs': {'subscriptions/mario@gmail.com': {'email': 'mario@gmail.com', 'plan': 'mensile', 'status': status, 'startAt': START, 'expiresAt': exp}}})
+        p.goto(BASE + '/app/'); p.wait_for_selector('text=' + label)
+        check(f'bloccato: {label}', p.is_visible('text=Rinnova via email') or p.is_visible('text=Scrivici'))
+    p = page_with(b, {'user': U, 'docs': {}})
+    p.goto(BASE + '/app/'); p.wait_for_selector('text=Abbonamento non attivo')
+    check('bloccato: email non abilitata', p.is_visible('text=mario@gmail.com'))
+    p.screenshot(path='/tmp/ui-blocked.png')
+
+    # 6. Admin (computer)
+    A = {'uid': 'a1', 'email': 'alecinefra74@gmail.com', 'emailVerified': True}
+    docs = {'admins/alecinefra74@gmail.com': {'addedBy': 'console'},
+            'subscriptions/scade@gmail.com': {'email': 'scade@gmail.com', 'plan': 'mensile', 'status': 'active', 'startAt': START, 'expiresAt': ts(now + timedelta(days=3)), 'amount': 19.9, 'method': 'PayPal'}}
+    p = page_with(b, {'user': A, 'docs': docs}, mobile=False)
+    p.goto(BASE + '/admin/')
+    p.wait_for_selector('text=Utenti e abbonamenti >> nth=1')
+    check('admin: dashboard si apre per un admin', p.is_visible('text=scade@gmail.com'))
+    check('admin: utente in scadenza segnalato', p.locator('.sp-pill.soon').count() == 1)
+    p.click('text=+ Abilita email')
+    p.fill('.ad-dialog input[type=email]', 'Nuovo.Cliente@Gmail.com')
+    p.select_option('.ad-dialog select >> nth=0', 'trimestrale')
+    p.fill('.ad-dialog input[type=date] >> nth=0', '2026-12-08')
+    check('admin: scadenza calcolata (trimestrale dall\'8/12 → 07/03/2027)', p.is_visible('text=Accesso fino al 07/03/2027'), p.inner_text('.ad-calc'))
+    check('admin: importo proposto dal piano', p.input_value('.ad-dialog input[type=number]') == '54.9', p.input_value('.ad-dialog input[type=number]'))
+    p.click('text=Attiva abbonamento')
+    p.wait_for_selector('text=nuovo.cliente@gmail.com')
+    d = p.evaluate("window.__MOCK.docs['subscriptions/nuovo.cliente@gmail.com']")
+    check('admin: abbonamento salvato con email minuscola e stato attivo', d and d['status'] == 'active' and d['plan'] == 'trimestrale')
+    writes = p.evaluate('window.__MOCK.writes')
+    check('admin: registrati anche pagamento e riga di registro', any(w[1].startswith('payments/') for w in writes) and any(w[1].startswith('auditLog/') for w in writes))
+    check('admin: incasso 30 giorni aggiornato', p.is_visible('text=54,90'))
+    # duplicato bloccato
+    p.click('text=+ Abilita email'); p.fill('.ad-dialog input[type=email]', 'scade@gmail.com'); p.click('text=Attiva abbonamento')
+    check('admin: email già abilitata non si duplica', p.is_visible('text=Questa email è già abilitata'))
+    p.click('.ad-dialog >> text=Annulla')
+    # rinnovo: parte dal giorno dopo la scadenza
+    p.click('tr:has-text("scade@gmail.com") >> text=Rinnova')
+    calc = p.inner_text('.ad-calc >> nth=1')
+    check('admin: rinnovo non perde giorni', 'non si perdono giorni' in p.inner_text('.ad-dialog'))
+    p.click('.ad-dialog >> text=Annulla')
+    # sospensione con conferma
+    p.click('tr:has-text("scade@gmail.com") >> text=Sospendi')
+    p.click('.ad-dialog >> text=Conferma')
+    p.wait_for_selector('tr:has-text("scade@gmail.com") >> text=Riattiva')
+    check('admin: sospensione con conferma', p.evaluate("window.__MOCK.docs['subscriptions/scade@gmail.com'].status") == 'suspended')
+    p.screenshot(path='/tmp/ui-admin.png', full_page=True)
+    # admin: non può togliere se stesso
+    p.click('text=Admin e collaboratori')
+    check('admin: non può togliere se stesso', p.locator('.ad-list .row:has-text("(tu)") button').count() == 0)
+    p.click('text=Registro attività')
+    check('admin: registro attività mostra le operazioni', p.locator('.ad-log').count() >= 2)
+    check('admin: nessun errore in pagina', not p.errors, p.errors)
+
+    # 7. Non admin sulla dashboard
+    p = page_with(b, {'user': U, 'docs': {}}, mobile=False)
+    p.goto(BASE + '/admin/'); p.wait_for_selector('text=non è un amministratore')
+    check('admin: utente normale respinto dalla dashboard', True)
+
+    # 8. Admin dal telefono
+    p = page_with(b, {'user': A, 'docs': docs})
+    p.goto(BASE + '/admin/'); p.wait_for_selector('text=scade@gmail.com')
+    p.tap('text=+ Abilita email')
+    check('admin da telefono: modulo utilizzabile', p.is_visible('.ad-dialog'))
+    p.screenshot(path='/tmp/ui-admin-mobile.png')
+    b.close()
+srv.shutdown()
+
+fails = [n for n, ok in results if not ok]
+print(f'\n{len(results) - len(fails)}/{len(results)} superati')
+sys.exit(1 if fails else 0)
