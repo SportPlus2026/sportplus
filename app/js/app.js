@@ -6,6 +6,7 @@ import { CONTACT_EMAIL } from '../firebase-config.js';
 import { renderHome, renderGames, renderProps, renderPlayer, renderVerify as renderVerification, dateBar } from './screens.js';
 import { nyToday } from './nba.js';
 import { syncLines } from './lines.js';
+import { openAsk } from './askui.js';
 import { renderBets, openBetSheet, slipBar, setSlipListener } from './betsui.js';
 import {
   watchAccess, loginWithGoogle, loginWithEmail, registerWithEmail, resetPassword,
@@ -187,7 +188,7 @@ function renderApp(acc) {
       h('header', { class: 'ap-top' },
         inPlayer ? back : h('span', { html: logoSvg(28) }),
         h('h1', {}, inPlayer ? 'Giocatore' : tab.label),
-        h('button', { class: 'ap-ask', onclick: () => toast('L’assistente arriva con il prossimo aggiornamento.') },
+        h('button', { class: 'ap-ask', onclick: () => openAsk(ctx) },
           h('span', { html: svg('M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z', 18) }), 'Chiedi'),
         h('button', { class: 'ap-icon', 'aria-label': 'Account', onclick: () => openMenu(acc) },
           h('span', { html: svg('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0', 20) }))),
