@@ -217,7 +217,33 @@ def build_day(store: Store, day: dt.date, archive: list[dict]):
     # infortuni importanti per la Home: giocatori fuori o in dubbio delle squadre di oggi
     return out_games, injuries
 
-def summarize(day, out_games, injuries):
+def key_absences(out_games, injuries, archive, min_minutes=15.0):
+    """Assenze importanti delle squadre di oggi: chi è fuori o in dubbio e quanto pesa
+    (punti e minuti a partita in stagione, tipo di infortunio)."""
+    teams = {}
+    for og in out_games:
+        for side in ('home', 'away'):
+            t = og['game'][side]
+            teams[t['name']] = t
+    avg = {}
+    for g in archive:
+        for p in g['players']:
+            a = avg.setdefault(p['id'], [0, 0.0, 0.0])
+            a[0] += 1; a[1] += p['pts']; a[2] += p['min']
+    out = []
+    for pid, inj in injuries.items():
+        t = teams.get(inj.get('team'))
+        if not t or (inj.get('status') or '').lower() not in ('out', 'questionable', 'doubtful', 'day-to-day'):
+            continue
+        a = avg.get(pid)
+        if not a or a[2] / a[0] < min_minutes:
+            continue  # conta solo chi ha un ruolo vero
+        out.append({'playerId': pid, 'name': inj.get('name'), 'team': t['abbr'], 'status': inj['status'],
+                    'detail': inj.get('short'), 'ppg': round(a[1] / a[0], 1), 'mpg': round(a[2] / a[0], 1)})
+    out.sort(key=lambda x: (x['status'].lower() != 'out', -x['ppg']))
+    return out
+
+def summarize(day, out_games, injuries, archive=()):
     picks = []
     for og in out_games:
         for p in og['players']:
@@ -228,22 +254,79 @@ def summarize(day, out_games, injuries):
                               'minOdds': m['minOdds'], 'headshot': p.get('headshot')})
     picks.sort(key=lambda x: -(x['ev'] or 0))
     return {'date': day.isoformat(), 'games': [og['game'] for og in out_games], 'picks': picks,
+            'absences': key_absences(out_games, injuries, archive),
             'updatedAt': dt.datetime.now(dt.timezone.utc).isoformat()}
 
-# ── Scrittura ────────────────────────────────────────────────
+# ── Verifica dei suggerimenti ────────────────────────────────
 
-def write_firestore(day_doc, out_games):
+def save_suggestions(store: Store, day_doc: dict):
+    """Registra i suggerimenti del giorno (l'ultimo giro prima delle partite vince)."""
+    store.write({'date': day_doc['date'], 'picks': day_doc['picks']}, 'nba', 'suggestions', day_doc['date'] + '.json')
+
+def verify_suggestions(store: Store, archive: list[dict]) -> dict:
+    """Controlla com'è andato ogni suggerimento delle partite già finite.
+    Esito: vinto se il valore reale supera la linea; 'non giocato' se il giocatore
+    non è sceso in campo (come un rimborso, escluso dal conto)."""
+    from sportplus import model as M
+    by_game = {g['id']: g for g in archive}
+    folder = os.path.join(store.root, 'nba', 'suggestions')
+    days = []
+    for fn in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        d = store.read('nba', 'suggestions', fn)
+        changed = False
+        for p in d['picks']:
+            if 'result' in p:
+                continue
+            g = by_game.get(p['gameId'])
+            if not g:
+                continue  # partita non ancora finita/archiviata
+            row = next((x for x in g['players'] if x['id'] == p['playerId']), None)
+            if row is None:
+                p['result'] = 'non giocato'; p['actual'] = None
+            else:
+                v = M.market_value(M.add_derived(row), p['market'])
+                p['actual'] = v
+                p['result'] = 'vinto' if v is not None and v > p['line'] else 'perso'
+            changed = True
+        if changed:
+            store.write(d, 'nba', 'suggestions', fn)
+        days.append(d)
+    return summarize_verification(days)
+
+def summarize_verification(days: list[dict]) -> dict:
+    """Totali per mercato e per periodo (7 e 30 giorni, tutto)."""
+    import datetime as _dt
+    today = _dt.date.today()
+    def agg(picks):
+        done = [p for p in picks if p.get('result') in ('vinto', 'perso')]
+        won = sum(1 for p in done if p['result'] == 'vinto')
+        return {'n': len(done), 'won': won, 'rate': round(won / len(done), 4) if done else None}
+    out = {}
+    for label, n_days in (('7', 7), ('30', 30), ('tutto', 100000)):
+        sel = [p for d in days if (today - _dt.date.fromisoformat(d['date'])).days <= n_days for p in d['picks']]
+        out[label] = {'total': agg(sel), 'byMarket': {mk: agg([p for p in sel if p['market'] == mk]) for mk in sorted({p['market'] for p in sel})}}
+    out['days'] = [{'date': d['date'], 'picks': d['picks']} for d in days[-30:]]
+    return out
+
+# ── Scrittura nel database ───────────────────────────────────
+
+def write_firestore(day_doc, out_games, verification):
     import firebase_admin
     from firebase_admin import credentials, firestore
     if not firebase_admin._apps:
         firebase_admin.initialize_app(credentials.ApplicationDefault())
     db = firestore.client()
-    base = db.collection('sports').document('nba').collection('days').document(day_doc['date'])
+    nba = db.collection('sports').document('nba')
+    base = nba.collection('days').document(day_doc['date'])
     for og in out_games:
-        base.collection('games').document(og['game']['id']).set(og)
+        gref = base.collection('games').document(og['game']['id'])
+        gref.set({'game': og['game'], 'pace': og['pace'], 'teams': [og['game']['home']['id'], og['game']['away']['id']],
+                  'updatedAt': day_doc['updatedAt']})
+        for tid in (og['game']['home']['id'], og['game']['away']['id']):
+            # un documento per squadra: sempre lontano dal limite di 1 MB
+            gref.collection('teams').document(tid).set({'players': [p for p in og['players'] if p['teamId'] == tid]})
     base.set(day_doc)
-    db.collection('sports').document('nba').collection('suggestions').document(day_doc['date']).set(
-        {'date': day_doc['date'], 'picks': day_doc['picks'], 'createdAt': firestore.SERVER_TIMESTAMP}, merge=True)
+    nba.collection('meta').document('verification').set(verification)
 
 def main():
     ap = argparse.ArgumentParser()
@@ -256,13 +339,17 @@ def main():
     t0 = time.time()
     archive = update_archive(store, day - dt.timedelta(days=1))
     out_games, injuries = build_day(store, day, archive)
-    day_doc = summarize(day, out_games, injuries)
+    day_doc = summarize(day, out_games, injuries, archive)
+    if out_games:
+        save_suggestions(store, day_doc)
+    verification = verify_suggestions(store, archive)
     if a.dry_run:
         store.write(day_doc, 'out', 'day.json')
+        store.write(verification, 'out', 'verification.json')
         for og in out_games:
             store.write(og, 'out', 'game_' + og['game']['id'] + '.json')
     else:
-        write_firestore(day_doc, out_games)
+        write_firestore(day_doc, out_games, verification)
     print(f"fatto in {time.time() - t0:.0f}s: {len(out_games)} partite, {len(day_doc['picks'])} stelle, "
           f"{STATS['requests']} richieste, {STATS['errors']} errori", flush=True)
 

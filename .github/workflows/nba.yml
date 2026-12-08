@@ -1,5 +1,10 @@
 name: Dati NBA
 on:
+  schedule:
+    # ore UTC: 16:07 e 21:07 (linee del giorno), 23:37 (ultimo giro prima delle partite: registra i suggerimenti)
+    - cron: '7 16 * * *'
+    - cron: '7 21 * * *'
+    - cron: '37 23 * * *'
   workflow_dispatch:
     inputs:
       dry_run: { description: 'Modalità prova (non scrive nel database)', type: boolean, default: true }
@@ -29,7 +34,7 @@ jobs:
         run: |
           echo "$SA" > "$RUNNER_TEMP/sa.json"; export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           ARGS="--data data"
-          if [ "${{ inputs.dry_run }}" != "false" ]; then ARGS="$ARGS --dry-run"; fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi  # i giri programmati scrivono davvero
           if [ -n "${{ inputs.date }}" ]; then ARGS="$ARGS --date ${{ inputs.date }}"; fi
           python pipeline/run_nba.py $ARGS
           rm -f "$RUNNER_TEMP/sa.json"
