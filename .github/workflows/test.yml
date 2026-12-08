@@ -18,6 +18,8 @@ jobs:
         working-directory: tests
       - name: Test delle regole di sicurezza (emulatore Firestore)
         run: tests/node_modules/.bin/firebase emulators:exec --only firestore --project demo-sportplus "cd tests && node --test rules.test.mjs"
+      - name: Test dei lettori di dati ESPN (campione reale)
+        run: python -m unittest tests/test_parse.py
       - name: Test dell'interfaccia (browser vero)
         run: |
           pip install playwright
