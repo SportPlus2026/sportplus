@@ -1,0 +1,130 @@
+"""Costruzione del tabellone di una partita: per ogni giocatore e mercato,
+proiezione, linea, probabilità, quota minima, EV, percentuali, H2H, DvP e stella.
+Funzioni pure: tutti i dati arrivano già scaricati."""
+from __future__ import annotations
+import math
+from . import model as M
+from . import season as S
+
+# Mercati dell'app: chiave → (gruppo, etichetta, statistiche di base per difesa/DvP)
+APP_MARKETS = {
+    'pts': ('Principali', 'Punti', ['pts']), 'reb': ('Principali', 'Rimbalzi', ['reb']), 'ast': ('Principali', 'Assist', ['ast']),
+    'pr': ('Combo', 'Punti + Rimbalzi', ['pts', 'reb']), 'pa': ('Combo', 'Punti + Assist', ['pts', 'ast']),
+    'ra': ('Combo', 'Rimbalzi + Assist', ['reb', 'ast']), 'pra': ('Combo', 'Punti + Rimbalzi + Assist', ['pts', 'reb', 'ast']),
+    'q1pts': ('1° quarto', 'Punti 1° quarto', ['q1pts']), 'q1reb': ('1° quarto', 'Rimbalzi 1° quarto', ['q1reb']),
+    'q1ast': ('1° quarto', 'Assist 1° quarto', ['q1ast']),
+    'stl': ('Difesa', 'Rubate', ['stl']), 'blk': ('Difesa', 'Stoppate', ['blk']), 'sb': ('Difesa', 'Rubate + Stoppate', ['stl', 'blk']),
+    'fga': ('Tiri', 'Tiri dal campo tentati', ['fga']), 'fgm': ('Tiri', 'Tiri dal campo realizzati', ['fgm']),
+    'fg2a': ('Tiri', 'Tiri da 2 tentati', ['fga']), 'fg2m': ('Tiri', 'Tiri da 2 realizzati', ['fgm']),
+    'tpa': ('Tiri', 'Tiri da 3 tentati', ['tpa']), 'tpm': ('Tiri', 'Tiri da 3 realizzati', ['tpm']),
+    'fta': ('Tiri', 'Tiri liberi tentati', ['fta']), 'ftm': ('Tiri', 'Tiri liberi realizzati', ['ftm']),
+}
+Q1 = {'q1pts', 'q1reb', 'q1ast'}
+DOUBTFUL = {'questionable', 'doubtful', 'day-to-day', 'game-time decision'}
+
+def estimate_line(projection: float) -> float:
+    """Linea stimata dall'app quando manca quella del bookmaker: il mezzo punto
+    più vicino alla proiezione (es. 6,2 → 6,5; 6,8 → 6,5), mai sotto 0,5."""
+    return max(0.5, math.floor(projection) + 0.5)
+
+def rotation(games: list[dict], min_minutes: float = 10.0, window: int = 10) -> bool:
+    """Giocatore in rotazione: media di almeno 10 minuti nelle ultime 10 partite giocate."""
+    played = [g for g in games if (g.get('min') or 0) > 0][:window]
+    return bool(played) and sum(g['min'] for g in played) / len(played) >= min_minutes
+
+def build_player(player: dict, games: list[dict], *, season_games: list[dict], q1_games: list[dict],
+                 opp_id: str, home: bool, props: dict | None, status: str | None,
+                 pace: float, tables: dict, dvp_tab: dict, absence: dict, b2b: bool,
+                 career_vs_opp: list[dict] | None = None) -> dict:
+    """Scheda di un giocatore per stasera.
+
+    games: ultime partite (stagione in corso + precedente), dalla più recente.
+    season_games: solo stagione in corso. q1_games: partite con statistiche del 1° quarto.
+    absence: {stat: effetto} per i compagni assenti. props: linee DraftKings del giocatore."""
+    role = S.role(player.get('pos'))
+    out = {'id': player['id'], 'name': player['name'], 'pos': player.get('pos'), 'role': role,
+           'status': status or 'Active', 'headshot': player.get('headshot'),
+           'min': _avg([g['min'] for g in games[:10] if (g.get('min') or 0) > 0]),
+           'gamesSeason': len([g for g in season_games if (g.get('min') or 0) > 0]), 'markets': {}}
+    for mk, (_grp, _lab, def_stats) in APP_MARKETS.items():
+        src = q1_games if mk in Q1 else games
+        vals = M.series(src, mk)
+        if len(vals) < 3:
+            continue  # troppo poche partite: nessun numero piuttosto che numeri inaffidabili
+        d = S.dvp(dvp_tab, opp_id, role, def_stats, tables) if role else None
+        eff = sum(absence.get(k, 0.0) for k in M.MARKETS[mk]) / len(M.MARKETS[mk])
+        proj = M.project(src, mk, home=None if mk in Q1 else home, pace_factor=pace,
+                         team_def_factor=S.team_def_factor(tables, opp_id, def_stats),
+                         dvp_factor=d['factor'] if d else 1.0, absence_effect=eff, back_to_back=b2b)
+        if not proj:
+            continue
+        dk = (props or {}).get(mk)
+        line = dk['line'] if dk else estimate_line(proj['projection'])
+        p_model = M.p_over_model(vals, line, proj['projection'], proj['base'], proj['sd'])
+        fin = M.p_over_final(p_model, dk, line, p_model)
+        season_vals = M.series(season_games, mk) if mk not in Q1 else vals
+        h2h_vals = M.series(career_vs_opp or [g for g in games if g.get('oppId') == opp_id], mk) if mk not in Q1 else []
+        rates = {f'L{n}': M.hit_rate(vals, line, n) for n in (5, 10, 20, 30, 50)}
+        rates['season'] = M.hit_rate(season_vals, line)
+        rates['h2h'] = M.hit_rate(h2h_vals, line)
+        star_in = {'p': fin['p'], 'hasDK': bool(dk), 'odds': dk['over'] if dk else None, 'projection': proj['projection'],
+                   'line': line, 'l10': rates['L10'], 'season': rates['season'], 'dvpRank': d['rank'] if d else None,
+                   'status': status, 'games': out['gamesSeason']}
+        fails = M.star_fails(star_in)
+        out['markets'][mk] = {
+            'projection': proj['projection'], 'base': proj['base'], 'sd': proj['sd'], 'seasonAvg': proj['seasonAvg'],
+            'factors': proj['factors'], 'line': line, 'lineSource': 'dk' if dk else 'stima', 'dk': dk,
+            'pModel': _r(p_model), 'p': _r(fin['p']), 'pMarket': _r(fin.get('pMarket')),
+            'minOdds': M.min_odds(fin['p']), 'ev': _r(M.ev(fin['p'], dk['over'])) if dk else None,
+            'rates': {k: _r(v) for k, v in rates.items()}, 'h2hGames': len(h2h_vals),
+            'dvp': {k: v for k, v in d.items() if k != 'factor'} if d else None,
+            'star': not fails, 'starFails': fails,
+        }
+    # al massimo un suggerimento per giocatore: il mercato con il valore migliore
+    stars = [(mk, m) for mk, m in out['markets'].items() if m['star']]
+    best = max(stars, key=lambda x: ((x[1]['ev'] if x[1]['ev'] is not None else -1), x[1]['p'])) if stars else None
+    for mk, m in out['markets'].items():
+        m['star'] = bool(best and mk == best[0])
+    out['bestStar'] = best[0] if best else None
+    return out
+
+def team_absence(season_archive: list[dict], team_id: str, out_ids: set[str]) -> dict:
+    """Effetto assenze per statistica: volume medio a partita dei compagni "Out"
+    rispetto al resto della squadra (stagione in corso)."""
+    games = [g for g in season_archive if team_id in g['teams']]
+    if not games or not out_ids:
+        return {}
+    n = len(games)
+    team_tot = {k: 0.0 for k in S.STATS}
+    out_tot = {k: 0.0 for k in S.STATS}
+    played: dict[str, int] = {}
+    for g in games:
+        for p in g['players']:
+            if p['team'] != team_id:
+                continue
+            for k in S.STATS:
+                team_tot[k] += p[k]
+            if p['id'] in out_ids:
+                played[p['id']] = played.get(p['id'], 0) + 1
+                for k in S.STATS:
+                    out_tot[k] += p[k]
+    eff = {}
+    for k in S.STATS:
+        # media a partita degli assenti calcolata sulle partite che hanno giocato
+        freed = 0.0
+        for pid in out_ids:
+            if played.get(pid):
+                tot_p = sum(p[k] for g in games for p in g['players'] if p['id'] == pid)
+                freed += tot_p / played[pid]
+        rest = team_tot[k] / n - freed
+        eff[k] = M.absence_effect(freed, rest, k) if rest > 0 else 0.0
+    return eff
+
+def played_yesterday(archive: list[dict], team_id: str, yesterday: str) -> bool:
+    return any(g['date'] == yesterday and team_id in g['teams'] for g in archive)
+
+def _avg(xs):
+    return round(sum(xs) / len(xs), 1) if xs else None
+
+def _r(x, n=4):
+    return round(x, n) if x is not None else None

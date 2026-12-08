@@ -19,7 +19,7 @@ jobs:
       - name: Test delle regole di sicurezza (emulatore Firestore)
         run: tests/node_modules/.bin/firebase emulators:exec --only firestore --project demo-sportplus "cd tests && node --test rules.test.mjs"
       - name: Test dei lettori di dati ESPN (campione reale)
-        run: python -m unittest tests/test_parse.py tests/test_model.py tests/test_season.py
+        run: python -m unittest tests/test_parse.py tests/test_model.py tests/test_season.py tests/test_board.py
       - name: Confronto modello server / telefono (stessi numeri)
         run: node --test tests/parity.test.mjs
       - name: Test dell'interfaccia (browser vero)
