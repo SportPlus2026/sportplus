@@ -15,5 +15,4 @@ jobs:
         run: node --test subscription.test.mjs
         working-directory: tests
       - name: Test delle regole di sicurezza (emulatore Firestore)
-        run: npx firebase emulators:exec --only firestore --project demo-sportplus "node --test rules.test.mjs"
-        working-directory: tests
+        run: tests/node_modules/.bin/firebase emulators:exec --only firestore --project demo-sportplus "cd tests && node --test rules.test.mjs"
