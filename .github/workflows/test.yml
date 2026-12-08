@@ -37,7 +37,8 @@ jobs:
       - name: Controllo chiave
         id: key
         env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
-        run: if [ -n "$SA" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "Chiave non ancora inserita: salto la pubblicazione."; fi
+        run: |
+          if [ -n "$SA" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "Chiave non ancora inserita - salto la pubblicazione."; fi
       - name: Pubblica sito e regole
         if: steps.key.outputs.ok == 'true'
         env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
