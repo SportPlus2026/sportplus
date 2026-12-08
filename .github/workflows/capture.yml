@@ -1,0 +1,19 @@
+name: Cattura dati ESPN (campione per i test)
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python pipeline/capture_fixtures.py
+      - name: Salva i file sul ramo fixtures
+        run: |
+          git config user.name "Sport+ bot"; git config user.email "bot@users.noreply.github.com"
+          git checkout -b fixtures
+          git add tests/fixtures
+          git commit -m "Campione dati ESPN $(date -u +%F)" || exit 0
+          git push -f origin fixtures
