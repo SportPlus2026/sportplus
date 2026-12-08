@@ -197,7 +197,7 @@ def build_day(store: Store, day: dt.date, archive: list[dict]):
                              'q1ast': q1[a['id']][r['eventId']]['q1ast']}
                             for r in cur if r['eventId'] in q1.get(a['id'], {})][:30]
                 career = [r for s_, rows in lg.items() for r in rows]
-                vs_opp = [r for r in sorted(career, key=lambda r: r['date'], reverse=True) if r.get('oppId') == opp['id']]
+                vs_opp = [r for r in sorted(career, key=lambda r: r['date'], reverse=True) if r.get('oppId') == opp['id']][:100]
                 st = (injuries.get(a['id']) or {}).get('status')
                 b = B.build_player(a, recent, season_games=cur, q1_games=q1_games, opp_id=opp['id'], home=(side == 'home'),
                                    props=props.get(a['id']), status=st, pace=pace, tables=tables, dvp_tab=dvp_tab,
@@ -206,7 +206,7 @@ def build_day(store: Store, day: dt.date, archive: list[dict]):
                 b['injury'] = injuries.get(a['id'])
                 cur_ids = {r['eventId'] for r in cur}
                 b['log'] = compact_rows(recent[:82], q1.get(a['id'], {}), cur_ids)
-                b['h2hLog'] = compact_rows(vs_opp[:40], q1.get(a['id'], {}), cur_ids)
+                b['h2hLog'] = compact_rows(vs_opp, q1.get(a['id'], {}), cur_ids)
                 b['seasons'] = sorted(lg.keys(), reverse=True)
                 players_out.append(b)
             gm[side]['b2b'] = b2b

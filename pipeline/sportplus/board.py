@@ -64,7 +64,8 @@ def build_player(player: dict, games: list[dict], *, season_games: list[dict], q
         fin = M.p_over_final(p_model, dk, line, p_model)
         p_fin = _r(fin['p'])  # tutti i numeri mostrati partono dalla stessa probabilità arrotondata
         season_vals = M.series(season_games, mk) if mk not in Q1 else vals
-        h2h_vals = M.series(career_vs_opp or [g for g in games if g.get('oppId') == opp_id], mk) if mk not in Q1 else []
+        h2h_src = career_vs_opp if career_vs_opp is not None else [g for g in games if g.get('oppId') == opp_id]
+        h2h_vals = M.series(h2h_src, mk) if mk not in Q1 else []
         rates = {f'L{n}': M.hit_rate(vals, line, n) for n in (5, 10, 20, 30, 50)}
         rates['season'] = M.hit_rate(season_vals, line)
         rates['h2h'] = M.hit_rate(h2h_vals, line)

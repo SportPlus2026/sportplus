@@ -1,0 +1,80 @@
+// Ricalcolo sul telefono a partire dalle partite del giocatore (stesso risultato del server).
+import { pOverModel, pOverFinal, minOdds, ev, hitRate, starFails } from './props.js';
+
+// Colonne delle righe compatte inviate dal server (run_nba.compact_rows)
+export const COL = { date: 0, opp: 1, home: 2, min: 3, pts: 4, reb: 5, ast: 6, stl: 7, blk: 8, fga: 9, fgm: 10,
+  tpa: 11, tpm: 12, fta: 13, ftm: 14, q1pts: 15, q1reb: 16, q1ast: 17, season: 18 };
+
+// Mercati: chiave → [gruppo, etichetta, componenti]
+export const MARKETS = {
+  pts: ['Principali', 'Punti', ['pts']], reb: ['Principali', 'Rimbalzi', ['reb']], ast: ['Principali', 'Assist', ['ast']],
+  pr: ['Combo', 'Punti + Rimbalzi', ['pts', 'reb']], pa: ['Combo', 'Punti + Assist', ['pts', 'ast']],
+  ra: ['Combo', 'Rimbalzi + Assist', ['reb', 'ast']], pra: ['Combo', 'Punti + Rimbalzi + Assist', ['pts', 'reb', 'ast']],
+  q1pts: ['1° quarto', 'Punti 1° quarto', ['q1pts']], q1reb: ['1° quarto', 'Rimbalzi 1° quarto', ['q1reb']],
+  q1ast: ['1° quarto', 'Assist 1° quarto', ['q1ast']],
+  stl: ['Difesa', 'Rubate', ['stl']], blk: ['Difesa', 'Stoppate', ['blk']], sb: ['Difesa', 'Rubate + Stoppate', ['stl', 'blk']],
+  fga: ['Tiri', 'Tiri dal campo tentati', ['fga']], fgm: ['Tiri', 'Tiri dal campo realizzati', ['fgm']],
+  fg2a: ['Tiri', 'Tiri da 2 tentati', ['fg2a']], fg2m: ['Tiri', 'Tiri da 2 realizzati', ['fg2m']],
+  tpa: ['Tiri', 'Tiri da 3 tentati', ['tpa']], tpm: ['Tiri', 'Tiri da 3 realizzati', ['tpm']],
+  fta: ['Tiri', 'Tiri liberi tentati', ['fta']], ftm: ['Tiri', 'Tiri liberi realizzati', ['ftm']]
+};
+export const GROUPS = ['Principali', 'Combo', '1° quarto', 'Difesa', 'Tiri'];
+export const SHORT = { pts: 'Punti', reb: 'Rimbalzi', ast: 'Assist', pr: 'P+R', pa: 'P+A', ra: 'R+A', pra: 'PRA',
+  q1pts: 'Punti 1Q', q1reb: 'Rimb. 1Q', q1ast: 'Assist 1Q', stl: 'Rubate', blk: 'Stoppate', sb: 'Rub.+Stop.',
+  fga: 'Tiri tentati', fgm: 'Tiri segnati', fg2a: 'Tiri da 2 tent.', fg2m: 'Tiri da 2 segn.', tpa: 'Triple tent.',
+  tpm: 'Triple', fta: 'Liberi tent.', ftm: 'Liberi segn.' };
+const Q1 = new Set(['q1pts', 'q1reb', 'q1ast']);
+
+function stat(row, k) {
+  if (k === 'fg2a') return row[COL.fga] == null || row[COL.tpa] == null ? null : row[COL.fga] - row[COL.tpa];
+  if (k === 'fg2m') return row[COL.fgm] == null || row[COL.tpm] == null ? null : row[COL.fgm] - row[COL.tpm];
+  return row[COL[k]];
+}
+
+export function value(row, market) {
+  let t = 0;
+  for (const k of MARKETS[market][2]) { const v = stat(row, k); if (v == null) return null; t += v; }
+  return t;
+}
+
+// Righe usate per un mercato (stesse regole del server): solo partite giocate;
+// per il 1° quarto solo le partite con i dati del quarto (le ultime 30).
+export function rowsFor(log, market) {
+  const played = log.filter((r) => (r[COL.min] || 0) > 0);
+  if (Q1.has(market)) return played.filter((r) => r[COL.q1pts] != null).slice(0, 30);
+  return played;
+}
+
+export function series(rows, market) {
+  const out = [];
+  for (const r of rows) { const v = value(r, market); if (v != null) out.push(v); }
+  return out;
+}
+
+// Ricalcolo completo di un mercato per una linea (e quote) scelte dall'utente.
+// m: dati del mercato dal server; player: scheda del giocatore.
+export function evaluate(player, market, line, { overOdds = null, filter = 'all' } = {}) {
+  const m = player.markets[market];
+  let log = player.log;
+  if (filter === 'home') log = log.filter((r) => r[COL.home] === 1);
+  if (filter === 'away') log = log.filter((r) => r[COL.home] === 0);
+  const vals = series(rowsFor(player.log, market), market); // la probabilità usa sempre tutte le partite
+  const shown = series(rowsFor(log, market), market);        // percentuali e grafico seguono il filtro
+  const seasonVals = Q1.has(market) ? shown : series(rowsFor(log.filter((r) => r[COL.season] === 1), market), market);
+  const h2hLog = filter === 'all' ? player.h2hLog : player.h2hLog.filter((r) => r[COL.home] === (filter === 'home' ? 1 : 0));
+  const h2hVals = Q1.has(market) ? [] : series(rowsFor(h2hLog, market), market);
+  const pModel = pOverModel(vals, line, m.projection, m.base, m.sd);
+  const dk = m.dk;
+  const pAtDk = dk ? pOverModel(vals, dk.line, m.projection, m.base, m.sd) : null;
+  const fin = pOverFinal(pModel, dk, line, pAtDk);
+  const p = fin.p == null ? null : Math.round(fin.p * 10000) / 10000;
+  const odds = overOdds || (dk && line === dk.line ? dk.over : null);
+  const under = 1 - p;
+  const rates = { L5: hitRate(shown, line, 5), L10: hitRate(shown, line, 10), L20: hitRate(shown, line, 20),
+    L30: hitRate(shown, line, 30), L50: hitRate(shown, line, 50), season: hitRate(seasonVals, line), h2h: hitRate(h2hVals, line) };
+  const fails = starFails({ p, hasDK: !!dk, odds, projection: m.projection, line, l10: hitRate(vals, line, 10),
+    season: hitRate(Q1.has(market) ? vals : series(rowsFor(player.log.filter((r) => r[COL.season] === 1), market), market), line),
+    dvpRank: m.dvp ? m.dvp.rank : null, status: player.status, games: player.gamesSeason });
+  return { p, pModel, pMarket: fin.pMarket ?? null, minOdds: minOdds(p), ev: odds ? ev(p, odds) : null, odds,
+    under, minOddsUnder: minOdds(under), rates, h2hGames: h2hVals.length, values: shown, fails, star: fails.length === 0 };
+}
