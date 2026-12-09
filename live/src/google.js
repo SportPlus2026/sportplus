@@ -48,7 +48,7 @@ export const decFields = (f) => Object.fromEntries(Object.entries(f || {}).map((
 export class Firestore {
   constructor(projectId, token, fetchFn = fetch) {
     this.base = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents`;
-    this.token = token; this.f = fetchFn; this.reads = 0;
+    this.token = token; this.f = (url, init) => fetchFn(url, init); this.reads = 0; // fetch va chiamata senza "this" (Cloudflare)
   }
   h() { return { authorization: 'Bearer ' + this.token, 'content-type': 'application/json' }; }
   async get(path) {
