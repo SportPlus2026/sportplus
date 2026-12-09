@@ -1,48 +1,39 @@
-"""Prova temporanea: cosa offrono le fonti per il tennis."""
-import json, urllib.request, sys
+"""Prova temporanea: archivio tennis ESPN (anni interi), dati di una partita finita, quote."""
+import json, urllib.request, collections, gzip, base64
 H = {'User-Agent': 'Mozilla/5.0'}
 def get(u):
     try:
-        r = urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=30)
-        return r.status, r.read()
+        return json.load(urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=120))
     except Exception as e:
-        return str(e), b''
+        print('ERR', u, e); return None
 B = 'https://site.api.espn.com/apis/site/v2/sports/tennis/'
-for q in ['atp/scoreboard', 'atp/scoreboard?dates=20261113', 'wta/scoreboard?dates=20261031', 'atp/scoreboard?dates=20260710', 'atp/scoreboard?dates=2026']:
-    st, b = get(B + q)
-    print('==', q, st, len(b))
-    if b:
-        d = json.loads(b)
-        evs = d.get('events', [])
-        print(' events', len(evs), [ (e.get('name'), e.get('date')) for e in evs[:3]])
-        if evs:
-            e = evs[0]
-            print(' keys', list(e.keys()))
-            gs = e.get('groupings') or []
-            print(' groupings', len(gs), [g.get('grouping', {}).get('displayName') for g in gs])
-            for g in gs[:1]:
-                cs = g.get('competitions', [])
-                print(' comps', len(cs))
-                if cs:
-                    c = cs[0]
-                    print(' comp keys', list(c.keys()))
-                    print(json.dumps(c)[:2500])
-        if q == 'atp/scoreboard?dates=20261113':
-            open('/tmp/x.json', 'wb').write(b)
-# summary di una partita
-try:
-    d = json.load(open('/tmp/x.json'))
-    c = d['events'][0]['groupings'][0]['competitions'][0]
-    for path in [f'atp/summary?event={c["id"]}', f'atp/summary?event={d["events"][0]["id"]}&competition={c["id"]}']:
-        st, b = get(B + path)
-        print('== summary', path, st, len(b))
-        if b:
-            print(json.dumps(json.loads(b))[:3000])
-except Exception as e:
-    print('summary', e)
-# altre fonti
-for u in ['https://raw.githubusercontent.com/JeffSackmann/tennis_atp/master/atp_matches_2025.csv',
-          'https://www.tennis-data.co.uk/2025/2025.xlsx', 'http://www.tennis-data.co.uk/alldata.php',
-          'https://sports.core.api.espn.com/v2/sports/tennis/leagues/atp/events?limit=5']:
-    st, b = get(u)
-    print('==', u, st, len(b), b[:400])
+for tour in ('atp', 'wta'):
+    for y in ('2024', '2025', '2026'):
+        d = get(f'{B}{tour}/scoreboard?dates={y}')
+        if not d: continue
+        n = collections.Counter(); stats = collections.Counter(); keys = collections.Counter(); lines = 0; odds = 0; ex = None
+        for e in d['events']:
+            for g in e.get('groupings', []):
+                gn = g['grouping'].get('slug') or g['grouping'].get('displayName')
+                for c in g.get('competitions', []):
+                    n[(gn, c['status']['type']['name'])] += 1
+                    keys.update(c.keys())
+                    if 'odds' in c: odds += 1
+                    for p in c['competitors']:
+                        if p.get('linescores'): lines += 1
+                        for s in p.get('statistics') or []: stats[s.get('name')] += 1
+                    if ex is None and c['status']['type']['completed'] and 'singles' in str(gn).lower():
+                        ex = c
+        print('==', tour, y, 'tornei', len(d['events']), dict(n.most_common(8)), 'linescores', lines, 'odds', odds)
+        print('   stats', dict(stats.most_common(15)))
+        print('   chiavi extra', [k for k in keys if keys[k] < sum(keys.values()) / len(keys)])
+        if y == '2025' and ex:
+            print('   ESEMPIO', json.dumps(ex)[:3500])
+            ev0 = d['events'][0]
+            print('   EVENTO', json.dumps({k: v for k, v in ev0.items() if k not in ('groupings', 'calendar')})[:1500])
+# quote per le partite di oggi (core API)
+sb = get(B + 'atp/scoreboard')
+if sb:
+    e = sb['events'][0]; c = e['groupings'][0]['competitions'][0]
+    print('== odds core', json.dumps(get(f'https://sports.core.api.espn.com/v2/sports/tennis/leagues/atp/events/{e["id"]}/competitions/{c["id"]}/odds'))[:1500])
+    print('== comp core', json.dumps(get(f'https://sports.core.api.espn.com/v2/sports/tennis/leagues/atp/events/{e["id"]}/competitions/{c["id"]}'))[:2500])
