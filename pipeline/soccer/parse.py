@@ -57,7 +57,7 @@ def parse_scoreboard(sb: dict, league: str) -> list[dict]:
         st = (comp.get('status') or ev.get('status') or {}).get('type', {})
         odds = None
         for o in comp.get('odds') or []:
-            if str((o.get('provider') or {}).get('id')) == '100':
+            if isinstance(o, dict) and str((o.get('provider') or {}).get('id')) == '100':
                 odds = match_odds(o)
         out.append({'id': ev.get('id'), 'league': league, 'date': ev.get('date'), 'state': st.get('state'), 'status': st.get('name'),
                     'detail': st.get('shortDetail'), 'completed': bool(st.get('completed')), 'home': t.get('home'), 'away': t.get('away'),
@@ -150,7 +150,7 @@ def compact_match(sm: dict, league: str) -> dict | None:
                       'og' if 'own' in typ.lower() else 'pen' if 'penalty' in typ.lower() else ''])
     odds = None
     for o in sm.get('pickcenter') or []:
-        if str((o.get('provider') or {}).get('id')) == '100':
+        if isinstance(o, dict) and str((o.get('provider') or {}).get('id')) == '100':
             odds = match_odds(o)
     return {'id': (sm.get('header') or {}).get('id'), 'league': league, 'date': comp.get('date'), 'status': st.get('name'),
             'neutral': bool(comp.get('neutralSite')), 'home': teams['home'], 'away': teams['away'],

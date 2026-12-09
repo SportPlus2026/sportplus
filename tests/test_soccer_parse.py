@@ -67,6 +67,13 @@ class TestSoccerParse(unittest.TestCase):
         m = SP.compact_match(sm, 'ita.1')
         self.assertIsNone(m['stats']); self.assertEqual(m['score'], [2, 2])   # resta per i mercati dei gol
 
+    def test_odds_list_with_empty_entries(self):
+        sb = load('scoreboard_ita1_20261213.json')
+        sb['events'][0]['competitions'][0]['odds'] = [None] + (sb['events'][0]['competitions'][0].get('odds') or [])
+        self.assertTrue(SP.parse_scoreboard(sb, 'ita.1')[0]['odds']['home'])
+        sm = load('summary_ita1_401875017.json'); sm['pickcenter'] = [None] + sm['pickcenter']
+        self.assertEqual(SP.compact_match(sm, 'ita.1')['odds']['home'], 2.25)
+
     def test_minute(self):
         self.assertEqual([SP.minute(x) for x in ("72'", "90'+3'", "45'+1'", '', None)], [72, 90, 45, None, None])
 

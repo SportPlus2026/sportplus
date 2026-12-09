@@ -48,7 +48,10 @@ def main():
     report = store.read('soccer', 'coverage.json', default={}) or {}
     for lg in (a.leagues or list(LEAGUES)):
         for y in a.years:
-            r = archive_league(store, lg, y)
+            try:
+                r = archive_league(store, lg, y)
+            except Exception as e:   # un campionato con dati strani non ferma gli altri
+                r = {'league': lg, 'year': y, 'error': f'{type(e).__name__}: {str(e)[:120]}'}
             report[f'{lg}/{y}'] = r
             print(json.dumps(r, ensure_ascii=False), flush=True)
         store.write(report, 'soccer', 'coverage.json')
