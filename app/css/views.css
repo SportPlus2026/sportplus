@@ -147,3 +147,18 @@ button.ak-item { cursor: pointer; } button.ak-item:active { border-color: rgba(0
 /* il logo riempie il cerchio (con un filo di margine per non toccare il bordo) */
 .vw-av.tl.lg img { flex: none; width: 94%; height: 94%; max-width: none; object-fit: contain; display: block; }
 .pl-vs { display: flex; align-items: center; gap: 6px; }
+.vw-game { gap: 12px; }
+.vw-game-head { all: unset; display: flex; flex-direction: column; gap: 12px; cursor: pointer; }
+.vw-game-head:focus-visible { outline: 2px solid var(--brand, #00E5FF); outline-offset: 4px; border-radius: 12px; }
+.vw-tm-box { display: flex; flex-direction: column; gap: 8px; }
+.vw-tm-row { display: grid; grid-template-columns: 74px repeat(2, minmax(0, 1fr)); gap: 6px; align-items: center; }
+.vw-tm-row > small { font-size: 10.5px; color: var(--muted-2); text-transform: uppercase; letter-spacing: 0.4px; }
+.vw-tm { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 6px; text-align: left; padding: 8px 10px; border-radius: 12px;
+  background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); color: var(--text-hi); font: inherit; cursor: pointer; }
+.vw-tm:active { border-color: rgba(0,229,255,0.5); }
+.vw-tm .l { font-size: 12.5px; font-weight: 600; } .vw-tm b { font-family: var(--display); font-size: 15px; text-align: right; }
+.vw-tm small { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
+.vw-tm-note { margin: 0; font-size: 11px; color: var(--muted); line-height: 1.45; }
+.bt-stepper { display: grid; grid-template-columns: 52px 1fr 52px; gap: 8px; align-items: center; }
+.bt-stepper .sp-btn { height: 44px; font-size: 20px; padding: 0; }
+.bt-line { text-align: center; font-family: var(--display); font-size: 22px; color: var(--text-hi); }

@@ -11,19 +11,17 @@ Tutti i numeri (TEAM_PARAMS) vengono da pipeline/backtest_team.py.
 from __future__ import annotations
 import math
 
-# Tarati con pipeline/backtest_team.py (vedi docstring di quel file per i risultati)
+# Tarati con pipeline/backtest_team.py su 1.235 partite 2025-26 e verificati sulle 342
+# della stagione in corso (mai viste in taratura). Risultato: il modello NON migliora
+# i prezzi di chiusura DraftKings in nessun mercato (peso migliore = 0 sia in taratura
+# sia in verifica). Quindi la probabilità mostrata è quella del mercato senza margine;
+# il modello resta solo come punteggio previsto, a titolo informativo.
 TEAM_PARAMS = {
-    'k': 8.0,            # partite "di media lega" aggiunte a ogni squadra
-    'decay': 0.98,       # peso delle partite più vecchie (per partita giocata dopo)
-    'prior_games': 6.0,  # partite equivalenti della stagione precedente a inizio stagione
-    'prior_keep': 0.6,   # quanta parte della differenza dalla media si porta nella nuova stagione
-    'hca': 2.2,          # vantaggio del campo (punti di scarto)
-    'b2b': 1.5,          # punti persi giocando la seconda sera di fila
-    'sd_margin': 13.0,   # deviazione dello scarto finale
-    'sd_total': 18.5,    # deviazione del totale punti
-    'w_spread': 0.30,    # peso del modello (il resto è mercato) per l'handicap
-    'w_total': 0.30,     # ... per il totale
-    'w_ml': 0.30,        # ... per il vincente
+    'k': 4.0, 'decay': 0.96, 'prior_games': 6.0, 'prior_keep': 0.6,
+    'hca': 1.7, 'b2b': 1.5,
+    'sd_margin': 14.56,  # deviazione dello scarto finale attorno alla previsione
+    'sd_total': 18.91,   # deviazione del totale punti
+    'w_spread': 0.0, 'w_total': 0.0, 'w_ml': 0.0,
 }
 
 
@@ -165,7 +163,47 @@ def team_markets(r: Ratings, home, away, odds, b2b_home=False, b2b_away=False):
     return out
 
 
+def ninv(p):
+    """Inversa della normale standard (bisezione: precisa a 1e-10)."""
+    lo, hi = -10.0, 10.0
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        if ncdf(mid) < p:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+def market_mean(line, p_first, sd, kind):
+    """Scarto (o totale) atteso dal mercato: quello che rende la sua linea equa al prezzo senza margine.
+    kind 'spread': line = handicap casa, p_first = prob. casa copre; 'total': p_first = prob. Over."""
+    z = ninv(p_first)
+    return (-line + sd * z) if kind == 'spread' else (line + sd * z)
+
+
 def side_pair(p1, p2, o1, o2, line, p_model, push=0.0):
     r = lambda x: None if x is None else round(x, 4)
     return {'line': line, 'p': [r(p1), r(p2)], 'pModel': r(p_model), 'push': r(push),
             'minOdds': [min_odds(round(p1, 4)), min_odds(round(p2, 4))], 'odds': [o1, o2]}
+
+
+def team_board(r: 'Ratings', home, away, odds, b2b_home=False, b2b_away=False):
+    """Quello che va nell'app per una partita: punteggio previsto (informativo) e, per ogni mercato
+    con prezzi, probabilità senza margine, quota minima e media del mercato (per le linee alternative)."""
+    P = r.P
+    h, a = r.predict(home, away, b2b_home, b2b_away)
+    out = {'proj': {'home': round(h, 1), 'away': round(a, 1)}, 'sd': {'margin': P['sd_margin'], 'total': P['sd_total']}}
+    o = odds or {}
+    pk = no_vig(o.get('mlHome'), o.get('mlAway'))
+    if pk is not None:
+        out['ml'] = side_pair(pk, 1 - pk, o['mlHome'], o['mlAway'], None, None)
+    pk = no_vig(o.get('spreadHomeOdds'), o.get('spreadAwayOdds'))
+    if pk is not None and o.get('spreadLine') is not None:
+        out['spread'] = side_pair(pk, 1 - pk, o['spreadHomeOdds'], o['spreadAwayOdds'], o['spreadLine'], None)
+        out['spread']['mean'] = round(market_mean(o['spreadLine'], pk, P['sd_margin'], 'spread'), 3)
+    pk = no_vig(o.get('overOdds'), o.get('underOdds'))
+    if pk is not None and o.get('totalLine') is not None:
+        out['total'] = side_pair(pk, 1 - pk, o['overOdds'], o['underOdds'], o['totalLine'], None)
+        out['total']['mean'] = round(market_mean(o['totalLine'], pk, P['sd_total'], 'total'), 3)
+    return out

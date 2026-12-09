@@ -10,7 +10,7 @@ import { pushState, enablePush, disablePush, refreshPush, KINDS } from './push.j
 import { doc, getDoc, setDoc, serverTimestamp } from '../vendor/firebase.js';
 import { db, auth } from './fb.js';
 import { openAsk } from './askui.js';
-import { renderBets, openBetSheet, slipBar, setSlipListener } from './betsui.js';
+import { renderBets, openBetSheet, openTeamBet, slipBar, setSlipListener } from './betsui.js';
 import {
   watchAccess, loginWithGoogle, loginWithEmail, registerWithEmail, resetPassword,
   resendVerification, recheckVerification, logout, redirectResult
@@ -178,7 +178,8 @@ function renderApp(acc) {
     setDate: (d) => { state.date = d; rerender(); },
     openPlayer: (gameId, playerId, market) => { state.player = { gameId, playerId, market }; state.view = 'player'; window.scrollTo(0, 0); rerender(); },
     openProps: (gameId) => { state.props.game = gameId; state.tab = 'props'; state.view = 'tabs'; window.scrollTo(0, 0); rerender(); },
-    openBetSheet: (sel) => openBetSheet(ctx, sel)
+    openBetSheet: (sel) => openBetSheet(ctx, sel),
+    openTeamBet: (g, market, side) => openTeamBet(ctx, g, market, side)
   };
 
   let showDate = true;

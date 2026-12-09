@@ -42,7 +42,7 @@ export const loadLive = (date) => cached('live:' + date, LIVE_TTL, async () => {
 
 export async function loadDay(date) {
   const [day, live] = await Promise.all([baseDay(date), loadLive(date)]);
-  return applyScores(day, live.scores);
+  return applyScores(day, live.scores, live.lines);
 }
 
 const baseGame = (date, gameId) => cached(`game:${date}:${gameId}`, BASE_TTL, async () => {

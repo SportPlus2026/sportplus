@@ -129,6 +129,13 @@ with sync_playwright() as pw:
         for side in ('home', 'away'):
             tid = g['game'][side]['id']
             nba_docs[f'sports/nba/days/2026-12-08/games/{gid}/teams/{tid}'] = {'players': [x for x in g['players'] if x['teamId'] == tid]}
+    # mercati di squadra: prezzi reali del tabellone dell'8 dicembre (stesso calcolo del server)
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'pipeline'))
+    from sportplus import parse as PP, team as TT
+    sbt = {g['id']: g for g in PP.parse_scoreboard(json.load(open(os.path.join(FX, '..', 'live', 'scoreboard_today.json'))))}
+    for g in day['games']:
+        g['team'] = TT.team_board(TT.Ratings(), g['home']['id'], g['away']['id'], sbt[g['id']]['odds'])
+    TM = {g['id']: g['team'] for g in day['games']}
     # foto: Champagnie con codice NBA (foto servita qui), Harper con codice senza foto (→ iniziali)
     day['picks'] = [dict(x, nbaId='1630577' if x['name'] == 'Julian Champagnie' else '999999' if x['name'] == 'Dylan Harper' else None) for x in day['picks']]
     p = page_with(b, {'user': U, 'docs': nba_docs})
@@ -255,7 +262,26 @@ with sync_playwright() as pw:
     check('loghi: il logo riempie il cerchio (bug del logo minuscolo)', ratio >= 0.8, ratio)
     check('loghi: logo non disponibile → restano sigla e colore', p.locator('.vw-av.tl:not(.lg)').count() == 3)
     check('partite: punteggio live della partita in corso', p.is_visible('text=66 – 70') and p.is_visible('text=IN CORSO · Q3 5:12'))
-    p.tap('.vw-game >> nth=1')
+    # mercati di squadra: solo per la partita non ancora iniziata
+    p.screenshot(path='/tmp/ui-games.png', full_page=True)
+    check('squadre: mercati solo prima dell\'inizio', p.locator('.vw-tm-box').count() == 1)
+    g80 = TM['401937080']
+    check('squadre: probabilità del vincente come il server', f"{round(g80['ml']['p'][0] * 100)}%" in p.inner_text('.vw-tm-box'))
+    p.tap('.vw-tm-row >> nth=1 >> .vw-tm >> nth=1')   # handicap della squadra di casa
+    p.wait_for_selector('.bt-stepper')
+    h0 = p.inner_text('.bt-sheet .bt-sub')
+    check('squadre: scheda con probabilità e quota minima', f"probabilità {round(g80['spread']['p'][0] * 100)}%" in h0 and 'quota minima' in h0, h0)
+    check('squadre: quota proposta = prezzo di riferimento', p.input_value('.bt-sheet .bt-odds') != '')
+    p.tap('button[aria-label="Meno mezzo punto"]'); p.tap('button[aria-label="Meno mezzo punto"]')
+    h1 = p.inner_text('.bt-sheet .bt-sub')
+    check('squadre: linea alternativa → probabilità ricalcolata, quota da scrivere', h1 != h0 and p.input_value('.bt-sheet .bt-odds') == '', h1)
+    p.fill('.bt-sheet .bt-odds', '2,20'); p.tap('.bt-sheet >> text=10 €'); p.tap('.bt-sheet >> text=Salva giocata')
+    p.wait_for_selector('.bt-sheet', state='detached')
+    tb = p.evaluate("Object.values(window.__MOCK.docs).filter(d => d.legs && d.legs[0] && d.legs[0].team === true)")
+    exp_line = g80['spread']['line'] - 1
+    check('squadre: giocata salvata con selezione di squadra', len(tb) == 1 and tb[0]['legs'][0]['market'] == 'spread' and tb[0]['legs'][0]['side'] == 'home'
+          and abs(tb[0]['legs'][0]['line'] - exp_line) < 1e-9 and tb[0]['odds'] == 2.2 and 'handicap' in tb[0]['desc'], tb)
+    p.tap('.vw-game >> nth=1 >> .vw-game-head')
     p.wait_for_selector('.vw-prop')
     check('partite → props filtrato sulla partita', p.locator('.vw-prop').count() >= 10)
     first = p.inner_text('.vw-prop >> nth=0')

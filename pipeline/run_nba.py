@@ -174,6 +174,22 @@ def photo_map(store: Store, today: dt.date) -> dict:
         print(f'foto: Wikidata non raggiungibile ({str(e)[:80]}), uso l\'ultimo elenco', flush=True)
     return (cached or {}).get('map', {})
 
+def team_ratings(store: Store, archive: list[dict]):
+    """Rendimento delle squadre per i mercati di squadra: stagione precedente come partenza + stagione in corso."""
+    from sportplus import team as T
+    def ordered(games):
+        return sorted([g for g in games if g and len(g.get('teams', {})) == 2], key=lambda g: (g['date'], g['id']))
+    prev_dir = os.path.join(store.root, 'nba', 'games', str(SEASON - 1))
+    prior = None
+    if os.path.isdir(prev_dir):
+        prior = T.Ratings()
+        for g in ordered([store.read('nba', 'games', str(SEASON - 1), f) for f in os.listdir(prev_dir)]):
+            prior.add(g)
+    r = T.Ratings(prior=prior)
+    for g in ordered(archive):
+        r.add(g)
+    return r
+
 def build_day(store: Store, day: dt.date, archive: list[dict], playing_yesterday: set | None = None):
     """playing_yesterday: squadre che giocano il giorno prima ma non ancora in archivio
     (quando si prepara in anticipo la giornata di domani), per la seconda partita in due giorni."""
@@ -181,6 +197,7 @@ def build_day(store: Store, day: dt.date, archive: list[dict], playing_yesterday
     games = P.parse_scoreboard(sb or {})
     injuries = P.parse_injuries(get(f'{SITE}/injuries') or {})
     photos = photo_map(store, day)
+    ratings = team_ratings(store, archive)
     tables = S.team_tables(archive)
     dvp_tab = S.dvp_table(archive)
     yesterday = (day - dt.timedelta(days=1)).isoformat()
@@ -233,6 +250,9 @@ def build_day(store: Store, day: dt.date, archive: list[dict], playing_yesterday
                 players_out.append(b)
             gm[side]['b2b'] = b2b
         players_out.sort(key=lambda b: -(b['min'] or 0))
+        from sportplus import team as T
+        gm['team'] = T.team_board(ratings, gm['home']['id'], gm['away']['id'], gm.get('odds'),
+                                  bool(gm['home'].get('b2b')), bool(gm['away'].get('b2b')))
         out_games.append({'game': gm, 'players': players_out, 'pace': round(pace, 4)})
         print(f"{gm['away']['abbr']} @ {gm['home']['abbr']}: {len(players_out)} giocatori ({sum(1 for p in players_out if p.get('nbaId'))} con foto), "
               f"{sum(1 for p in players_out if p['bestStar'])} stelle, linee DK per {len(props)}", flush=True)

@@ -47,5 +47,24 @@ class TestTeam(unittest.TestCase):
         m2 = T.team_markets(r, '1', '2', None)
         self.assertNotIn('spread', m2); self.assertEqual(m2['ml']['p'][0], m2['ml']['pModel'])
 
+class TestMarketBoard(unittest.TestCase):
+    def test_market_mean_reproduces_price(self):
+        for line, p, kind, sd in [(-3.5, 0.52, 'spread', 14.56), (5.5, 0.47, 'spread', 14.56), (221.5, 0.505, 'total', 18.91)]:
+            mu = T.market_mean(line, p, sd, kind)
+            back = T.p_cover(mu, line, sd)[0] if kind == 'spread' else T.p_over_total(mu, line, sd)[0]
+            self.assertAlmostEqual(back, p, places=8)
+        self.assertAlmostEqual(T.ninv(0.975), 1.959964, places=5)
+
+    def test_board_uses_market_fair_prices(self):
+        r = T.Ratings()
+        odds = {'spreadLine': -3.5, 'spreadHomeOdds': 1.8696, 'spreadAwayOdds': 1.9524, 'totalLine': 232.5, 'overOdds': 1.9009,
+                'underOdds': 1.9174, 'mlHome': 1.6211, 'mlAway': 2.36}
+        b = T.team_board(r, '11', '14', odds)
+        self.assertAlmostEqual(b['ml']['p'][0], round(T.no_vig(1.6211, 2.36), 4))
+        self.assertAlmostEqual(sum(b['spread']['p']), 1, places=3)
+        self.assertEqual(b['spread']['line'], -3.5); self.assertEqual(b['total']['line'], 232.5)
+        self.assertIn('home', b['proj'])
+        self.assertNotIn('spread', T.team_board(r, '11', '14', {'mlHome': 1.6, 'mlAway': 2.4}))
+
 if __name__ == '__main__':
     unittest.main()

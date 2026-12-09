@@ -11,10 +11,42 @@ Le giocate riaperte a mano (manual=True) non vengono più toccate."""
 from __future__ import annotations
 from . import model as M
 
+TEAM_MARKETS = ('ml', 'spread', 'total')
+
+
+def team_value(leg: dict, game: dict):
+    """Valore che decide una selezione di squadra: scarto (casa o trasferta) o totale punti. None se mancano dati."""
+    home = game.get('home')
+    if not home or home not in game.get('teams', {}):
+        return None
+    away = game['teams'][home]['opp']
+    h, a = game['teams'][home]['pts'], game['teams'][away]['pts']
+    if leg['market'] == 'total':
+        return h + a
+    return (h - a) if leg['side'] == 'home' else (a - h)
+
+
+def settle_team_leg(leg: dict, game: dict) -> str | None:
+    v = team_value(leg, game)
+    if v is None:
+        return None
+    if leg['market'] == 'ml':
+        return 'won' if v > 0 else 'lost'        # nel basket non si pareggia (supplementari)
+    line = float(leg['line'])
+    if leg['market'] == 'spread':                 # handicap della squadra scelta: vince se scarto + linea > 0
+        x = v + line
+        return 'void' if x == 0 else ('won' if x > 0 else 'lost')
+    if v == line:
+        return 'void'
+    return 'won' if (v > line) == (leg['side'] == 'over') else 'lost'
+
+
 def settle_leg(leg: dict, game: dict | None) -> str | None:
     """Esito di una selezione; None se la partita non è ancora nell'archivio."""
     if game is None:
         return None
+    if leg.get('team') is True:   # selezione di squadra (nei giocatori 'team' è la sigla)
+        return settle_team_leg(leg, game)
     row = next((p for p in game['players'] if p['id'] == leg['playerId']), None)
     if row is None:
         return 'void'  # non sceso in campo
@@ -64,5 +96,7 @@ def effective_odds(bet: dict, legs: list[dict]) -> float:
 def _actual(leg, game):
     if not game:
         return None
+    if leg.get('team') is True:   # selezione di squadra (nei giocatori 'team' è la sigla)
+        return team_value(leg, game)
     row = next((p for p in game['players'] if p['id'] == leg['playerId']), None)
     return M.market_value(M.add_derived(row), leg['market']) if row else None

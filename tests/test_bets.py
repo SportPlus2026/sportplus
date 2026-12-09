@@ -52,3 +52,43 @@ class TestGiocata(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestTeamBets(unittest.TestCase):
+    G = {'id': 'g', 'home': 'H', 'teams': {'H': {'pts': 110, 'opp': 'A'}, 'A': {'pts': 104, 'opp': 'H'}}, 'players': []}
+
+    def leg(self, market, side, line=None):
+        return {'gameId': 'g', 'team': True, 'market': market, 'side': side, 'line': line, 'odds': 1.9}
+
+    def test_moneyline(self):
+        self.assertEqual(B.settle_leg(self.leg('ml', 'home'), self.G), 'won')
+        self.assertEqual(B.settle_leg(self.leg('ml', 'away'), self.G), 'lost')
+
+    def test_spread(self):   # casa vince di 6
+        self.assertEqual(B.settle_leg(self.leg('spread', 'home', -5.5), self.G), 'won')
+        self.assertEqual(B.settle_leg(self.leg('spread', 'home', -6.5), self.G), 'lost')
+        self.assertEqual(B.settle_leg(self.leg('spread', 'home', -6), self.G), 'void')
+        self.assertEqual(B.settle_leg(self.leg('spread', 'away', 6.5), self.G), 'won')
+        self.assertEqual(B.settle_leg(self.leg('spread', 'away', 5.5), self.G), 'lost')
+        self.assertEqual(B.settle_leg(self.leg('spread', 'away', 6), self.G), 'void')
+
+    def test_total(self):    # 214
+        self.assertEqual(B.settle_leg(self.leg('total', 'over', 213.5), self.G), 'won')
+        self.assertEqual(B.settle_leg(self.leg('total', 'under', 213.5), self.G), 'lost')
+        self.assertEqual(B.settle_leg(self.leg('total', 'under', 214.5), self.G), 'won')
+        self.assertEqual(B.settle_leg(self.leg('total', 'over', 214), self.G), 'void')
+
+    def test_player_leg_with_team_abbr_is_not_team_market(self):
+        g = {'id': 'g', 'home': 'H', 'teams': self.G['teams'], 'players': [{'id': 'p1', 'pts': 20, 'reb': 5, 'ast': 3}]}
+        leg = {'gameId': 'g', 'playerId': 'p1', 'team': 'SA', 'market': 'pts', 'side': 'over', 'line': 19.5}
+        self.assertEqual(B.settle_leg(leg, g), 'won')
+
+    def test_missing_home_waits(self):
+        g = dict(self.G); g.pop('home')
+        self.assertIsNone(B.settle_leg(self.leg('ml', 'home'), g))
+
+    def test_bet_with_team_and_player_legs(self):
+        bet = {'kind': 'multi', 'status': 'open', 'stake': 10, 'odds': 3.61, 'legs': [self.leg('spread', 'home', -5.5), self.leg('total', 'over', 213.5)]}
+        upd = B.settle_bet(bet, {'g': self.G})
+        self.assertEqual(upd['status'], 'won'); self.assertEqual(upd['payout'], 36.1)
+        self.assertEqual([l['actual'] for l in upd['legs']], [6, 214])

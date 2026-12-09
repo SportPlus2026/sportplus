@@ -53,6 +53,12 @@ class TestGiro(unittest.TestCase):
             a = next(p for p in players if p['id'] == '4251')
             self.assertEqual(a['markets']['pts']['lineSource'], 'dk')
             self.assertEqual(a['markets']['pts']['line'], 18.5)
+            # mercati di squadra: prezzi DraftKings del tabellone, probabilità senza margine
+            tm = games[0]['game']['team']
+            self.assertIn('home', tm['proj'])
+            for k in ('ml', 'spread', 'total'):
+                self.assertAlmostEqual(sum(tm[k]['p']), 1, places=3)
+            self.assertEqual(tm['spread']['line'], games[0]['game']['odds']['spreadLine'])
             day = R.summarize(dt.date(2026, 12, 8), games, inj)
             self.assertEqual(day['date'], '2026-12-08')
             json.dumps(day); json.dumps(games)  # tutto serializzabile

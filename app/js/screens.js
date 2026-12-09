@@ -101,20 +101,41 @@ export function renderGames(box, ctx) {
       const live = g.state === 'in', done = g.state === 'post';
       const mid = live || done ? `${g.away.score ?? 0} – ${g.home.score ?? 0}` : tipTime(g.date);
       const sub = live ? 'IN CORSO · ' + (g.detail || '') : done ? 'Finale' : tipDay(g.date);
-      return h('button', { class: 'sp-card vw-game', onclick: () => ctx.openProps(g.id) },
-        h('div', { class: 'vw-teams' },
-          h('div', { class: 'vw-team' }, teamLogo(g.away.abbr, g.away.color, 38), g.away.short || g.away.abbr),
-          h('div', { class: 'vw-score' }, h('b', {}, mid), h('span', { class: live ? 'live' : '' }, sub)),
-          h('div', { class: 'vw-team r' }, g.home.short || g.home.abbr, teamLogo(g.home.abbr, g.home.color, 38))),
-        h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
-          g.away.b2b ? h('span', { class: 'vw-tag b2b' }, `${g.away.abbr} 2ª sera di fila`) : null,
-          g.home.b2b ? h('span', { class: 'vw-tag b2b' }, `${g.home.abbr} 2ª sera di fila`) : null,
-          stars[g.id] ? h('span', { class: 'vw-tag', style: { color: 'var(--over)', background: 'rgba(61,255,154,0.12)' } }, `★ ${stars[g.id]} Over consigliati`) : null),
-        g.odds ? h('div', { class: 'vw-odds' },
-          h('div', {}, h('small', {}, 'Handicap (DraftKings)'), h('b', {}, g.odds.details || '—')),
-          h('div', {}, h('small', {}, 'Totale punti (DraftKings)'), h('b', {}, g.odds.total != null ? num(g.odds.total) : '—'))) : null);
+      return h('div', { class: 'sp-card vw-game' },
+        h('button', { class: 'vw-game-head', onclick: () => ctx.openProps(g.id), 'aria-label': `${g.away.short || g.away.abbr} contro ${g.home.short || g.home.abbr}: giocatori` },
+          h('div', { class: 'vw-teams' },
+            h('div', { class: 'vw-team' }, teamLogo(g.away.abbr, g.away.color, 38), g.away.short || g.away.abbr),
+            h('div', { class: 'vw-score' }, h('b', {}, mid), h('span', { class: live ? 'live' : '' }, sub)),
+            h('div', { class: 'vw-team r' }, g.home.short || g.home.abbr, teamLogo(g.home.abbr, g.home.color, 38))),
+          h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
+            g.away.b2b ? h('span', { class: 'vw-tag b2b' }, `${g.away.abbr} 2ª sera di fila`) : null,
+            g.home.b2b ? h('span', { class: 'vw-tag b2b' }, `${g.home.abbr} 2ª sera di fila`) : null,
+            stars[g.id] ? h('span', { class: 'vw-tag', style: { color: 'var(--over)', background: 'rgba(61,255,154,0.12)' } }, `★ ${stars[g.id]} Over consigliati`) : null)),
+        g.state === 'pre' ? teamMarkets(g, ctx) : null);
     }), h('p', { class: 'vw-msg', style: { padding: '4px 8px', fontSize: '12px' } }, 'Tocca una partita per vedere i giocatori.'));
   });
+}
+
+// Mercati di squadra della partita (solo prima dell'inizio): probabilità del mercato senza margine
+function teamMarkets(g, ctx) {
+  const b = g.team;
+  if (!b || !(b.ml || b.spread || b.total)) return null;
+  const pct = (x) => `${Math.round(x * 100)}%`;
+  const cell = (label, p, mo, onclick) => h('button', { class: 'vw-tm', onclick },
+    h('span', { class: 'l' }, label), h('b', {}, pct(p)), h('small', {}, `min ${odds(mo)}`));
+  const signed = (x) => (x > 0 ? '+' : '') + num(x);
+  const row = (title, a, c) => h('div', { class: 'vw-tm-row' }, h('small', {}, title), a, c);
+  return h('div', { class: 'vw-tm-box' },
+    b.ml ? row('Vincente',
+      cell(g.away.abbr, b.ml.p[1], b.ml.minOdds[1], () => ctx.openTeamBet(g, 'ml', 'away')),
+      cell(g.home.abbr, b.ml.p[0], b.ml.minOdds[0], () => ctx.openTeamBet(g, 'ml', 'home'))) : null,
+    b.spread ? row('Handicap',
+      cell(`${g.away.abbr} ${signed(-b.spread.line)}`, b.spread.p[1], b.spread.minOdds[1], () => ctx.openTeamBet(g, 'spread', 'away')),
+      cell(`${g.home.abbr} ${signed(b.spread.line)}`, b.spread.p[0], b.spread.minOdds[0], () => ctx.openTeamBet(g, 'spread', 'home'))) : null,
+    b.total ? row('Totale punti',
+      cell(`Over ${num(b.total.line)}`, b.total.p[0], b.total.minOdds[0], () => ctx.openTeamBet(g, 'total', 'over')),
+      cell(`Under ${num(b.total.line)}`, b.total.p[1], b.total.minOdds[1], () => ctx.openTeamBet(g, 'total', 'under'))) : null,
+    h('p', { class: 'vw-tm-note' }, 'Probabilità del mercato di riferimento senza margine: sulle partite passate nessun nostro modello le ha migliorate. Il valore lo trovi se il tuo sito paga più della quota minima.'));
 }
 
 // ── Props (il tabellone) ─────────────────────────────────────

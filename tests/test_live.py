@@ -121,13 +121,16 @@ class TestLive(unittest.TestCase):
         out = self.go(dt.datetime(2026, 12, 8, 20, tzinfo=UTC))   # 21:00 Roma, partite delle 01:00 e 03:30
         self.assertEqual(out['lines'], 1)
         self.assertEqual(self.st.docs['sports/nba/days/2026-12-08/live/401937079']['lines'], PROPS)
-        self.assertNotIn('sports/nba/days/2026-12-08/live/401937080', self.st.docs)  # nessuna linea: niente da scrivere
+        # partita senza linee dei giocatori: solo i prezzi di squadra (handicap, totale, vincente)
+        d80 = self.st.docs['sports/nba/days/2026-12-08/live/401937080']
+        self.assertNotIn('lines', d80); self.assertIsNotNone(d80['gameOdds']['spreadLine'])
+        self.assertIsNotNone(self.st.docs['sports/nba/days/2026-12-08/live/401937079']['gameOdds']['mlHome'])
         inj = self.st.docs['sports/nba/days/2026-12-08/live/injuries']['status']
         self.assertTrue(inj and all(s != 'Active' for s in inj.values()))
         # stesse linee al giro dopo: nessuna scrittura
         n = self.st.n
         out2 = self.go(dt.datetime(2026, 12, 8, 20, 15, tzinfo=UTC))
-        self.assertEqual((out2['lines'], out2['scores'], out2['injuries']), (0, 0, None)); self.assertEqual(self.st.n, n)
+        self.assertEqual((out2['lines'], out2['scores'], out2['injuries'], out2.get('gameOdds')), (0, 0, None, None)); self.assertEqual(self.st.n, n)
         # linee vuote più tardi: quelle salvate restano
         self.go(dt.datetime(2026, 12, 8, 20, 30, tzinfo=UTC), props=lambda gid: {})
         self.assertEqual(self.st.docs['sports/nba/days/2026-12-08/live/401937079']['lines'], PROPS)

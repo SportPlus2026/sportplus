@@ -50,10 +50,16 @@ def run(now, store, get, props_of, notify) -> dict:
         upcoming = [g for g in games if g['state'] == 'pre' and g['date'] and
                     (dt.datetime.fromisoformat(g['date'].replace('Z', '+00:00')) - now).total_seconds() < LINES_AHEAD_H * 3600]
         for g in upcoming:
+            old = store.get(f'{base}/{g["id"]}')[0] or {}
+            # prezzi dei mercati di squadra (dal tabellone): solo se ci sono e sono cambiati
+            go = g.get('odds') or {}
+            if go.get('mlHome') or go.get('spreadLine') is not None or go.get('totalLine') is not None:
+                if go != old.get('gameOdds'):
+                    store.set_merge(f'{base}/{g["id"]}', {'gameOdds': go, 'gameOddsAt': now})
+                    out['gameOdds'] = out.get('gameOdds', 0) + 1
             lines = props_of(g['id'])
             if not lines:
                 continue  # nessuna linea (ancora): non si cancella quella che c'era
-            old = store.get(f'{base}/{g["id"]}')[0] or {}
             if lines != old.get('lines'):
                 store.set_merge(f'{base}/{g["id"]}', {'lines': lines, 'linesAt': now})
                 out['lines'] += 1

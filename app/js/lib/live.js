@@ -1,11 +1,19 @@
 // Unione dei dati live (aggiornati ogni pochi minuti) con quelli del giorno.
 // Funzioni pure: non modificano gli oggetti di partenza.
 import { evaluate } from './calc.js';
+import { board } from './teammk.js';
 
 // Punteggi e stato delle partite nella giornata
-export function applyScores(day, scores) {
-  if (!day || !scores?.games) return day;
-  return { ...day, games: day.games.map((g) => mergeGame(g, scores.games[g.id])) };
+export function applyScores(day, scores, gameDocs = null) {
+  if (!day || (!scores?.games && !gameDocs)) return day;
+  return { ...day, games: day.games.map((g) => mergeOdds(mergeGame(g, scores?.games?.[g.id]), gameDocs?.[g.id])) };
+}
+// Prezzi dei mercati di squadra aggiornati dal live: probabilità e quote minime ricalcolate
+function mergeOdds(g, doc) {
+  const o = doc?.gameOdds;
+  if (!o || !g.team) return g;
+  return { ...g, odds: { ...(g.odds || {}), ...o, spreadHome: o.spreadLine ?? g.odds?.spreadHome, total: o.totalLine ?? g.odds?.total },
+    team: { ...board(o, g.team.sd, g.team.proj), live: true } };
 }
 function mergeGame(g, s) {
   if (!s) return g;
@@ -16,7 +24,7 @@ function mergeGame(g, s) {
 // Linee di riferimento e assenti nella partita (giocatori e mercati)
 export function applyGame(game, { scores, injuries, lines } = {}) {
   if (!game) return game;
-  const out = { ...game, game: mergeGame(game.game, scores?.games?.[game.game.id]) };
+  const out = { ...game, game: mergeOdds(mergeGame(game.game, scores?.games?.[game.game.id]), lines) };
   const inj = injuries?.status || null;
   const L = lines?.lines || null;
   if (!inj && !L) return out;

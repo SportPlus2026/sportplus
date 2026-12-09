@@ -3,6 +3,7 @@ import { doc, setDoc, updateDoc, deleteDoc, collection, query, orderBy, limit, o
 import { auth, db } from './fb.js';
 import { h, fill, toast } from './lib/dom.js';
 import { MARKETS } from './lib/calc.js';
+import { sideProb } from './lib/teammk.js';
 import { stats, profitSeries, profitOf, comboOdds, possibleWin } from './lib/betstats.js';
 import { dayLabel, currentSlate, shiftDay } from './nba.js';
 
@@ -38,11 +39,47 @@ export function slipBar(ctx) {
 }
 
 // Selezione di una giocata dal tabellone
-function legFrom({ side, p, g, market, line, prob, odds }) {
+function legFrom({ side, p, g, market, line, prob, odds, leg }) {
+  if (leg) return leg;   // mercati di squadra: selezione già pronta
   return { gameId: g.game.id, playerId: p.id, name: p.name, team: p.team, opp: p.opp, market, line, side,
     odds: odds || null, prob: prob ?? null, gameLabel: `${g.game.away.abbr} @ ${g.game.home.abbr}` };
 }
-export const legText = (l) => `${l.name} ${l.side === 'over' ? 'Over' : 'Under'} ${num(l.line, 1)} ${MARKETS[l.market]?.[1] || l.market}`;
+const signed = (x) => (x > 0 ? '+' : '') + num(x, 1);
+export const legText = (l) => {
+  if (l.team === true) {
+    if (l.market === 'ml') return `${l.name} vincente`;
+    if (l.market === 'spread') return `${l.name} ${signed(l.line)} handicap`;
+    return `${l.side === 'over' ? 'Over' : 'Under'} ${num(l.line, 1)} punti totali`;
+  }
+  return `${l.name} ${l.side === 'over' ? 'Over' : 'Under'} ${num(l.line, 1)} ${MARKETS[l.market]?.[1] || l.market}`;
+};
+const legKey = (l) => [l.gameId, l.team === true ? 'squadra' : l.playerId, l.market, l.team === true ? l.side : ''].join('|');
+
+// Mercati di squadra: vincente, handicap (casa/trasferta), totale (Over/Under), con linea modificabile
+export function openTeamBet(ctx, game, market, side) {
+  const b = game.team;
+  const first = side === 'home' || side === 'over';
+  const m = market === 'ml' ? b.ml : b[market];
+  const line0 = market === 'ml' ? null : market === 'spread' && !first ? -m.line : m.line;
+  const name = market === 'total' ? `${game.away.abbr} @ ${game.home.abbr}` : (side === 'home' ? game.home.abbr : game.away.abbr);
+  const leg = { gameId: game.id, team: true, name, market, side, line: line0, gameLabel: `${game.away.abbr} @ ${game.home.abbr}`,
+    odds: m.odds[first ? 0 : 1] || null, prob: sideProb(b, market, side, line0) };
+  const sel = { leg, prob: leg.prob, odds: leg.odds };
+  if (market !== 'ml') {
+    sel.editor = (onChange) => {
+      const val = h('b', { class: 'bt-line' });
+      const draw = () => { val.textContent = market === 'spread' ? signed(leg.line) : num(leg.line, 1); };
+      const step = (d) => { leg.line = Math.round((leg.line + d) * 2) / 2; leg.prob = sel.prob = sideProb(b, market, side, leg.line);
+        if (leg.line !== line0) { leg.odds = null; sel.odds = null; } else { leg.odds = sel.odds = m.odds[first ? 0 : 1] || null; }
+        draw(); onChange(); };
+      draw();
+      return h('div', { class: 'sp-field' }, market === 'spread' ? 'Handicap' : 'Linea del totale',
+        h('div', { class: 'bt-stepper' }, h('button', { class: 'sp-btn', 'aria-label': 'Meno mezzo punto', onclick: () => step(-0.5) }, '−'), val,
+          h('button', { class: 'sp-btn', 'aria-label': 'Più mezzo punto', onclick: () => step(0.5) }, '+')));
+    };
+  }
+  return openBetSheet(ctx, sel);
+}
 
 // ── Foglio che sale dal basso ────────────────────────────────
 function sheet(title, build) {
@@ -98,7 +135,14 @@ export async function openBetSheet(ctx, sel) {
   sheet('Salva giocata', (box, close) => {
     const oddsIn = h('input', { class: 'sp-input bt-odds', inputmode: 'decimal', 'aria-label': 'Quota', placeholder: 'es. 1,85', value: st.odds ? num(st.odds) : '' });
     const info = h('div', { class: 'bt-info' });
+    const title = h('h2', {}, legText(leg));
+    const sub = h('div', { class: 'bt-sub' });
+    const drawHead = () => {
+      title.textContent = legText(leg);
+      sub.textContent = `${leg.gameLabel} · ${dayLabel(ctx.state.date)}${sel.prob != null ? ` · probabilità ${Math.round(sel.prob * 100)}% · quota minima ${num(Math.floor(100 / sel.prob + 0.5) / 100)}` : ''}`;
+    };
     const upd = () => {
+      drawHead();
       st.odds = parseNum(oddsIn.value);
       const evv = st.odds && sel.prob != null ? sel.prob * st.odds - 1 : null;
       fill(info,
@@ -113,8 +157,8 @@ export async function openBetSheet(ctx, sel) {
       return true;
     };
     fill(box,
-      h('h2', {}, legText(leg)),
-      h('div', { class: 'bt-sub' }, `${leg.gameLabel} · ${dayLabel(ctx.state.date)}${sel.prob != null ? ` · probabilità ${Math.round(sel.prob * 100)}%` : ''}`),
+      title, sub,
+      sel.editor ? sel.editor(() => { oddsIn.value = sel.odds ? num(sel.odds) : ''; upd(); }) : null,
       h('div', { class: 'sp-field' }, 'Sito', siteChips(st, upd)),
       h('label', { class: 'sp-field' }, 'Quota', oddsIn),
       ...stakeChips(st, upd),
@@ -123,8 +167,8 @@ export async function openBetSheet(ctx, sel) {
         h('button', { class: 'sp-btn', onclick: () => {
           leg.odds = parseNum(oddsIn.value);
           if (!leg.odds || leg.odds <= 1) return toast('Scrivi la quota di questa selezione.');
-          if (slip.some((l) => l.playerId === leg.playerId && l.market === leg.market && l.gameId === leg.gameId)) return toast('Selezione già nella schedina.');
-          slip.push(leg); saveSlip(); close(); toast('Aggiunta alla schedina.');
+          if (slip.some((l) => legKey(l) === legKey(leg))) return toast('Selezione già nella schedina.');
+          slip.push({ ...leg }); saveSlip(); close(); toast('Aggiunta alla schedina.');
         } }, '+ Schedina'),
         h('button', { class: 'sp-btn over', onclick: async (e) => {
           if (!check()) return;
