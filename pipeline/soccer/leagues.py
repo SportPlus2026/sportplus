@@ -16,8 +16,7 @@ LEAGUES = {
     'por.1': 'Primeira Liga', 'por.taca.portugal': 'Coppa di Portogallo', 'bel.1': 'Pro League (Belgio)',
     'tur.1': 'Süper Lig', 'gre.1': 'Super League (Grecia)', 'sco.1': 'Premiership (Scozia)', 'sco.2': 'Championship (Scozia)',
     'aut.1': 'Bundesliga (Austria)', 'sui.1': 'Super League (Svizzera)', 'den.1': 'Superliga (Danimarca)',
-    'nor.1': 'Eliteserien', 'swe.1': 'Allsvenskan', 'rus.1': 'Premier League (Russia)', 'pol.1': 'Ekstraklasa',
-    'cze.1': 'Fortuna Liga', 'cro.1': 'HNL (Croazia)', 'rou.1': 'Liga 1 (Romania)', 'srb.1': 'SuperLiga (Serbia)', 'ukr.1': 'Premier Liha',
+    'nor.1': 'Eliteserien', 'swe.1': 'Allsvenskan', 'rus.1': 'Premier League (Russia)', 'rou.1': 'Liga 1 (Romania)', 
     # coppe europee e nazionali
     'uefa.champions': 'Champions League', 'uefa.europa': 'Europa League', 'uefa.europa.conf': 'Conference League',
     'uefa.nations': 'Nations League', 'fifa.worldq.uefa': 'Qualificazioni Mondiali (UEFA)', 'uefa.euro': 'Europei',
@@ -30,7 +29,7 @@ LEAGUES = {
     'concacaf.champions': 'Champions Cup CONCACAF',
     # Asia, Africa, Oceania
     'jpn.1': 'J1 League', 'ksa.1': 'Saudi Pro League', 'aus.1': 'A-League', 'ind.1': 'Indian Super League', 'chn.1': 'Chinese Super League',
-    'kor.1': 'K League 1', 'rsa.1': 'Premiership (Sudafrica)', 'afc.champions': 'AFC Champions League Elite', 'afc.cup': 'AFC Champions League Two',
+    'rsa.1': 'Premiership (Sudafrica)', 'afc.champions': 'AFC Champions League Elite', 'afc.cup': 'AFC Champions League Two',
     'caf.champions': 'CAF Champions League', 'caf.confed': 'CAF Confederation Cup',
 }
 

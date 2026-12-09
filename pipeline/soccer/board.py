@@ -73,8 +73,10 @@ def players_board(fixture, rates: PM.PlayerRates, recent_matches):
             if x.get('min', 0) <= 0:
                 continue
             exp = {s: r4(rates.expected(pid, s)) for s in PM.PSTATS}
+            # probabilità già calibrate per le linee più giocate (le altre l'app le calcola dal valore atteso)
+            pc = {k.replace('>=', '_'): r4(PM.calibrated(k, PM.p_at_least(exp[k.split('>=')[0]], int(k.split('>=')[1])))) for k in PM.CALIBRATION}
             rows.append({'id': pid, 'name': name, 'pos': pos, 'role': x.get('role') or PM.role(pos), 'starts': f'{st}/{of}',
-                         'mins': round(rates.expected_minutes(pid)), 'exp': exp})
+                         'mins': round(rates.expected_minutes(pid)), 'exp': exp, 'p': pc})
         out[side] = rows
     return out
 
@@ -107,8 +109,10 @@ def candidate_picks(fixture, board):
             c.append((1 - p, 'stat', s, 'under', line, f'{ST.STATS[s]} partita Under {fmt(line)}'))
     for side in ('home', 'away'):
         for pl in board['players'].get(side, []):
-            for s, n, label in (('sot', 1, 'almeno 1 tiro in porta'), ('sh', 2, 'almeno 2 tiri'), ('fo', 1, 'almeno 1 fallo')):
-                p = PM.p_at_least(pl['exp'][s], n)
+            if pl.get('role') == 'POR':
+                continue
+            for s, n, label in (('sot', 1, 'almeno 1 tiro in porta'), ('sh', 2, 'almeno 2 tiri'), ('fo', 1, 'almeno 1 fallo'), ('sh', 1, 'almeno 1 tiro')):
+                p = PM.calibrated(f'{s}>={n}', PM.p_at_least(pl['exp'][s], n))
                 c.append((p, 'player', s, 'over', n, f"{pl['name']} {label}", pl['id']))
     return c
 
@@ -117,17 +121,19 @@ def fmt(x):
     return ('%g' % x).replace('.', ',')
 
 
-def day_picks(fixtures_boards, max_picks=12, per_match=2):
-    """I consigliati: probabilità nella fascia affidabile, al massimo 2 per partita e 1 per giocatore."""
+def day_picks(fixtures_boards, max_picks=12, per_match=2, per_type=4):
+    """I consigliati: probabilità (calibrata) nella fascia affidabile, al massimo 2 per partita,
+    1 per giocatore e 4 dello stesso tipo (così non sono tutti "almeno 1 fallo")."""
     cands = []
     for fx, b in fixtures_boards:
         for c in candidate_picks(fx, b):
             if PICK_BAND[0] <= c[0] <= PICK_BAND[1]:
                 cands.append((fx, c))
     cands.sort(key=lambda t: -t[1][0])
-    out, per, players = [], {}, set()
+    out, per, players, types = [], {}, set(), {}
     for fx, c in cands:
-        if per.get(fx['id'], 0) >= per_match:
+        typ = (c[1], c[2], c[4] if c[1] == 'player' else None)
+        if per.get(fx['id'], 0) >= per_match or types.get(typ, 0) >= per_type:
             continue
         if c[1] == 'player' and c[6] in players:
             continue
@@ -136,6 +142,7 @@ def day_picks(fixtures_boards, max_picks=12, per_match=2):
                     'kind': c[1], 'key': c[2], 'side': c[3], 'line': c[4], 'label': c[5], 'playerId': c[6] if c[1] == 'player' else None,
                     'p': r4(p), 'minOdds': math.floor(100 / p + 0.5) / 100})
         per[fx['id']] = per.get(fx['id'], 0) + 1
+        types[typ] = types.get(typ, 0) + 1
         if c[1] == 'player':
             players.add(c[6])
         if len(out) >= max_picks:
