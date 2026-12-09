@@ -1,0 +1,22 @@
+import datetime as dt, os, sys, unittest
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'pipeline'))
+from sportplus import photos as PH
+
+row = lambda e, n: {'espn': {'value': e}, 'nba': {'value': n}}
+
+class TestPhotos(unittest.TestCase):
+    def test_parse(self):
+        m = PH.parse_wikidata({'results': {'bindings': [row('1966', '2544'), row('5104157', '1641705'), row('x', '1'), row('7', ''),
+                                                         row('99', '1'), row('99', '2'), row('1966', '2544')]}})
+        self.assertEqual(m, {'1966': '2544', '5104157': '1641705'})   # in conflitto (99) e non validi esclusi
+        self.assertEqual(PH.parse_wikidata(None), {})
+
+    def test_refresh(self):
+        t = dt.date(2026, 12, 9)
+        self.assertTrue(PH.needs_refresh(None, t))
+        self.assertTrue(PH.needs_refresh({'fetched': '2026-12-01', 'map': {'1': '2'}}, t))
+        self.assertFalse(PH.needs_refresh({'fetched': '2026-12-05', 'map': {'1': '2'}}, t))
+        self.assertTrue(PH.needs_refresh({'fetched': '2026-12-08', 'map': {}}, t))
+
+if __name__ == '__main__':
+    unittest.main()

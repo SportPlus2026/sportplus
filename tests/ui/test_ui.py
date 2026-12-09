@@ -129,10 +129,21 @@ with sync_playwright() as pw:
         for side in ('home', 'away'):
             tid = g['game'][side]['id']
             nba_docs[f'sports/nba/days/2026-12-08/games/{gid}/teams/{tid}'] = {'players': [x for x in g['players'] if x['teamId'] == tid]}
+    # foto: Champagnie con codice NBA (foto servita qui), Harper con codice senza foto (→ iniziali)
+    day['picks'] = [dict(x, nbaId='1630577' if x['name'] == 'Julian Champagnie' else '999999' if x['name'] == 'Dylan Harper' else None) for x in day['picks']]
     p = page_with(b, {'user': U, 'docs': nba_docs})
+    PNG = open(os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'icons', 'icon-192.png'), 'rb').read()
+    p.route('https://cdn.nba.com/headshots/**', lambda r: r.fulfill(status=200, content_type='image/png', body=PNG) if '1630577' in r.request.url else r.fulfill(status=404, body=''))
     p.clock.set_fixed_time('2026-12-08T22:00:00Z')  # sera dell'8 dicembre a New York
     p.goto(BASE + '/app/')
     p.wait_for_selector('text=Julian Champagnie')
+    p.wait_for_selector('.vw-pick .vw-av.ph img')
+    av = p.locator('.vw-pick .vw-av')
+    names = [p.locator('.vw-pick .nm').nth(i).inner_text() for i in range(av.count())]
+    ci = next(i for i, n in enumerate(names) if 'Champagnie' in n); hi = next(i for i, n in enumerate(names) if 'Harper' in n)
+    check('foto: giocatore con codice NBA mostra la foto', av.nth(ci).locator('img').count() == 1)
+    check('foto: foto non trovata → restano le iniziali', av.nth(hi).inner_text() == 'DH' and av.nth(hi).locator('img').count() == 0)
+    check('foto: senza codice → iniziali', all(av.nth(i).locator('img').count() == 0 for i in range(av.count()) if i not in (ci,)))
     check('home: Over consigliati reali (4)', p.locator('.vw-pick').count() == 4, p.locator('.vw-pick').count())
     check('home: data della giornata', p.is_visible('text=mar 8 dic · Oggi'))
     # lo stile delle schermate deve esserci davvero (bug del telefono con pagina in cache)
@@ -250,7 +261,8 @@ with sync_playwright() as pw:
     p.tap('button[aria-label="Giorno successivo"]')
     p.wait_for_selector('text=Nessuna partita NBA')
     check('giorno senza dati: messaggio chiaro', True)
-    check('dati NBA: nessun errore in pagina', not p.errors, p.errors)
+    errs = [e for e in p.errors if 'status of 404' not in e]  # foto mancanti (previste: restano le iniziali)
+    check('dati NBA: nessun errore in pagina', not errs, errs)
 
     # 5. Scaduto / sospeso / non abilitato
     for status, exp, label in [('active', PAST, 'Abbonamento scaduto'), ('suspended', FUT, 'Accesso sospeso')]:

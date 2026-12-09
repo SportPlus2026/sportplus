@@ -11,8 +11,16 @@ const evTxt = (x) => (x == null ? '—' : (x >= 0 ? '+' : '') + num(x * 100, 1) 
 const initials = (name) => (name || '?').split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 const rateCls = (x) => (x == null ? 'r-n' : x >= 0.6 ? 'r-g' : x < 0.45 ? 'r-r' : 'r-n');
 
-function avatar(name, color, size = 40) {
-  return h('div', { class: 'vw-av', 'aria-hidden': 'true', style: { width: size + 'px', height: size + 'px', background: color || '#1F2A37', fontSize: Math.round(size / 3) + 'px' } }, initials(name));
+// Foto ufficiale NBA.com quando c'è il codice; altrimenti, o se non si carica, le iniziali.
+function avatar(name, color, size = 40, nbaId = null) {
+  const box = h('div', { class: 'vw-av', 'aria-hidden': 'true', style: { width: size + 'px', height: size + 'px', background: color || '#1F2A37', fontSize: Math.round(size / 3) + 'px' } }, initials(name));
+  if (nbaId && /^\d+$/.test(String(nbaId))) {
+    const img = h('img', { alt: '', decoding: 'async', referrerpolicy: 'no-referrer',
+      src: `https://cdn.nba.com/headshots/nba/latest/260x190/${nbaId}.png` });
+    img.addEventListener('load', () => { box.textContent = ''; box.append(img); box.classList.add('ph'); });
+    img.addEventListener('error', () => img.remove());
+  }
+  return box;
 }
 
 function teamColors(day) {
@@ -53,7 +61,7 @@ export function renderHome(box, ctx) {
     fill(box, 
       h('div', { class: 'vw-h2' }, h('h2', {}, 'Over consigliati'), h('span', {}, picks.length ? `${picks.length} oggi · 1 per giocatore` : '')),
       picks.length ? picks.map((p) => h('button', { class: 'sp-card vw-pick', onclick: () => ctx.openPlayer(p.gameId, p.playerId, p.market) },
-        avatar(p.name, colors[p.team], 46),
+        avatar(p.name, colors[p.team], 46, p.nbaId),
         h('div', { style: { flex: '1', minWidth: '0', display: 'flex', flexDirection: 'column', gap: '3px' } },
           h('div', { class: 'nm' }, p.name, ' ', h('span', { class: 'vw-star' }, '★')),
           h('div', { class: 'mk' }, `Over ${num(p.line)} ${MARKETS[p.market][1]}`),
@@ -155,7 +163,7 @@ function propRow({ g, p, m }, ctx, colors) {
     const st = statusIt(p.status);
     fill(body, 
       h('button', { class: 'top', onclick: () => ctx.openPlayer(g.game.id, p.id, mk) },
-        avatar(p.name, colors[p.team]),
+        avatar(p.name, colors[p.team], 40, p.nbaId),
         h('div', { style: { flex: '1', minWidth: '0' } },
           h('div', { style: { fontSize: '14px', fontWeight: '600', color: 'var(--text-hi)' } }, p.name, star ? h('span', { class: 'vw-star' }, ' ★') : null),
           h('div', { style: { fontSize: '11px', color: 'var(--muted-2)' } }, `${p.team} ${p.home ? 'vs' : '@'} ${p.opp} · ${p.role || p.pos || ''} · ${num(p.min)} min`,
@@ -314,7 +322,7 @@ function drawPlayer(box, ctx, g, p, color) {
 
   out.append(
     h('div', { class: 'pl-head' },
-      avatar(p.name, color, 84),
+      avatar(p.name, color, 84, p.nbaId),
       h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '0' } },
         h('h1', {}, p.name),
         h('span', { class: 'sub' }, `${roleName(p.role, true)} · ${p.team} ${p.home ? 'vs' : '@'} ${p.opp} · ${tipTime(g.game.date)}`),

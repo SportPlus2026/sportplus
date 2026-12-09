@@ -156,10 +156,29 @@ def all_props(eid):
         page += 1
     return P.parse_propbets(items)
 
+def photo_map(store: Store, today: dt.date) -> dict:
+    """{espnId: nbaId} per le foto; si aggiorna una volta a settimana, se Wikidata non risponde si usa l'ultimo."""
+    import urllib.parse, urllib.request
+    from sportplus import photos as PH
+    cached = store.read('photos', 'espn_nba.json')
+    if not PH.needs_refresh(cached, today):
+        return cached['map']
+    try:
+        url = PH.WIKIDATA + '?format=json&query=' + urllib.parse.quote(PH.QUERY)
+        req = urllib.request.Request(url, headers={'User-Agent': 'SportPlus/1.0 (sportplus.appweb.2026@gmail.com)', 'Accept': 'application/sparql-results+json'})
+        m = PH.parse_wikidata(json.load(urllib.request.urlopen(req, timeout=60)))
+        if len(m) > 1000:
+            store.write({'fetched': today.isoformat(), 'map': m}, 'photos', 'espn_nba.json')
+            return m
+    except Exception as e:
+        print(f'foto: Wikidata non raggiungibile ({str(e)[:80]}), uso l\'ultimo elenco', flush=True)
+    return (cached or {}).get('map', {})
+
 def build_day(store: Store, day: dt.date, archive: list[dict]):
     sb = get(f'{SITE}/scoreboard?dates={day.strftime("%Y%m%d")}')
     games = P.parse_scoreboard(sb or {})
     injuries = P.parse_injuries(get(f'{SITE}/injuries') or {})
+    photos = photo_map(store, day)
     tables = S.team_tables(archive)
     dvp_tab = S.dvp_table(archive)
     yesterday = (day - dt.timedelta(days=1)).isoformat()
@@ -208,11 +227,12 @@ def build_day(store: Store, day: dt.date, archive: list[dict]):
                 b['log'] = compact_rows(recent[:82], q1.get(a['id'], {}), cur_ids)
                 b['h2hLog'] = compact_rows(vs_opp, q1.get(a['id'], {}), cur_ids)
                 b['seasons'] = sorted(lg.keys(), reverse=True)
+                b['nbaId'] = photos.get(str(b['id']))
                 players_out.append(b)
             gm[side]['b2b'] = b2b
         players_out.sort(key=lambda b: -(b['min'] or 0))
         out_games.append({'game': gm, 'players': players_out, 'pace': round(pace, 4)})
-        print(f"{gm['away']['abbr']} @ {gm['home']['abbr']}: {len(players_out)} giocatori, "
+        print(f"{gm['away']['abbr']} @ {gm['home']['abbr']}: {len(players_out)} giocatori ({sum(1 for p in players_out if p.get('nbaId'))} con foto), "
               f"{sum(1 for p in players_out if p['bestStar'])} stelle, linee DK per {len(props)}", flush=True)
     # infortuni importanti per la Home: giocatori fuori o in dubbio delle squadre di oggi
     return out_games, injuries
@@ -249,9 +269,9 @@ def summarize(day, out_games, injuries, archive=()):
         for p in og['players']:
             if p['bestStar']:
                 m = p['markets'][p['bestStar']]
-                picks.append({'gameId': og['game']['id'], 'playerId': p['id'], 'name': p['name'], 'team': p['team'],
+                picks.append({'gameId': og['game']['id'], 'playerId': p['id'], 'nbaId': p.get('nbaId'), 'name': p['name'], 'team': p['team'],
                               'opp': p['opp'], 'market': p['bestStar'], 'line': m['line'], 'p': m['p'], 'ev': m['ev'],
-                              'minOdds': m['minOdds'], 'headshot': p.get('headshot')})
+                              'minOdds': m['minOdds']})
     picks.sort(key=lambda x: -(x['ev'] or 0))
     return {'date': day.isoformat(), 'games': [og['game'] for og in out_games], 'picks': picks,
             'absences': key_absences(out_games, injuries, archive),
