@@ -118,7 +118,7 @@ def summary(f, b):
     g = b['goals']['ft']
     return {'id': f['id'], 'league': f['league'], 'date': f['date'], 'state': f['state'], 'status': f['status'], 'detail': f['detail'],
             'home': f['home'], 'away': f['away'], 'src': b['goals']['src'],
-            'p': {k: g[k] for k in ('1', 'X', '2', 'o2.5', 'gg')}}
+            'p': {k: g[k] for k in ('1', 'X', '2', 'o2_5', 'gg')}}
 
 
 def settle_and_verify(store, by_lg, dry):
