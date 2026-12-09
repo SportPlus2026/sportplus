@@ -18,6 +18,15 @@ from soccer import parse as SP
 ROME = ZoneInfo('Europe/Rome')
 DAILY = [('safe', 'Più sicura', dict(mode='safe')), ('t23', 'Quota 2–3', dict(mode='target', lo=2, hi=3))]
 BUILD_FROM_HOUR = 11
+# giocatori e statistiche solo nelle competizioni dove i siti italiani li offrono di sicuro; esito e gol ovunque
+MAJOR = {'ita.1', 'ita.2', 'eng.1', 'esp.1', 'ger.1', 'fra.1', 'uefa.champions', 'uefa.europa', 'uefa.europa.conf', 'ita.coppa_italia'}
+
+
+def playable(x):
+    """Selezione adatta alla schedina del giorno (proposta a tutti, quindi giocabile su qualsiasi sito)."""
+    if x['sport'] == 'calcio' and x['leg'].get('kind') in ('player', 'stat'):
+        return x['group'] in MAJOR
+    return True
 
 
 def load_pools(store, today):
@@ -33,6 +42,7 @@ def load_pools(store, today):
 
 
 def build_daily(pool, now):
+    pool = [x for x in pool if playable(x)]
     out = []
     for key, name, opts in DAILY:
         got = SL.propose(pool, now, n=3, count=1, window_h=24, **opts)

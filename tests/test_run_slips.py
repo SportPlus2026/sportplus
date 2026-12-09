@@ -58,3 +58,11 @@ class DailySlips(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Playable(unittest.TestCase):
+    def test_minor_league_player_markets_excluded(self):
+        x = lambda g, kind: {'sport': 'calcio', 'group': g, 'leg': {'kind': kind}}
+        self.assertTrue(RS.playable(x('ita.1', 'player'))); self.assertFalse(RS.playable(x('afc.champions', 'player')))
+        self.assertFalse(RS.playable(x('eng.3', 'stat'))); self.assertTrue(RS.playable(x('afc.champions', 'goals')))
+        self.assertTrue(RS.playable({'sport': 'tennis', 'group': 'ATP-1', 'leg': {'kind': 'win'}}))
