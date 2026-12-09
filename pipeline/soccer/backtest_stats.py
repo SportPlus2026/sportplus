@@ -28,8 +28,8 @@ def predict(ms, params):
         if seen >= MIN_HISTORY:
             r.fit(ms, min(m['date'] for m in by_wk[wk])[:10] + 'T00:00Z')
             for m in by_wk[wk]:
-                pred = {s: r.expected(s, m['home']['id'], m['away']['id']) for s in ST.STATS}
-                base = {s: r.lg[s] for s in ST.STATS}
+                pred = {s: r.expected(s, m['home']['id'], m['away']['id']) for s in ST.STATS if s in r.lg}
+                base = {s: r.lg[s] for s in ST.STATS if s in r.lg}
                 rows.append((m, pred, base))
         seen += len(by_wk[wk])
     return rows
@@ -47,22 +47,24 @@ def main():
     t0 = time.time()
     data = {lg: ms for lg, ms in load(a.data).items() if not is_cup(lg)}
     mean = lambda v: sum(v) / len(v) if v else float('nan')
-    for params in [{'half_life_days': 120, 'prior_games': 6}, {'half_life_days': 180, 'prior_games': 6}, {'half_life_days': 365, 'prior_games': 10}]:
+    for params in [{'half_life_days': 120, 'prior_games': 6}, {'half_life_days': 120, 'prior_games': 6, 'power': 0.5},
+                   {'half_life_days': 120, 'prior_games': 15}, {'half_life_days': 90, 'prior_games': 6}, {'half_life_days': 120, 'prior_games': 15, 'power': 0.7}]:
         rows = []
         for lg, ms in data.items():
             if sum(1 for m in ms if m.get('stats')) >= MIN_HISTORY + 50:
                 rows += predict(ms, params)
         out = {'n': len(rows)}
         for s in ST.STATS:
-            y = [m['stats']['home'][s] + m['stats']['away'][s] for m, _, _ in rows]
-            mu = [p[s][0] + p[s][1] for _, p, _ in rows]
-            b = [bb[s][0] + bb[s][1] for _, _, bb in rows]
+            ok = [(m, p, bb) for m, p, bb in rows if m['stats']['home'].get(s) is not None and m['stats']['away'].get(s) is not None and bb.get(s)]
+            y = [m['stats']['home'][s] + m['stats']['away'][s] for m, _, _ in ok]
+            mu = [p[s][0] + p[s][1] for _, p, _ in ok]
+            b = [bb[s][0] + bb[s][1] for _, _, bb in ok]
+            yh = [m['stats']['home'][s] for m, _, _ in ok]; muh = [p[s][0] for _, p, _ in ok]
             rmse = math.sqrt(mean([(a_ - c) ** 2 for a_, c in zip(y, mu)])); rmse_b = math.sqrt(mean([(a_ - c) ** 2 for a_, c in zip(y, b)]))
             resid_var = mean([(a_ - c) ** 2 for a_, c in zip(y, mu)])
             # dispersione k: var = mu + mu²/k  →  k = E[mu²] / (var - E[mu])
             extra = resid_var - mean(mu)
             k_tot = mean([c * c for c in mu]) / extra if extra > 0 else 1e9
-            yh = [m['stats']['home'][s] for m, _, _ in rows]; muh = [p[s][0] for _, p, _ in rows]
             extra_h = mean([(a_ - c) ** 2 for a_, c in zip(yh, muh)]) - mean(muh)
             k_team = mean([c * c for c in muh]) / extra_h if extra_h > 0 else 1e9
             # probabilità Over sulle linee comuni: modello contro media di lega (stessa dispersione)

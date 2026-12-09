@@ -152,7 +152,30 @@ def compact_match(sm: dict, league: str) -> dict | None:
     for o in sm.get('pickcenter') or []:
         if isinstance(o, dict) and str((o.get('provider') or {}).get('id')) == '100':
             odds = match_odds(o)
-    return {'id': (sm.get('header') or {}).get('id'), 'league': league, 'date': comp.get('date'), 'status': st.get('name'),
+    return clean({'id': (sm.get('header') or {}).get('id'), 'league': league, 'date': comp.get('date'), 'status': st.get('name'),
             'neutral': bool(comp.get('neutralSite')), 'home': teams['home'], 'away': teams['away'],
             'score': [score['home'], score['away']], 'ht': [ht.get('home'), ht.get('away')] if None not in (ht.get('home'), ht.get('away')) else None,
-            'stats': stats, 'players': players, 'goals': goals, 'odds': odds}
+            'stats': stats, 'players': players, 'goals': goals, 'odds': odds})
+
+
+def clean(m: dict) -> dict:
+    """ESPN a volte mette a zero le statistiche di squadra che non ha (es. 0 tiri in una partita finita 2-1).
+    Regola: se i tiri totali sono 0 le statistiche di squadra mancano. Si ricostruiscono dai giocatori
+    (tiri, tiri in porta, falli, cartellini: le somme coincidono con i totali quando ci sono); gli angoli,
+    che i giocatori non hanno, restano mancanti (None). Si applica anche all'archivio già scaricato."""
+    st = m.get('stats')
+    if not st:
+        return m
+    if (st['home'].get('sh') or 0) + (st['away'].get('sh') or 0) > 0:
+        return m
+    i = {c: k for k, c in enumerate(PCOLS)}
+    rebuilt = {}
+    for side in ('home', 'away'):
+        ps = [p for p in m.get('players') or [] if p[i['side']] == side]
+        tot = lambda k: sum(p[i[k]] or 0 for p in ps)
+        rebuilt[side] = {'sh': tot('sh'), 'sot': tot('sot'), 'fo': tot('fo'), 'yc': tot('yc'), 'rc': tot('rc'), 'cor': None}
+    if rebuilt['home']['sh'] + rebuilt['away']['sh'] > 0:
+        m = dict(m, stats=rebuilt, statsFrom='giocatori')
+    else:
+        m = dict(m, stats=None)
+    return m

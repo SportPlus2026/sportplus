@@ -25,7 +25,8 @@ def load(root):
         ms = []
         for fn in os.listdir(os.path.join(base, lg)):
             ms += list(json.load(open(os.path.join(base, lg, fn))).values())
-        ms = [m for m in ms if m.get('score') and m.get('date')]
+        from soccer.parse import clean
+        ms = [clean(m) for m in ms if m.get('score') and m.get('date')]
         ms.sort(key=lambda m: (m['date'], m['id']))
         out[lg] = ms
     return out

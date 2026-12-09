@@ -80,3 +80,19 @@ class TestSoccerParse(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestClean(unittest.TestCase):
+    def test_zero_team_stats_rebuilt_from_players(self):
+        m = SP.compact_match(load('summary_ita1_401875017.json'), 'ita.1')
+        good = {s: dict(v) for s, v in m['stats'].items()}
+        broken = dict(m, stats={s: {k: 0.0 for k in v} for s, v in m['stats'].items()})
+        c = SP.clean(broken)
+        self.assertEqual(c['statsFrom'], 'giocatori')
+        for side in ('home', 'away'):
+            for k in ('sh', 'sot', 'fo', 'yc', 'rc'):
+                self.assertEqual(c['stats'][side][k], good[side][k], (side, k))
+            self.assertIsNone(c['stats'][side]['cor'])       # gli angoli non si possono ricostruire
+        no_players = dict(broken, players=[])
+        self.assertIsNone(SP.clean(no_players)['stats'])
+        self.assertIs(SP.clean(m), m)                           # dati buoni: invariati

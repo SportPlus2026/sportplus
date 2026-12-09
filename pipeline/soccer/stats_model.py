@@ -37,12 +37,16 @@ class StatRatings:
         sw = sum(w)
         k = P['prior_games']
         for s in STATS:
-            lh = sum(wi * (m['stats']['home'].get(s) or 0) for wi, m in zip(w, past)) / sw
-            la = sum(wi * (m['stats']['away'].get(s) or 0) for wi, m in zip(w, past)) / sw
+            have = [(wi, m) for wi, m in zip(w, past) if m['stats']['home'].get(s) is not None and m['stats']['away'].get(s) is not None]
+            if len(have) < 30:
+                continue
+            sws = sum(wi for wi, _ in have)
+            lh = sum(wi * m['stats']['home'][s] for wi, m in have) / sws
+            la = sum(wi * m['stats']['away'][s] for wi, m in have) / sws
             self.lg[s] = (max(lh, 0.05), max(la, 0.05))
             # produzione e concessione relative (1 = media), pesate e con partite fittizie a 1
             fn, fd, an, ad = {}, {}, {}, {}
-            for wi, m in zip(w, past):
+            for wi, m in have:
                 for side, opp, base_f, base_a in (('home', 'away', self.lg[s][0], self.lg[s][1]), ('away', 'home', self.lg[s][1], self.lg[s][0])):
                     t = m[side]['id']
                     fn[t] = fn.get(t, 0) + wi * (m['stats'][side].get(s) or 0); fd[t] = fd.get(t, 0) + wi * base_f
@@ -54,7 +58,8 @@ class StatRatings:
     def expected(self, s, home, away):
         lh, la = self.lg.get(s, (0, 0))
         f, a = self.f.get(s, {}), self.a.get(s, {})
-        return lh * f.get(home, 1.0) * a.get(away, 1.0), la * f.get(away, 1.0) * a.get(home, 1.0)
+        q = (self.P.get('power') or {}).get(s, 1.0) if isinstance(self.P.get('power'), dict) else (self.P.get('power') or 1.0)
+        return lh * (f.get(home, 1.0) * a.get(away, 1.0)) ** q, la * (f.get(away, 1.0) * a.get(home, 1.0)) ** q
 
 
 def nb_pmf(n, mu, k):
