@@ -64,7 +64,23 @@ def compact_game(summary: dict, event_id: str, date: str) -> dict | None:
         teams[me]['opp'] = opp
     played = {p['id'] for p in players}
     dnp = [{'id': r['athleteId'], 'team': r['teamId']} for r in rows if r['athleteId'] not in played]
-    return {'id': event_id, 'date': date, 'teams': teams, 'players': players, 'dnp': dnp}
+    out = {'id': event_id, 'date': date, 'teams': teams, 'players': players, 'dnp': dnp}
+    out.update(game_meta(summary))
+    return out
+
+
+def game_meta(summary: dict) -> dict:
+    """Squadra di casa e prezzi di chiusura DraftKings (per i mercati di squadra)."""
+    from .parse import game_market
+    home = None
+    for c in ((summary.get('header') or {}).get('competitions') or [{}])[0].get('competitors', []):
+        if c.get('homeAway') == 'home':
+            home = (c.get('team') or {}).get('id')
+    odds = None
+    for o in summary.get('pickcenter') or []:
+        if str((o.get('provider') or {}).get('id')) == '100':
+            odds = game_market(o)
+    return {'home': home, 'odds': odds}
 
 # ── Ritmo e difesa di squadra ────────────────────────────────
 

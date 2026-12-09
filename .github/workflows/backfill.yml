@@ -1,0 +1,33 @@
+name: Archivio stagioni (una tantum)
+on:
+  workflow_dispatch:
+    inputs:
+      season: { description: 'Stagione ESPN (2026 = 2025-26)', required: true }
+      start: { description: 'Dal (AAAA-MM-GG)', required: true }
+      end: { description: 'Al (AAAA-MM-GG)', required: true }
+      refresh: { description: 'Aggiorna le partite già presenti', type: boolean, default: false }
+permissions:
+  contents: write
+concurrency: { group: nba-data, cancel-in-progress: false }
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Archivio (ramo data)
+        run: git clone --depth 1 --branch data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" data
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Scarico
+        run: |
+          ARGS="--data data --season ${{ inputs.season }} --start ${{ inputs.start }} --end ${{ inputs.end }}"
+          if [ "${{ inputs.refresh }}" = "true" ]; then ARGS="$ARGS --refresh"; fi
+          python pipeline/backfill_games.py $ARGS
+      - name: Salva
+        if: always()
+        run: |
+          cd data
+          git config user.name "Sport+ bot"; git config user.email "bot@users.noreply.github.com"
+          git add -A; git commit -qm "Archivio stagione ${{ inputs.season }}" || exit 0
+          git push -q origin data

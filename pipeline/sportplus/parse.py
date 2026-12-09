@@ -62,6 +62,7 @@ def parse_scoreboard(sb: dict) -> list[dict]:
                     'total': _num(o.get('overUnder')),
                     'spreadHome': _spread_home(o, teams),
                     'details': o.get('details'),
+                    **game_market(o),
                 }
         games.append({
             'id': ev['id'], 'date': ev.get('date'),
@@ -72,6 +73,35 @@ def parse_scoreboard(sb: dict) -> list[dict]:
             'odds': odds,
         })
     return games
+
+def _line(v):
+    """'o232.5' / 'u232.5' / '+3.5' / '-3.5' → numero"""
+    if v is None:
+        return None
+    return _num(str(v).lstrip('ou'))
+
+def game_market(o: dict) -> dict:
+    """Prezzi di chiusura DraftKings dei mercati di squadra (stessa forma nel tabellone e nel riepilogo).
+    Quote decimali; None dove mancano. Il campo 'spreadHome' è l'handicap della squadra di casa."""
+    ps, tot, ml = o.get('pointSpread') or {}, o.get('total') or {}, o.get('moneyline') or {}
+    cl = lambda d, side: ((d.get(side) or {}).get('close') or {})
+    out = {
+        'spreadLine': _line(cl(ps, 'home').get('line')),
+        'spreadHomeOdds': american_to_decimal(cl(ps, 'home').get('odds')),
+        'spreadAwayOdds': american_to_decimal(cl(ps, 'away').get('odds')),
+        'totalLine': _line(cl(tot, 'over').get('line')),
+        'overOdds': american_to_decimal(cl(tot, 'over').get('odds')),
+        'underOdds': american_to_decimal(cl(tot, 'under').get('odds')),
+        'mlHome': american_to_decimal(cl(ml, 'home').get('odds')),
+        'mlAway': american_to_decimal(cl(ml, 'away').get('odds')),
+    }
+    # coerenza: la linea del totale deve essere la stessa per Over e Under, l'handicap opposto tra le squadre
+    if _line(cl(tot, 'under').get('line')) not in (None, out['totalLine']):
+        out.update(totalLine=None, overOdds=None, underOdds=None)
+    al = _line(cl(ps, 'away').get('line'))
+    if out['spreadLine'] is not None and al is not None and abs(al + out['spreadLine']) > 1e-9:
+        out.update(spreadLine=None, spreadHomeOdds=None, spreadAwayOdds=None)
+    return out
 
 def _spread_home(o, teams):
     """Handicap della squadra di casa (negativo = favorita)."""
