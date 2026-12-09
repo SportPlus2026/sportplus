@@ -32,16 +32,21 @@ def load(root):
 
 
 def predict_league(ms, params):
+    # una stima a settimana (lunedì), con solo le partite giocate prima: abbastanza fine e molto più rapido
+    from datetime import date as _d
     rows = []
     by_day = defaultdict(list)
     for m in ms:
-        by_day[m['date'][:10]].append(m)
+        y, mo, dd = map(int, m['date'][:10].split('-'))
+        wk = _d(y, mo, dd).isocalendar()
+        by_day[f'{wk[0]}-{wk[1]:02d}'].append(m)
     days = sorted(by_day)
     seen = 0
     r = SM.GoalRatings(params)
     for d in days:
         if seen >= MIN_HISTORY:
-            r.fit(ms, d + 'T00:00Z')
+            first = min(m['date'] for m in by_day[d])
+            r.fit(ms, first[:10] + 'T00:00Z')
             for m in by_day[d]:
                 pr = SM.match_probs(r, m['home']['id'], m['away']['id'], m.get('neutral'))
                 rows.append((m, pr, min(r.n.get(m['home']['id'], 0), r.n.get(m['away']['id'], 0))))
