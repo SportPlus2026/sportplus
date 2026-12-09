@@ -1,0 +1,24 @@
+name: Dati NBA live
+# Avviato ogni 15 minuti dall'orologio su Cloudflare, solo quando ci sono
+# partite vicine, in corso o da chiudere (pipeline/live_nba.py).
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: nba-live, cancel-in-progress: false }
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: pipeline }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12', cache: pip, cache-dependency-path: .github/workflows/live.yml }
+      - run: pip install firebase-admin==6.*
+      - name: Giro live
+        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
+        run: |
+          echo "$SA" > "$RUNNER_TEMP/sa.json"; export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          python pipeline/live_nba.py
+          rm -f "$RUNNER_TEMP/sa.json"

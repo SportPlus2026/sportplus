@@ -337,22 +337,25 @@ def settle_open_bets(archive):
         firebase_admin.initialize_app(credentials.ApplicationDefault())
     db = firestore.client()
     by_id = {g['id']: g for g in archive}
+    from google.api_core import exceptions as gexc
     n_open = n_done = 0
     settled = []
-    batch = db.batch(); pending = 0
     for snap in db.collection_group('bets').where('status', '==', 'open').stream():
         n_open += 1
         upd = BT.settle_bet(snap.to_dict(), by_id)
         if not upd:
             continue
+        fields = dict(upd)
+        if upd.get('status'):
+            fields['settledAt'] = firestore.SERVER_TIMESTAMP; fields['settledBy'] = 'auto'
+        try:
+            # solo se nessuno l'ha cambiata nel frattempo (utente o servizio live)
+            snap.reference.update(fields, option=db.write_option(last_update_time=snap.update_time))
+        except (gexc.FailedPrecondition, gexc.NotFound):
+            continue
         if upd.get('status'):
             settled.append((snap.reference.parent.parent.id, {**snap.to_dict(), '_id': snap.id}, dict(upd)))
-            upd['settledAt'] = firestore.SERVER_TIMESTAMP; upd['settledBy'] = 'auto'; n_done += 1
-        batch.update(snap.reference, upd); pending += 1
-        if pending >= 400:
-            batch.commit(); batch = db.batch(); pending = 0
-    if pending:
-        batch.commit()
+            n_done += 1
     print(f'giocate: {n_open} aperte, {n_done} chiuse in automatico', flush=True)
     return settled
 

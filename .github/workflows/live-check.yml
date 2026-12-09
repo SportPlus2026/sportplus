@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Un giro del servizio live, subito
+      - name: Cosa decide l'orologio adesso
         env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}", URL: "${{ vars.LIVE_URL }}" }
         run: |
           KEY=$(printf '%s' "$SA" | sha256sum | cut -c1-40)

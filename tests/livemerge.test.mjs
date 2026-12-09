@@ -5,13 +5,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { applyGame, applyScores } from '../app/js/lib/live.js';
 import { evaluate } from '../app/js/lib/calc.js';
-import { parsePropbets, parseInjuries } from '../live/src/espn.js';
+import { spawnSync } from 'node:child_process';
 
 const load = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url)));
 const day = load('./fixtures/nba/board_day.json');
 const games = [load('./fixtures/nba/board_game.json'), load('./fixtures/nba/board_game2.json')];
 const g79 = games.find((g) => g.game.id === '401937079');
-const props = parsePropbets(load('./fixtures/live/propbets.json').items);   // stessa partita (401937079)
+// linee e assenti letti con lo stesso codice Python che li scrive nel database
+const py = (code) => JSON.parse(spawnSync('python3', ['-c', `import json,sys; sys.path.insert(0,'pipeline'); from sportplus import parse as P; ${code}`], { maxBuffer: 1 << 26 }).stdout.toString());
+const props = py("print(json.dumps(P.parse_propbets(json.load(open('tests/fixtures/live/propbets.json'))['items'])))");   // partita 401937079
 const frozen = JSON.stringify(g79);
 
 test('senza dati live la partita resta identica', () => {
@@ -52,7 +54,7 @@ test('assenti: stato aggiornato (chi non è in elenco è disponibile)', () => {
   assert.equal(out.players.find((p) => p.id === someone.id).status, 'Out');
   if (outP) assert.equal(out.players.find((p) => p.id === outP.id).status, 'Active');
   // con i dati ESPN reali gli stati coincidono con quelli scritti dal server quella sera
-  const real = parseInjuries(load('./fixtures/live/injuries.json'));
+  const real = py("print(json.dumps({k: v['status'] for k, v in P.parse_injuries(json.load(open('tests/fixtures/live/injuries.json'))).items() if v['status'] != 'Active'}))");
   const again = applyGame(g79, { injuries: { status: real } });
   assert.ok(again.players.filter((p) => p.statusLive).length <= 3);
 });

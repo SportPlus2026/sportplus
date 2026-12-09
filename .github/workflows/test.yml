@@ -19,7 +19,7 @@ jobs:
       - name: Test delle regole di sicurezza (emulatore Firestore)
         run: tests/node_modules/.bin/firebase emulators:exec --only firestore --project demo-sportplus "cd tests && node --test rules.test.mjs"
       - name: Test dei lettori di dati ESPN (campione reale)
-        run: python -m unittest tests/test_parse.py tests/test_model.py tests/test_season.py tests/test_board.py tests/test_run_smoke.py tests/test_verify.py tests/test_bets.py tests/test_notify.py
+        run: python -m unittest tests/test_parse.py tests/test_model.py tests/test_season.py tests/test_board.py tests/test_run_smoke.py tests/test_verify.py tests/test_bets.py tests/test_notify.py tests/test_live.py
       - name: Confronto modello server / telefono (stessi numeri)
         run: node --test tests/parity.test.mjs tests/calc.test.mjs tests/betstats.test.mjs tests/ask.test.mjs tests/livemerge.test.mjs tests/live.test.mjs
       - name: Test dell'interfaccia (browser vero)
@@ -53,7 +53,7 @@ jobs:
           rm -f "$RUNNER_TEMP/sa.json"
 
   live:
-    # Servizio live su Cloudflare (punteggi, linee, assenti, chiusura giocate).
+    # Orologio del servizio live su Cloudflare (avvia il giro live su GitHub).
     # Si pubblica solo dopo i test e solo se Cloudflare è collegato nei segreti.
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
@@ -67,10 +67,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          GH_TOKEN_LIVE: ${{ secrets.GH_DISPATCH_TOKEN }}
         working-directory: live
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$SA" ]; then echo "Cloudflare non ancora collegato: salto."; exit 0; fi
           npx --yes wrangler@4 deploy
           printf '%s' "$SA" | npx --yes wrangler@4 secret put SA_JSON
+          if [ -n "$GH_TOKEN_LIVE" ]; then printf '%s' "$GH_TOKEN_LIVE" | npx --yes wrangler@4 secret put GH_TOKEN; else echo "Token GitHub per l'orologio non ancora inserito."; fi
           # chiave per il controllo manuale /run, ricavata dalla chiave di servizio (mai stampata)
           printf '%s' "$SA" | sha256sum | cut -c1-40 | tr -d '\n' | npx --yes wrangler@4 secret put LIVE_KEY
