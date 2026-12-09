@@ -15,6 +15,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 from soccer import parse as SP
 from sportplus import bets as BT
 
+NY = __import__('zoneinfo').ZoneInfo('America/New_York')
+
 DUE_MIN = 105        # una partita si guarda da 105 minuti dopo l'inizio
 GIVE_UP_H = 10       # dopo 10 ore senza esito la si lascia al lavoro giornaliero
 MAX_TRIES = 3
@@ -39,10 +41,12 @@ def due(fixtures: dict, settled: dict, now: dt.datetime) -> dict:
     return out
 
 
-def espn_dates(iso: str) -> str:
-    """Intervallo di date per il tabellone ESPN che contiene sicuramente la partita."""
-    d = when(iso).date()
-    return f'{(d - dt.timedelta(days=1)).strftime("%Y%m%d")}-{(d + dt.timedelta(days=1)).strftime("%Y%m%d")}'
+def espn_dates(iso: str) -> list[str]:
+    """Date per il tabellone ESPN (accetta un giorno solo, non intervalli): il giorno a New York,
+    con cui ESPN raggruppa le partite, e se diverso quello UTC."""
+    t = when(iso)
+    out = [t.astimezone(NY).strftime('%Y%m%d'), t.strftime('%Y%m%d')]
+    return list(dict.fromkeys(out))
 
 
 def run(now, store, get, notify) -> dict:
@@ -60,10 +64,13 @@ def run(now, store, get, notify) -> dict:
         by_lg.setdefault(f['lg'], []).append(mid)
     seen = {}
     for lg, ids in by_lg.items():
-        rng = espn_dates(min(todo[i]['t'] for i in ids))
-        for g in SP.parse_scoreboard(get(f'{SP.SITE}/{lg}/scoreboard?dates={rng}&limit=200') or {}, lg):
-            if g['id'] in todo:
-                seen[g['id']] = g
+        dates = list(dict.fromkeys(d for i in ids for d in espn_dates(todo[i]['t'])))
+        for d in dates:
+            for g in SP.parse_scoreboard(get(f'{SP.SITE}/{lg}/scoreboard?dates={d}') or {}, lg):
+                if g['id'] in todo:
+                    seen[g['id']] = g
+            if all(i in seen for i in ids):
+                break
     scores = {mid: {'state': g['state'], 'status': g['status'], 'detail': g['detail'], 'completed': g['completed'],
                     'home': (g['home'] or {}).get('score'), 'away': (g['away'] or {}).get('score')} for mid, g in seen.items()}
 

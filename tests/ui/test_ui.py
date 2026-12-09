@@ -338,7 +338,7 @@ with sync_playwright() as pw:
     p.screenshot(path='/tmp/sc-day.png', full_page=True)
     live_row = p.locator('.sc-row').nth(1)
     check('calcio live: risultato e stato dal telefono (ESPN)', "63'" in live_row.inner_text() and '2' in live_row.inner_text() and '1' in live_row.inner_text(), live_row.inner_text())
-    check('calcio live: letta solo la competizione in corso', espn and all('/soccer/ita.1/scoreboard?dates=20261207-20261209' in u for u in espn), espn)
+    check('calcio live: letta solo la competizione in corso', espn and all(u.endswith('/soccer/ita.1/scoreboard?dates=20261208') for u in espn), espn)
     live_row.tap(); p.wait_for_selector('.sc-head')
     check('calcio live: scheda con risultato e minuto, giocate chiuse', '2 – 1' in p.inner_text('.sc-head') and "63'" in p.inner_text('.sc-head')
           and p.is_visible('text=Partita in corso'))

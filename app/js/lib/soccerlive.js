@@ -6,7 +6,9 @@ const SITE = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
 const AHEAD_MIN = 5;     // si comincia a guardare 5 minuti prima del calcio d'inizio
 const WINDOW_H = 4;      // e si smette 4 ore dopo (se ESPN non l'ha già data per finita)
 
-const ymd = (d) => d.toISOString().slice(0, 10).replace(/-/g, '');
+const nyYmd = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+// ESPN accetta un giorno solo e raggruppa per data di New York; se diversa si prova anche quella UTC
+export const espnDates = (iso) => [...new Set([nyYmd.format(new Date(iso)).replace(/-/g, ''), new Date(iso).toISOString().slice(0, 10).replace(/-/g, '')])];
 
 // Partita da guardare ora?
 export function isLiveWindow(m, now) {
@@ -21,10 +23,8 @@ export function liveLeagues(day, now) {
   for (const l of day?.leagues || []) {
     const ms = l.matches.filter((m) => isLiveWindow(m, now));
     if (!ms.length) continue;
-    const t = new Date(Math.min(...ms.map((m) => new Date(m.date).getTime())));
-    const a = new Date(t); a.setUTCDate(a.getUTCDate() - 1);
-    const b = new Date(t); b.setUTCDate(b.getUTCDate() + 1);
-    out.push({ slug: l.slug, url: `${SITE}/${l.slug}/scoreboard?dates=${ymd(a)}-${ymd(b)}&limit=200`, ids: ms.map((m) => m.id) });
+    const dates = [...new Set(ms.flatMap((m) => espnDates(m.date)))];
+    out.push({ slug: l.slug, urls: dates.map((d) => `${SITE}/${l.slug}/scoreboard?dates=${d}`), ids: ms.map((m) => m.id) });
   }
   return out;
 }
@@ -58,12 +58,15 @@ export function applyLive(day, live) {
 export async function fetchLive(day, now = new Date(), fetchFn = (u, i) => fetch(u, i)) {
   const out = {};
   await Promise.all(liveLeagues(day, now).map(async (l) => {
-    try {
-      const r = await fetchFn(l.url, { cache: 'no-store' });
-      if (!r.ok) return;
-      const got = parseLive(await r.json());
-      for (const id of l.ids) if (got[id]) out[id] = got[id];
-    } catch { /* ESPN non raggiungibile: restano gli altri dati */ }
+    for (const url of l.urls) {
+      try {
+        const r = await fetchFn(url, { cache: 'no-store' });
+        if (!r.ok) continue;
+        const got = parseLive(await r.json());
+        for (const id of l.ids) if (got[id]) out[id] = got[id];
+      } catch { /* ESPN non raggiungibile: restano gli altri dati */ }
+      if (l.ids.every((id) => out[id])) break;
+    }
   }));
   return out;
 }

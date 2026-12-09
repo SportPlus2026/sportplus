@@ -67,7 +67,7 @@ class LiveSoccer(unittest.TestCase):
         st, calls, sent = setup(), [], []
         out = LS.run(dt.datetime(2026, 12, 6, 16, 0, tzinfo=UTC), st, getter(scoreboard(), calls), lambda *a: sent.append(a))
         self.assertEqual(out['due'], 1)
-        self.assertTrue(any('ita.1/scoreboard?dates=20261205-20261207' in c for c in calls), calls)
+        self.assertEqual([c for c in calls if '/scoreboard' in c], [LS.SP.SITE + '/ita.1/scoreboard?dates=20261206'])
         self.assertEqual(st.docs['users/u1/bets/b1']['status'], 'won'); self.assertEqual(st.docs['users/u1/bets/b1']['payout'], 34.0)
         self.assertEqual(st.docs['users/u1/bets/b2']['status'], 'lost')
         b3 = st.docs['users/u2/bets/b3']   # multipla: una selezione vinta, l'altra partita non ancora giocata
@@ -111,6 +111,10 @@ class LiveSoccer(unittest.TestCase):
         st.update_if = real
         LS.run(dt.datetime(2026, 12, 6, 16, 15, tzinfo=UTC), st, getter(scoreboard(), calls), lambda *a: None)
         self.assertEqual(st.docs['users/u1/bets/b1']['status'], 'won'); self.assertEqual(st.docs[LS.STATE_DOC]['settled'][MID], 'done')
+
+    def test_espn_dates(self):
+        self.assertEqual(LS.espn_dates('2026-12-06T14:00Z'), ['20261206'])
+        self.assertEqual(LS.espn_dates('2026-12-07T00:30Z'), ['20261206', '20261207'])   # sera in Sudamerica
 
     def test_give_up_after_hours(self):
         self.assertEqual(LS.due({MID: {'t': KICK, 'lg': 'ita.1'}}, {}, dt.datetime(2026, 12, 7, 1, 0, tzinfo=UTC)), {})

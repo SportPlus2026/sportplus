@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { isLiveWindow, liveLeagues, parseLive, applyLive, fetchLive } from '../app/js/lib/soccerlive.js';
+import { espnDates, isLiveWindow, liveLeagues, parseLive, applyLive, fetchLive } from '../app/js/lib/soccerlive.js';
 
 const sb = JSON.parse(readFileSync(new URL('./fixtures/soccer/scoreboard_ita1_20261213.json', import.meta.url)));
 const m = (id, date, state = 'pre') => ({ id, date, state, home: { name: 'A', score: null }, away: { name: 'B', score: null } });
@@ -22,7 +22,7 @@ test('finestra: da 5 minuti prima a 4 ore dopo, mai le finite', () => {
 
 test('si leggono solo le competizioni con partite in corso', () => {
   const l = liveLeagues(day, at('2026-12-13T12:00Z'));
-  assert.deepEqual(l, [{ slug: 'ita.1', ids: ['401875007'], url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/ita.1/scoreboard?dates=20261212-20261214&limit=200' }]);
+  assert.deepEqual(l, [{ slug: 'ita.1', ids: ['401875007'], urls: ['https://site.api.espn.com/apis/site/v2/sports/soccer/ita.1/scoreboard?dates=20261213'] }]);
   assert.deepEqual(liveLeagues(day, at('2026-12-13T05:00Z')), []);
   assert.deepEqual(liveLeagues(null, at('2026-12-13T05:00Z')), []);
 });
@@ -50,4 +50,9 @@ test('ESPN non risponde: nessun errore, restano i dati', async () => {
   assert.deepEqual(await fetchLive(day, at('2026-12-13T12:30Z'), async () => new Response('', { status: 403 })), {});
   assert.deepEqual(await fetchLive(day, at('2026-12-13T12:30Z'), async () => { throw new TypeError('rete'); }), {});
   assert.equal(applyLive(day, {}), day);
+});
+
+test('date ESPN: giorno di New York, e quello UTC se diverso', () => {
+  assert.deepEqual(espnDates('2026-12-13T14:00Z'), ['20261213']);
+  assert.deepEqual(espnDates('2026-12-14T00:30Z'), ['20261213', '20261214']);
 });
