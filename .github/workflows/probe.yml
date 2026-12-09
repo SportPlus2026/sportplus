@@ -21,5 +21,8 @@ jobs:
               except Exception as e:
                   print('ERR', ab, tid, str(e)[:80])
           PY
-      - uses: actions/upload-artifact@v4
-        with: { name: logos, path: logos, retention-days: 1 }
+      - run: |
+          sudo apt-get install -y -qq librsvg2-bin imagemagick >/dev/null 2>&1 || true
+          cd logos; for f in *.svg; do rsvg-convert -w 120 -h 120 -a "$f" -o "${f%.svg}.png"; done
+          montage *.png -tile 6x -geometry 120x120+8+8 -background white -label '%t' ../sheet.png 2>/dev/null || montage -label '%t' *.png -tile 6x -geometry 120x120+8+8 ../sheet.png
+          cd ..; ls -la sheet.png; echo BEGIN64; base64 -w0 sheet.png; echo; echo END64
