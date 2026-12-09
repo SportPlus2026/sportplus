@@ -9,6 +9,8 @@ on:
     inputs:
       dry_run: { description: 'Modalità prova (non scrive nel database)', type: boolean, default: true }
       date: { description: 'Data (AAAA-MM-GG, vuoto = oggi a New York)', required: false, default: '' }
+      next: { description: 'Prepara anche la giornata di domani', type: boolean, default: false }
+      photos: { description: 'Solo foto: aggiunge le foto alla giornata indicata (niente altro cambia)', type: boolean, default: false }
 permissions:
   contents: write
 concurrency: { group: nba-data, cancel-in-progress: false }
@@ -36,6 +38,8 @@ jobs:
           ARGS="--data data"
           if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi  # i giri programmati scrivono davvero
           if [ -n "${{ inputs.date }}" ]; then ARGS="$ARGS --date ${{ inputs.date }}"; fi
+          if [ "${{ inputs.next }}" = "true" ]; then ARGS="$ARGS --next"; fi
+          if [ "${{ inputs.photos }}" = "true" ]; then ARGS="$ARGS --photos-only"; fi
           python pipeline/run_nba.py $ARGS
           rm -f "$RUNNER_TEMP/sa.json"
       - name: Salva l'archivio

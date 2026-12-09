@@ -20,3 +20,14 @@ class TestPhotos(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestWithPhotos(unittest.TestCase):
+    def test_only_nbaId_changes(self):
+        import run_nba as R
+        pl = [{'id': '1', 'name': 'a', 'markets': {'pts': {'line': 10.5}}}, {'id': '2', 'nbaId': '9'}, {'playerId': '3'}, {'id': '4'}]
+        before = [dict(x) for x in pl]
+        self.assertEqual(R.with_photos(pl, {'1': '11', '2': '9', '3': '33'}), 2)
+        self.assertEqual([x.get('nbaId') for x in pl], ['11', '9', '33', None])
+        for a, b in zip(before, pl):
+            self.assertEqual({k: v for k, v in a.items() if k != 'nbaId'}, {k: v for k, v in b.items() if k != 'nbaId'})

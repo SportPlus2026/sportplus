@@ -3,30 +3,8 @@ import { doc, getDoc, collection, getDocs } from '../vendor/firebase.js';
 import { db } from './fb.js';
 import { applyScores, applyGame } from './lib/live.js';
 
-// Le giornate NBA seguono il calendario di New York.
-export function nyToday(now = new Date()) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-}
-
-export function shiftDay(iso, days) {
-  const d = new Date(iso + 'T12:00:00Z');
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
-// "mar 8 dic" (data della giornata NBA)
-export function dayLabel(iso) {
-  const d = new Date(iso + 'T12:00:00Z');
-  return new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(d).replace('.', '');
-}
-
-// Orario di inizio in ora italiana: "01:30"
-export function tipTime(isoUtc) {
-  return new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(new Date(isoUtc));
-}
-export function tipDay(isoUtc) {
-  return new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Rome' }).format(new Date(isoUtc)).replace('.', '');
-}
+export { nyToday, shiftDay, dateLabel, dayLabel, currentSlate, tipTime, tipDay } from './lib/dates.js';
+import { shiftDay } from './lib/dates.js';
 
 // Dati del giorno (3 aggiornamenti al giorno) e dati live (ogni pochi minuti):
 // in memoria per poco, poi si rileggono.

@@ -1,7 +1,7 @@
 // Schermate NBA con i dati reali: Home, Partite, Props, scheda giocatore.
 import { h, clear, fill, toast } from './lib/dom.js';
 import { MARKETS, GROUPS, SHORT, evaluate, value, rowsFor, COL } from './lib/calc.js';
-import { loadDay, loadGame, loadAllGames, nyToday, shiftDay, dayLabel, tipTime, tipDay, statusIt } from './nba.js';
+import { loadDay, loadGame, loadAllGames, currentSlate, shiftDay, dayLabel, dateLabel, tipTime, tipDay, statusIt } from './nba.js';
 import { getLine, saveLine, resetLine } from './lines.js';
 
 const pct = (x) => (x == null ? '—' : Math.round(x * 100) + '%');
@@ -31,7 +31,7 @@ function teamColors(day) {
 
 export function dateBar(ctx) {
   const d = ctx.state.date;
-  const label = d === nyToday() ? `${dayLabel(d)} · Oggi` : dayLabel(d);
+  const label = d === currentSlate() ? `${dayLabel(d)} · Stanotte` : dayLabel(d);
   return h('div', { class: 'vw-date', role: 'group', 'aria-label': 'Giornata' },
     h('button', { 'aria-label': 'Giorno precedente', onclick: () => ctx.setDate(shiftDay(d, -1)) }, '‹'),
     h('span', {}, label),
@@ -59,7 +59,7 @@ export function renderHome(box, ctx) {
     const colors = teamColors(day);
     const picks = day.picks || [];
     fill(box, 
-      h('div', { class: 'vw-h2' }, h('h2', {}, 'Over consigliati'), h('span', {}, picks.length ? `${picks.length} oggi · 1 per giocatore` : '')),
+      h('div', { class: 'vw-h2' }, h('h2', {}, 'Over consigliati'), h('span', {}, picks.length ? `${picks.length} · 1 per giocatore` : '')),
       picks.length ? picks.map((p) => h('button', { class: 'sp-card vw-pick', onclick: () => ctx.openPlayer(p.gameId, p.playerId, p.market) },
         avatar(p.name, colors[p.team], 46, p.nbaId),
         h('div', { style: { flex: '1', minWidth: '0', display: 'flex', flexDirection: 'column', gap: '3px' } },
@@ -74,7 +74,7 @@ export function renderHome(box, ctx) {
         const st = statusIt(a.status) || { label: a.status, cls: 'doubt' };
         return h('div', { class: 'sp-card vw-abs' }, h('span', { class: `vw-tag ${st.cls}` }, st.label.toUpperCase()),
           h('div', { style: { flex: '1', minWidth: '0' } }, h('div', { class: 'nm' }, `${a.name} · ${a.team}`),
-            h('div', { class: 'sub' }, `${num(a.ppg)} punti · ${num(a.mpg, 0)} min a partita${a.detail ? ' · ' + a.detail : ''}${a.returnDate ? ' · rientro previsto ' + dayLabel(a.returnDate.slice(0, 10)) : ''}`)));
+            h('div', { class: 'sub' }, `${num(a.ppg)} punti · ${num(a.mpg, 0)} min a partita${a.detail ? ' · ' + a.detail : ''}${a.returnDate ? ' · rientro previsto ' + dateLabel(a.returnDate.slice(0, 10)) : ''}`)));
       }) : h('div', { class: 'sp-card vw-msg' }, 'Nessuna assenza importante segnalata.'));
   });
 }
@@ -325,7 +325,7 @@ function drawPlayer(box, ctx, g, p, color) {
       avatar(p.name, color, 84, p.nbaId),
       h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '0' } },
         h('h1', {}, p.name),
-        h('span', { class: 'sub' }, `${roleName(p.role, true)} · ${p.team} ${p.home ? 'vs' : '@'} ${p.opp} · ${tipTime(g.game.date)}`),
+        h('span', { class: 'sub' }, `${roleName(p.role, true)} · ${p.team} ${p.home ? 'vs' : '@'} ${p.opp} · ${tipDay(g.game.date)} ${tipTime(g.game.date)}`),
         h('span', { class: 'sub' }, `${num(p.min)} min · media ${num(m.seasonAvg)} ${SHORT[mk].toLowerCase()}`,
           status ? h('span', { class: `vw-tag ${status.cls}`, style: { marginLeft: '6px' } }, status.label) : null))),
     h('div', { class: 'vw-row' }, GROUPS.map((gr) => h('button', { class: 'vw-chip', 'aria-pressed': String(group === gr),

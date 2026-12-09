@@ -174,7 +174,9 @@ def photo_map(store: Store, today: dt.date) -> dict:
         print(f'foto: Wikidata non raggiungibile ({str(e)[:80]}), uso l\'ultimo elenco', flush=True)
     return (cached or {}).get('map', {})
 
-def build_day(store: Store, day: dt.date, archive: list[dict]):
+def build_day(store: Store, day: dt.date, archive: list[dict], playing_yesterday: set | None = None):
+    """playing_yesterday: squadre che giocano il giorno prima ma non ancora in archivio
+    (quando si prepara in anticipo la giornata di domani), per la seconda partita in due giorni."""
     sb = get(f'{SITE}/scoreboard?dates={day.strftime("%Y%m%d")}')
     games = P.parse_scoreboard(sb or {})
     injuries = P.parse_injuries(get(f'{SITE}/injuries') or {})
@@ -202,7 +204,7 @@ def build_day(store: Store, day: dt.date, archive: list[dict]):
                     'headshot': (a.get('headshot') or {}).get('href')} for a in roster.get('athletes', [])]
             out_ids = {a['id'] for a in ath if (injuries.get(a['id']) or {}).get('status') == 'Out'}
             absence = B.team_absence(archive, team['id'], out_ids)
-            b2b = B.played_yesterday(archive, team['id'], yesterday)
+            b2b = B.played_yesterday(archive, team['id'], yesterday) or team['id'] in (playing_yesterday or set())
             logs = pmap(lambda a: (a, player_logs(store, a['id'])), ath)
             for a, lg in logs:
                 if not lg:
@@ -348,6 +350,40 @@ def write_firestore(day_doc, out_games, verification):
     base.set(day_doc)
     nba.collection('meta').document('verification').set(verification)
 
+def with_photos(players, photos):
+    """Aggiunge il codice NBA.com (foto) ai giocatori; ritorna quanti sono cambiati. Nient'altro viene toccato."""
+    n = 0
+    for p in players:
+        nid = photos.get(str(p.get('id') if 'id' in p else p.get('playerId')))
+        if nid and p.get('nbaId') != nid:
+            p['nbaId'] = nid; n += 1
+    return n
+
+def add_photos(store, day, dry=False):
+    """Foto per una giornata già pubblicata: cambia solo il campo nbaId, il resto resta identico."""
+    import firebase_admin
+    from firebase_admin import credentials, firestore
+    photos = photo_map(store, ny_today())
+    if not firebase_admin._apps:
+        firebase_admin.initialize_app(credentials.ApplicationDefault())
+    db = firestore.client()
+    base = db.collection('sports').document('nba').collection('days').document(day.isoformat())
+    snap = base.get()
+    if not snap.exists:
+        print('giornata non trovata', day); return
+    picks = snap.to_dict().get('picks') or []
+    total = with_photos(picks, photos)
+    if not dry and total:
+        base.update({'picks': picks})
+    for g in base.collection('games').stream():
+        for t in g.reference.collection('teams').stream():
+            players = t.to_dict().get('players') or []
+            n = with_photos(players, photos)
+            total += n
+            if n and not dry:
+                t.reference.update({'players': players})
+    print(f'foto aggiunte a {total} giocatori ({day})', flush=True)
+
 def settle_open_bets(archive):
     """Chiude le giocate aperte di tutti gli utenti con i risultati dell'archivio."""
     import firebase_admin
@@ -453,23 +489,38 @@ def main():
     ap.add_argument('--data', required=True)
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--date')
+    ap.add_argument('--next', action='store_true', help='prepara anche la giornata di domani')
+    ap.add_argument('--photos-only', action='store_true', help='aggiunge solo le foto a una giornata già pubblicata')
     a = ap.parse_args()
     store = Store(a.data)
     day = dt.date.fromisoformat(a.date) if a.date else ny_today()
+    if a.photos_only:
+        return add_photos(store, day, dry=a.dry_run)
     t0 = time.time()
     archive = update_archive(store, day - dt.timedelta(days=1))
     out_games, injuries = build_day(store, day, archive)
     day_doc = summarize(day, out_games, injuries, archive)
     if out_games:
         save_suggestions(store, day_doc)
+    # Una volta al giorno (giro delle 17 italiane) si prepara anche la giornata di domani,
+    # così nell'app si vede in anticipo (linee quasi tutte stimate finché non escono quelle vere).
+    nxt = None
+    if a.next or (not a.date and dt.datetime.now(dt.timezone.utc).hour in (15, 16, 17)):
+        teams_today = {g['game'][s]['id'] for g in out_games for s in ('home', 'away')}
+        nxt_games, nxt_inj = build_day(store, day + dt.timedelta(days=1), archive, playing_yesterday=teams_today)
+        nxt = (summarize(day + dt.timedelta(days=1), nxt_games, nxt_inj, archive), nxt_games)
     verification = verify_suggestions(store, archive)
     if a.dry_run:
         store.write(day_doc, 'out', 'day.json')
         store.write(verification, 'out', 'verification.json')
         for og in out_games:
             store.write(og, 'out', 'game_' + og['game']['id'] + '.json')
+        if nxt:
+            store.write(nxt[0], 'out', 'day_next.json')
     else:
         write_firestore(day_doc, out_games, verification)
+        if nxt:
+            write_firestore(nxt[0], nxt[1], verification)
         settled = []
         try:
             settled = settle_open_bets(archive)

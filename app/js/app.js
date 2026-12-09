@@ -4,7 +4,7 @@ import { BLOCK_MESSAGES, authErrorMessage, mailtoLink } from './lib/access.js';
 import { isValidEmail, normalizeEmail, formatDay, lastDayFromExpiresAt } from './lib/subscription.js';
 import { CONTACT_EMAIL } from '../firebase-config.js';
 import { renderHome, renderGames, renderProps, renderPlayer, renderVerify as renderVerification, dateBar } from './screens.js';
-import { nyToday, loadLive } from './nba.js';
+import { currentSlate, loadLive } from './nba.js';
 import { syncLines } from './lines.js';
 import { pushState, enablePush, disablePush, refreshPush, KINDS } from './push.js';
 import { doc, getDoc, setDoc, serverTimestamp } from '../vendor/firebase.js';
@@ -19,7 +19,7 @@ import {
 const root = $('#root');
 let pendingNotice = null;   // messaggio da mostrare sulla prossima schermata di login
 let state = {
-  sport: 'nba', tab: 'home', view: 'tabs', date: nyToday(),
+  sport: 'nba', tab: 'home', view: 'tabs', date: currentSlate(),
   props: { game: 'all', group: 'Principali', market: 'pts', search: '', onlyStar: false },
   player: null
 };

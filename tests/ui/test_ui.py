@@ -145,7 +145,7 @@ with sync_playwright() as pw:
     check('foto: foto non trovata → restano le iniziali', av.nth(hi).inner_text() == 'DH' and av.nth(hi).locator('img').count() == 0)
     check('foto: senza codice → iniziali', all(av.nth(i).locator('img').count() == 0 for i in range(av.count()) if i not in (ci,)))
     check('home: Over consigliati reali (4)', p.locator('.vw-pick').count() == 4, p.locator('.vw-pick').count())
-    check('home: data della giornata', p.is_visible('text=mar 8 dic · Oggi'))
+    check('home: giornata con la data italiana della notte', p.is_visible('text=mer 9 dic · Stanotte'))
     # lo stile delle schermate deve esserci davvero (bug del telefono con pagina in cache)
     check('home: stile delle schede applicato', p.evaluate("getComputedStyle(document.querySelector('.vw-pick')).display") == 'flex'
           and p.evaluate("getComputedStyle(document.querySelector('.vw-date button')).backgroundColor") in ('rgba(0, 0, 0, 0)', 'transparent'))

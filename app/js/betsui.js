@@ -4,7 +4,7 @@ import { auth, db } from './fb.js';
 import { h, fill, toast } from './lib/dom.js';
 import { MARKETS } from './lib/calc.js';
 import { stats, profitSeries, profitOf, comboOdds, possibleWin } from './lib/betstats.js';
-import { dayLabel, nyToday, shiftDay } from './nba.js';
+import { dayLabel, currentSlate, shiftDay } from './nba.js';
 
 const num = (x, d = 2) => (x == null || Number.isNaN(x) ? '—' : Number(x).toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d }));
 const eur = (x) => (x == null ? '—' : Number(x).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' }));
@@ -275,20 +275,25 @@ async function setCapital() {
 // Giocata scritta a mano (anche di un giorno passato: "giocata dimenticata")
 function openManual(ctx) {
   loadProfile().then(() => sheet('Giocata a mano', (box, close) => {
-    const st = { site: profile.lastSite || null, stake: profile.lastStake || null, date: nyToday() };
+    const st = { site: profile.lastSite || null, stake: profile.lastStake || null, date: currentSlate() };
     const desc = h('input', { class: 'sp-input', placeholder: 'es. Mitchell Over 24,5 Punti', maxlength: '120', 'aria-label': 'Descrizione' });
     const oddsIn = h('input', { class: 'sp-input bt-odds', inputmode: 'decimal', placeholder: 'es. 1,85', 'aria-label': 'Quota' });
     const note = h('input', { class: 'sp-input', placeholder: 'Facoltativa', maxlength: '200', 'aria-label': 'Nota' });
     const dates = h('div', { class: 'bt-chips' });
-    const dateIn = h('input', { class: 'sp-input', type: 'date', 'aria-label': 'Data', value: st.date, onchange: () => { st.date = dateIn.value || st.date; drawDates(); } });
-    const drawDates = () => fill(dates, [['Oggi', nyToday()], ['Ieri', shiftDay(nyToday(), -1)], ['L’altro ieri', shiftDay(nyToday(), -2)]].map(([l, d]) =>
-      h('button', { class: 'vw-chip sq', 'aria-pressed': String(st.date === d), onclick: () => { st.date = d; dateIn.value = d; drawDates(); } }, l)));
+    // il calendario mostra la data italiana della notte delle partite (giornata NBA + 1)
+    const dateIn = h('input', { class: 'sp-input', type: 'date', 'aria-label': 'Notte delle partite', value: shiftDay(st.date, 1),
+      onchange: () => { if (dateIn.value) st.date = shiftDay(dateIn.value, -1); drawDates(); } });
+    const drawDates = () => fill(dates, [0, -1, -2].map((n) => {
+      const d = shiftDay(currentSlate(), n);
+      return h('button', { class: 'vw-chip sq', 'aria-pressed': String(st.date === d), onclick: () => { st.date = d; dateIn.value = shiftDay(d, 1); drawDates(); } },
+        (n === 0 ? 'Stanotte · ' : '') + dayLabel(d));
+    }));
     drawDates();
     fill(box,
       h('h2', {}, 'Giocata a mano'),
       h('div', { class: 'bt-sub' }, 'Per le giocate dei giorni passati puoi anche scegliere la data in alto nelle schermate e prenderle dal tabellone di quel giorno.'),
       h('label', { class: 'sp-field' }, 'Descrizione', desc),
-      h('div', { class: 'sp-field' }, 'Giorno', dates), dateIn,
+      h('div', { class: 'sp-field' }, 'Notte delle partite', dates), dateIn,
       h('div', { class: 'sp-field' }, 'Sito', siteChips(st, () => {})),
       h('label', { class: 'sp-field' }, 'Quota', oddsIn), ...stakeChips(st, () => {}),
       h('label', { class: 'sp-field' }, 'Nota', note),
