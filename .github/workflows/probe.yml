@@ -7,4 +7,4 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: python3 pipeline/probe/p2.py
+      - run: python3 pipeline/probe/p3.py
