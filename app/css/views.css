@@ -203,3 +203,18 @@ button.ak-item { cursor: pointer; } button.ak-item:active { border-color: rgba(0
 .sc-pm { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .sc-pm .vw-tm { padding: 6px 8px; } .sc-pm .vw-tm .l { font-size: 11.5px; } .sc-pm .vw-tm b { font-size: 13px; }
 .pl-sec details summary { cursor: pointer; font-size: 12.5px; color: var(--text-2); padding: 6px 0; }
+
+/* Tennis */
+.tn-row { grid-template-columns: 46px minmax(0, 1fr) auto; }
+.sc-teams div.win span { color: var(--over); font-weight: 700; }
+.sc-teams small { color: var(--muted-2); font-size: 11px; font-weight: 400; }
+.tn-sets { font-family: var(--display); letter-spacing: 3px; font-size: 13px; }
+.tn-p { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 700; color: var(--text-hi); text-align: right; min-width: 38px; }
+.tn-p span { padding: 1px 6px; border-radius: 7px; background: rgba(255,255,255,0.05); }
+.tn-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: center; }
+.tn-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .tn-head .r { text-align: right; align-items: flex-end; }
+.tn-head b { color: var(--text-hi); font-size: 15px; overflow-wrap: anywhere; } .tn-head small { color: var(--muted); font-size: 11.5px; }
+.tn-head .win b { color: var(--over); }
+.tn-mid { align-items: center; text-align: center; } .tn-mid b { font-family: var(--display); font-size: 18px; white-space: nowrap; }
+.tn-mid span { font-size: 11.5px; color: var(--muted); } .tn-mid span.live { color: var(--under); font-weight: 700; }
+.tn-exact { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; } .tn-exact > small { font-size: 11px; color: var(--muted-2); text-transform: uppercase; letter-spacing: 0.5px; }

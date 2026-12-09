@@ -153,6 +153,9 @@ with sync_playwright() as pw:
     import soccer_data
     sdocs, sfx, spicks, slive = soccer_data.build('2026-12-08')
     nba_docs.update(sdocs)
+    import tennis_data
+    tdocs, tsched, tpicks, tlive = tennis_data.build('2026-12-08')
+    nba_docs.update(tdocs)
     p = page_with(b, {'user': U, 'docs': nba_docs})
     PNG = open(os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'icons', 'icon-192.png'), 'rb').read()
     SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="red"/></svg>'
@@ -384,6 +387,57 @@ with sync_playwright() as pw:
     cards = [p.inner_text(f'.bt-card >> nth={i}') for i in range(p.locator('.bt-card').count())]
     check('calcio: la giocata compare nel registro (data del giorno)', any('Pareggio' in c and 'mar 8 dic' in c for c in cards), cards[:3])
     p.screenshot(path='/tmp/ui-soccer.png', full_page=True)
+    p.unroute('https://site.api.espn.com/**')
+
+    # ── Tennis ──
+    tespn = []
+    p.route('https://site.api.espn.com/**', lambda r: (tespn.append(r.request.url), r.fulfill(status=200, content_type='application/json',
+            headers={'access-control-allow-origin': '*'}, body=json.dumps(tlive))))
+    p.tap('nav.ap-tabs >> text=Home')
+    p.tap('.ap-seg >> text=Tennis')
+    p.wait_for_selector('.sc-pick')
+    check('tennis home: consigliati', p.locator('.sc-pick').count() == len(tpicks) and tpicks[0]['label'] in p.inner_text('.sc-pick >> nth=0'))
+    live_pick = [i for i, x in enumerate(tpicks) if x['matchId'] == tsched[0]['id']]
+    if live_pick:
+        check('tennis home: partita in corso senza "Gioca"', p.locator(f'.sc-pick >> nth={live_pick[0]} >> text=Gioca').count() == 0)
+    p.screenshot(path='/tmp/tn-home.png', full_page=True)
+    p.tap('nav.ap-tabs >> text=Partite'); p.wait_for_selector('.tn-row')
+    check('tennis partite: torneo, superficie, partite', p.is_visible('text=ATP · Bybit Stockholm Open') and p.is_visible('.sc-league-h >> text=Cemento')
+          and p.locator('.tn-row').count() == len(tsched))
+    r0 = p.inner_text('.tn-row >> nth=0')
+    check('tennis live dal telefono: set in corso', 'LIVE' in r0 and '6 2' in r0 and '4 1' in r0, r0)
+    check('tennis live: letto solo il circuito ATP del giorno', tespn and all(u.endswith('/tennis/atp/scoreboard?dates=20261208') for u in tespn), tespn)
+    p.screenshot(path='/tmp/tn-day.png', full_page=True)
+    p.fill('input[type=search]', 'tirante'); p.wait_for_timeout(100)
+    check('tennis partite: ricerca giocatore', p.locator('.tn-row').count() == 2)
+    p.tap('.tn-row >> nth=0'); p.wait_for_selector('.tn-head')
+    tb1 = tdocs[f'sports/tennis/days/2026-12-08/matches/{tsched[1]["id"]}']['board']
+    check('tennis partita: intestazione', 'Tabilo' in p.inner_text('.tn-head') and 'al meglio dei 3 set' in p.inner_text('.sc-head'))
+    check('tennis esito: vincente come il server', f"{round(tb1['win'] * 100)}%" in p.inner_text('.vw-tm-box') and p.is_visible('text=Risultato esatto in set'))
+    p.screenshot(path='/tmp/tn-match.png', full_page=True)
+    p.tap('.vw-tm-row >> nth=0 >> .vw-tm >> nth=0')
+    p.wait_for_selector('.bt-sheet')
+    p.fill('.bt-sheet .bt-odds', '1,55'); p.tap('.bt-sheet >> text=10 €'); p.tap('.bt-sheet >> text=Salva giocata')
+    p.wait_for_selector('.bt-sheet', state='detached')
+    tb_ = p.evaluate("Object.values(window.__MOCK.docs).filter(d => d.legs && d.legs[0] && d.legs[0].sport === 'tennis')")
+    check('tennis giocata salvata giusta', len(tb_) == 1 and tb_[0]['legs'][0]['kind'] == 'win' and tb_[0]['legs'][0]['side'] == 'a'
+          and tb_[0]['legs'][0]['gameId'] == tsched[1]['id'] and tb_[0]['date'] == '2026-12-08' and tb_[0]['desc'] == 'A. Tabilo vince', tb_)
+    p.tap('.ap-seg >> text=Giochi'); p.wait_for_selector('text=Giochi attesi')
+    check('tennis giochi: totali e handicap', p.is_visible('text=Over 21,5') and p.is_visible('text=A. Tabilo −3,5'))
+    p.screenshot(path='/tmp/tn-games.png', full_page=True)
+    p.tap('.ap-seg >> text=Forma'); p.wait_for_selector('text=Precedenti')
+    check('tennis forma: Elo, ultime partite, precedenti', p.locator('.pl-sec').count() == 3 and p.is_visible('text=Ultimi 12 mesi >> nth=0'))
+    p.screenshot(path='/tmp/tn-form.png', full_page=True)
+    p.tap('button[aria-label=Indietro]')
+    p.tap('nav.ap-tabs >> text=Props'); p.wait_for_selector('input[type=search]')
+    p.fill('input[type=search]', 'fritz'); p.wait_for_timeout(150)
+    check('tennis giocatori: ricerca', p.locator('.tn-row').count() == 2)
+    p.tap('nav.ap-tabs >> text=Verifica'); p.wait_for_selector('text=6 su 8')
+    check('tennis verifica', p.is_visible('text=6 su 8 · 75%') and p.is_visible('text=Handicap giochi'))
+    p.tap('nav.ap-tabs >> text=Giocate'); p.wait_for_selector('.bt-card')
+    p.tap('.ap-seg >> text=Aperte'); p.wait_for_timeout(300)
+    cards = [p.inner_text(f'.bt-card >> nth={i}') for i in range(p.locator('.bt-card').count())]
+    check('tennis: giocata nel registro con la data giusta', any('A. Tabilo vince' in c and 'mar 8 dic' in c for c in cards), cards[:3])
     p.unroute('https://site.api.espn.com/**')
     p.tap('.ap-seg >> text=NBA')
     errs = [e for e in p.errors if 'status of 404' not in e]  # foto mancanti (previste: restano le iniziali)

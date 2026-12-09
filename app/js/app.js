@@ -10,6 +10,7 @@ import { pushState, enablePush, disablePush, refreshPush, KINDS } from './push.j
 import { doc, getDoc, setDoc, serverTimestamp } from '../vendor/firebase.js';
 import { db, auth } from './fb.js';
 import { openAsk } from './askui.js';
+import { renderTennisHome, renderTennisDay, renderTennisMatch, renderTennisPlayers, renderTennisVerify, tennisDateBar, tennisLiveDay } from './tennis.js';
 import { liveDay, renderSoccerHome, renderSoccerDay, renderSoccerMatch, renderSoccerPlayers, renderSoccerVerify, soccerDateBar, romeToday } from './soccer.js';
 import { renderBets, openBetSheet, openTeamBet, slipBar, setSlipListener } from './betsui.js';
 import {
@@ -20,7 +21,7 @@ import {
 const root = $('#root');
 let pendingNotice = null;   // messaggio da mostrare sulla prossima schermata di login
 let state = {
-  sport: 'nba', tab: 'home', view: 'tabs', date: currentSlate(), sdate: romeToday(), smatch: null,
+  sport: 'nba', tab: 'home', view: 'tabs', date: currentSlate(), sdate: romeToday(), smatch: null, tdate: romeToday(), tmatch: null,
   props: { game: 'all', group: 'Principali', market: 'pts', search: '', onlyStar: false },
   player: null
 };
@@ -160,12 +161,16 @@ function watchLive(acc) {
     if (document.visibilityState !== 'visible' || document.querySelector('.ap-menu, .bt-sheet')) return;
     const soccer = state.sport === 'calcio' && (state.view === 'match' || (state.view === 'tabs' && ['home', 'partite'].includes(state.tab)));
     const nba = state.sport === 'nba' && state.view === 'tabs' && ['home', 'partite'].includes(state.tab);
-    if (!soccer && !nba) return;
+    const tennis = state.sport === 'tennis' && (state.view === 'tmatch' || (state.view === 'tabs' && ['home', 'partite'].includes(state.tab)));
+    if (!soccer && !nba && !tennis) return;
     if (document.activeElement?.tagName === 'INPUT') return;   // non si ridisegna mentre si scrive
     try {
       let sig;
-      const key = soccer ? 'c' + state.sdate : 'n' + state.date;
-      if (soccer) {
+      const key = soccer ? 'c' + state.sdate : tennis ? 't' + state.tdate : 'n' + state.date;
+      if (tennis) {
+        const day = await tennisLiveDay(state.tdate);
+        sig = JSON.stringify((day?.tournaments || []).flatMap((t) => t.matches.map((m) => [m.id, m.state, m.s, m.w])));
+      } else if (soccer) {
         const day = await liveDay(state.sdate);
         sig = JSON.stringify((day?.leagues || []).flatMap((l) => l.matches.map((m) => [m.id, m.state, m.detail, m.home.score, m.away.score])));
       } else {
@@ -194,11 +199,14 @@ function renderApp(acc) {
     openTeamBet: (g, market, side) => openTeamBet(ctx, g, market, side),
     setSDate: (d) => { state.sdate = d; rerender(); },
     openMatch: (id) => { state.smatch = { id }; state.ssection = 'esito'; state.view = 'match'; window.scrollTo(0, 0); rerender(); },
+    setTDate: (d) => { state.tdate = d; rerender(); },
+    openTMatch: (id) => { state.tmatch = { id }; state.tsection = 'esito'; state.view = 'tmatch'; window.scrollTo(0, 0); rerender(); },
     goTab: (t) => { state.tab = t; state.view = 'tabs'; window.scrollTo(0, 0); rerender(); }
   };
 
   let showDate = true;
-  const inMatch = state.sport === 'calcio' && state.view === 'match' && state.smatch;
+  const inMatch = (state.sport === 'calcio' && state.view === 'match' && state.smatch) || (state.sport === 'tennis' && state.view === 'tmatch' && state.tmatch);
+  const inTMatch = state.sport === 'tennis' && state.view === 'tmatch' && state.tmatch;
   if (state.sport === 'calcio') {
     if (inMatch) { renderSoccerMatch(content, ctx); showDate = false; }
     else if (state.tab === 'home') renderSoccerHome(content, ctx);
@@ -206,10 +214,13 @@ function renderApp(acc) {
     else if (state.tab === 'props') renderSoccerPlayers(content, ctx);
     else if (state.tab === 'giocate') { renderBets(content, ctx); showDate = false; }
     else if (state.tab === 'verifica') { renderSoccerVerify(content, ctx); showDate = false; }
-  } else if (state.sport !== 'nba') {
-    content.append(h('div', { class: 'sp-card ap-empty' }, h('h2', {}, SPORTS.find((x) => x[0] === state.sport)[1]),
-      'In arrivo: dopo il calcio aggiungiamo il tennis con lo stesso metodo (dati, verifica sulle partite passate, poi l’app).'));
-    showDate = false;
+  } else if (state.sport === 'tennis') {
+    if (inTMatch) { renderTennisMatch(content, ctx); showDate = false; }
+    else if (state.tab === 'home') renderTennisHome(content, ctx);
+    else if (state.tab === 'partite') renderTennisDay(content, ctx);
+    else if (state.tab === 'props') renderTennisPlayers(content, ctx);
+    else if (state.tab === 'giocate') { renderBets(content, ctx); showDate = false; }
+    else if (state.tab === 'verifica') { renderTennisVerify(content, ctx); showDate = false; }
   } else if (inPlayer) {
     renderPlayer(content, ctx);
   } else if (state.tab === 'home') renderHome(content, ctx);
@@ -231,14 +242,14 @@ function renderApp(acc) {
     h('div', { class: 'ap-shell' },
       h('header', { class: 'ap-top' },
         inPlayer || inMatch ? back : h('span', { html: logoSvg(28) }),
-        h('h1', {}, inPlayer ? 'Giocatore' : inMatch ? 'Partita' : state.sport === 'calcio' && state.tab === 'props' ? 'Giocatori' : tab.label),
+        h('h1', {}, inPlayer ? 'Giocatore' : inMatch ? 'Partita' : (state.sport === 'calcio' || state.sport === 'tennis') && state.tab === 'props' ? 'Giocatori' : tab.label),
         h('button', { class: 'ap-ask', onclick: () => openAsk(ctx) },
           h('span', { html: svg('M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z', 18) }), 'Chiedi'),
         h('button', { class: 'ap-icon', 'aria-label': 'Account', onclick: () => openMenu(acc) },
           h('span', { html: svg('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0', 20) }))),
       inPlayer || inMatch ? null : h('div', { class: 'ap-seg', role: 'group', 'aria-label': 'Sport' },
         SPORTS.map(([id, label]) => h('button', { 'aria-pressed': String(state.sport === id), onclick: () => { state.sport = id; state.view = 'tabs'; rerender(); } }, label))),
-      showDate && !inPlayer ? (state.sport === 'calcio' ? soccerDateBar(ctx) : state.sport === 'nba' ? dateBar(ctx) : null) : null,
+      showDate && !inPlayer ? (state.sport === 'calcio' ? soccerDateBar(ctx) : state.sport === 'tennis' ? tennisDateBar(ctx) : dateBar(ctx)) : null,
       content),
     slipBox,
     h('nav', { class: 'ap-tabs', 'aria-label': 'Sezioni' },

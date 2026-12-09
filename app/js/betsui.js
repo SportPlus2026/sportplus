@@ -46,10 +46,10 @@ function legFrom({ side, p, g, market, line, prob, odds, leg }) {
     odds: odds || null, prob: prob ?? null, gameLabel: `${g.game.away.abbr} @ ${g.game.home.abbr}` };
 }
 const signed = (x) => (x > 0 ? '+' : '') + num(x, 1);
-const betDay = (b) => ((b.legs || [])[0]?.sport === 'soccer' ? dateLabel(b.date) : dayLabel(b.date));
-const betDate = (ctx) => (ctx.state.sport === 'calcio' ? ctx.state.sdate : ctx.state.date);
+const betDay = (b) => (['soccer', 'tennis'].includes((b.legs || [])[0]?.sport) ? dateLabel(b.date) : dayLabel(b.date));
+const betDate = (ctx) => (ctx.state.sport === 'calcio' ? ctx.state.sdate : ctx.state.sport === 'tennis' ? ctx.state.tdate : ctx.state.date);
 export const legText = (l) => {
-  if (l.sport === 'soccer') return l.label || 'Selezione calcio';
+  if (l.sport === 'soccer' || l.sport === 'tennis') return l.label || 'Selezione';
   if (l.team === true) {
     if (l.market === 'ml') return `${l.name} vincente`;
     if (l.market === 'spread') return `${l.name} ${signed(l.line)} handicap`;
@@ -57,7 +57,7 @@ export const legText = (l) => {
   }
   return `${l.name} ${l.side === 'over' ? 'Over' : 'Under'} ${num(l.line, 1)} ${MARKETS[l.market]?.[1] || l.market}`;
 };
-const legKey = (l) => (l.sport === 'soccer' ? ['calcio', l.gameId, l.kind, l.key, l.side, l.line, l.scope, l.playerId].join('|')
+const legKey = (l) => (l.sport === 'tennis' ? ['tennis', l.gameId, l.kind, l.side, l.line, l.key].join('|') : l.sport === 'soccer' ? ['calcio', l.gameId, l.kind, l.key, l.side, l.line, l.scope, l.playerId].join('|')
   : [l.gameId, l.team === true ? 'squadra' : l.playerId, l.market, l.team === true ? l.side : ''].join('|'));
 
 // Mercati di squadra: vincente, handicap (casa/trasferta), totale (Over/Under), con linea modificabile
@@ -144,7 +144,7 @@ export async function openBetSheet(ctx, sel) {
     const sub = h('div', { class: 'bt-sub' });
     const drawHead = () => {
       title.textContent = legText(leg);
-      sub.textContent = `${leg.gameLabel} · ${leg.sport === 'soccer' ? dateLabel(ctx.state.sdate) : dayLabel(ctx.state.date)}${sel.prob != null ? ` · probabilità ${Math.round(sel.prob * 100)}% · quota minima ${num(Math.floor(100 / sel.prob + 0.5) / 100)}` : ''}`;
+      sub.textContent = `${leg.gameLabel} · ${leg.sport === 'soccer' ? dateLabel(ctx.state.sdate) : leg.sport === 'tennis' ? dateLabel(ctx.state.tdate) : dayLabel(ctx.state.date)}${sel.prob != null ? ` · probabilità ${Math.round(sel.prob * 100)}% · quota minima ${num(Math.floor(100 / sel.prob + 0.5) / 100)}` : ''}`;
     };
     const upd = () => {
       drawHead();

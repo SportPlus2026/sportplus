@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { enc, dec, encFields, decFields, accessToken } from '../live/src/google.js';
-import { needLive, needSoccer, check, datesFor } from '../live/src/index.js';
+import { needLive, needSoccer, needTennis, check, datesFor } from '../live/src/index.js';
 
 const day = JSON.parse(readFileSync(new URL('./fixtures/nba/board_day.json', import.meta.url)));
 // partite dell'8/12: 401937079 alle 00:00 UTC del 9, 401937080 alle 02:30 UTC del 9
@@ -72,7 +72,7 @@ test('giro dell’orologio: legge il database e avvia GitHub solo se serve', asy
     throw new Error(url);
   };
   const env = { SA_JSON: JSON.stringify({ project_id: 'sp', client_email: 'x', private_key: '' }), GH_TOKEN: 'G' };
-  assert.deepEqual(await check(env, at('2026-12-08T20:00:00Z'), { fetchFn }), { reasons: [], started: false, soccer: 0 });
+  assert.deepEqual(await check(env, at('2026-12-08T20:00:00Z'), { fetchFn }), { reasons: [], started: false, soccer: 0, tennis: 0 });
   assert.ok(!calls.some(([u]) => u.includes('api.github.com')));
   const r = await check(env, at('2026-12-08T23:00:00Z'), { fetchFn });
   assert.equal(r.started, true);
@@ -83,7 +83,7 @@ test('giro dell’orologio: legge il database e avvia GitHub solo se serve', asy
   // calcio: partita da chiudere anche senza NBA
   calls.length = 0; soccer = { fixtures: { 401875017: { t: '2026-12-08T14:00Z', lg: 'ita.1' } } };
   const r2 = await check(env, at('2026-12-08T16:00:00Z'), { fetchFn });
-  assert.deepEqual(r2, { reasons: ['calcio 401875017 da chiudere'], started: true, soccer: 1 });
+  assert.deepEqual(r2, { reasons: ['calcio 401875017 da chiudere'], started: true, soccer: 1, tennis: 0 });
 });
 
 test('calcio: si chiude da 105 minuti dopo l’inizio, una volta sola', () => {
@@ -95,4 +95,15 @@ test('calcio: si chiude da 105 minuti dopo l’inizio, una volta sola', () => {
   assert.deepEqual(needSoccer(live, { settled: { a: 3 } }, at('2026-12-06T16:00:00Z')), []);
   assert.deepEqual(needSoccer(live, null, at('2026-12-07T00:30:00Z')), ['calcio b da chiudere']);   // a: oltre 10 ore, lasciata
   assert.deepEqual(needSoccer(null, null, at('2026-12-07T00:30:00Z')), []);
+});
+
+test('tennis: da 90 minuti dopo l’orario previsto, una volta all’ora, fino a 16 ore', () => {
+  const live = { fixtures: { t1: { t: '2026-12-06T10:00Z', tour: 'atp' } } };
+  assert.deepEqual(needTennis(live, null, at('2026-12-06T11:20:00Z')), []);                        // 80 minuti
+  assert.deepEqual(needTennis(live, null, at('2026-12-06T12:05:00Z')), ['tennis t1 da chiudere']);
+  assert.deepEqual(needTennis(live, null, at('2026-12-06T12:20:00Z')), []);                        // non al primo quarto d'ora
+  assert.deepEqual(needTennis(live, { settled: { t1: 'done' } }, at('2026-12-06T13:05:00Z')), []);
+  assert.deepEqual(needTennis(live, { settled: { t1: 5 } }, at('2026-12-06T13:05:00Z')), ['tennis t1 da chiudere']);
+  assert.deepEqual(needTennis(live, { settled: { t1: 6 } }, at('2026-12-06T13:05:00Z')), []);
+  assert.deepEqual(needTennis(live, null, at('2026-12-07T03:00:00Z')), []);                        // oltre 16 ore
 });

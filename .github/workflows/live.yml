@@ -1,4 +1,4 @@
-name: Dati live (NBA e calcio)
+name: Dati live (NBA, calcio, tennis)
 # Avviato ogni 15 minuti dall'orologio su Cloudflare, solo quando ci sono
 # partite vicine, in corso o da chiudere (pipeline/live_nba.py).
 on:
@@ -23,5 +23,6 @@ jobs:
           ok=0
           python pipeline/live_nba.py || ok=1
           python pipeline/live_soccer.py || ok=1
+          python pipeline/live_tennis.py || ok=1
           rm -f "$RUNNER_TEMP/sa.json"
           exit $ok

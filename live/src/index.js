@@ -47,6 +47,20 @@ export function needSoccer(live, state, now) {
   return reasons;
 }
 
+// Tennis: orari indicativi; da 90 minuti dopo l'orario previsto a 16 ore dopo, una volta all'ora (pipeline/live_tennis.py)
+const TENNIS_DUE_MIN = 90, TENNIS_GIVE_UP_H = 16, TENNIS_TRIES = 6;
+export function needTennis(live, state, now) {
+  if (now.getUTCMinutes() >= 15) return [];          // solo al primo quarto d'ora di ogni ora
+  const reasons = [];
+  for (const [id, f] of Object.entries(live?.fixtures || {})) {
+    const s = state?.settled?.[id];
+    if (s === 'done' || (typeof s === 'number' && s >= TENNIS_TRIES)) continue;
+    const age = (now - new Date(f.t)) / 60e3;
+    if (age >= TENNIS_DUE_MIN && age <= TENNIS_GIVE_UP_H * 60) reasons.push(`tennis ${id} da chiudere`);
+  }
+  return reasons;
+}
+
 export async function check(env, now = new Date(), { dispatch = true, fetchFn = fetch } = {}) {
   const sa = JSON.parse(env.SA_JSON);
   const db = new Firestore(sa.project_id, await accessToken(sa, fetchFn, now.getTime()), fetchFn);
@@ -63,6 +77,12 @@ export async function check(env, now = new Date(), { dispatch = true, fetchFn = 
     soccer = Object.keys(live?.fixtures || {}).length;
     if (live) reasons.push(...needSoccer(live, (await db.get('sports/soccer/meta/livestate'))?.data || null, now));
   } catch (e) { console.log('calcio', e.message); soccer = 'errore: ' + e.message; }
+  let tennis = 'non letto';
+  try {
+    const live = (await db.get('sports/tennis/meta/live'))?.data;
+    tennis = Object.keys(live?.fixtures || {}).length;
+    if (live) reasons.push(...needTennis(live, (await db.get('sports/tennis/meta/livestate'))?.data || null, now));
+  } catch (e) { console.log('tennis', e.message); tennis = 'errore: ' + e.message; }
   let started = false;
   if (reasons.length && dispatch) {
     const r = await fetchFn(`https://api.github.com/repos/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
@@ -72,7 +92,7 @@ export async function check(env, now = new Date(), { dispatch = true, fetchFn = 
     if (r.status !== 204) throw new Error('GitHub ' + r.status + ' ' + (await r.text()).slice(0, 200));
     started = true;
   }
-  return { reasons, started, soccer };
+  return { reasons, started, soccer, tennis };
 }
 
 export default {
