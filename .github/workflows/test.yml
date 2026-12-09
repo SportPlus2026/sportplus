@@ -25,7 +25,8 @@ jobs:
       - name: Test dell'interfaccia (browser vero)
         run: |
           pip install playwright
-          python -m playwright install --with-deps chromium
+          sudo apt-get update -q || true
+          python -m playwright install --with-deps chromium || (sleep 30 && sudo apt-get update -q && python -m playwright install --with-deps chromium)
           python tests/ui/test_ui.py
 
   deploy:

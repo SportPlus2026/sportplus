@@ -175,11 +175,20 @@ def slip_pool(fx, b, league_name):
         if PICK_BAND[0] <= c[0] <= PICK_BAND[1]:
             out.append((*c[:6], c[6] if len(c) > 6 else None, None))
     out.sort(key=lambda c: -c[0])
-    chosen, kinds, players = [], set(), set()
+    chosen, kinds, players, n_model, n_odds = [], set(), set(), 0, 0
     for c in out:
         typ = (c[1], c[2] if c[1] != 'goals' else 'esito' if c[2] in ('1', 'X', '2', '1X', 'X2', '12') else 'gol')
         if typ in kinds or (c[6] and c[6] in players):
             continue
+        # fino a 3 selezioni del modello e, in più, fino a 2 con la quota reale (per la schedina "Con quote reali")
+        if c[7]:
+            if n_odds >= 2:
+                continue
+            n_odds += 1
+        else:
+            if n_model >= POOL_PER_MATCH:
+                continue
+            n_model += 1
         kinds.add(typ)
         if c[6]:
             players.add(c[6])
@@ -188,6 +197,4 @@ def slip_pool(fx, b, league_name):
                        'match': f'{H} – {A}', 'label': c[5], 'p': r4(p), 'odds': c[7], 'book': (o.get('book') or 'DraftKings') if c[7] else None,
                        'leg': {'sport': 'soccer', 'gameId': fx['id'], 'kind': c[1], 'key': c[2], 'side': c[3], 'line': c[4],
                                'scope': 'total' if c[1] == 'stat' else None, 'playerId': c[6], 'label': c[5], 'gameLabel': f'{H} – {A}'}})
-        if len(chosen) >= POOL_PER_MATCH:
-            break
     return chosen
