@@ -222,7 +222,7 @@ def main():
         boards, fb = {}, []
         for f in fx:
             b = board_for(f, goals, stats, rates, allm, tl)
-            boards[f['id']] = {'fixture': f, **b}
+            boards[f['id']] = {'fixture': f, 'leagueName': LEAGUES.get(f['league'], f['league']), **b}
             if f['state'] == 'pre':
                 fb.append((f, b))
         picks = SB.day_picks(fb)

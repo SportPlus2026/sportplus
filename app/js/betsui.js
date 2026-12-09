@@ -6,6 +6,7 @@ import { MARKETS } from './lib/calc.js';
 import { sideProb } from './lib/teammk.js';
 import { stats, profitSeries, profitOf, comboOdds, possibleWin } from './lib/betstats.js';
 import { dayLabel, currentSlate, shiftDay } from './nba.js';
+import { dateLabel } from './lib/dates.js';
 
 const num = (x, d = 2) => (x == null || Number.isNaN(x) ? '—' : Number(x).toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d }));
 const eur = (x) => (x == null ? '—' : Number(x).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' }));
@@ -45,7 +46,10 @@ function legFrom({ side, p, g, market, line, prob, odds, leg }) {
     odds: odds || null, prob: prob ?? null, gameLabel: `${g.game.away.abbr} @ ${g.game.home.abbr}` };
 }
 const signed = (x) => (x > 0 ? '+' : '') + num(x, 1);
+const betDay = (b) => ((b.legs || [])[0]?.sport === 'soccer' ? dateLabel(b.date) : dayLabel(b.date));
+const betDate = (ctx) => (ctx.state.sport === 'calcio' ? ctx.state.sdate : ctx.state.date);
 export const legText = (l) => {
+  if (l.sport === 'soccer') return l.label || 'Selezione calcio';
   if (l.team === true) {
     if (l.market === 'ml') return `${l.name} vincente`;
     if (l.market === 'spread') return `${l.name} ${signed(l.line)} handicap`;
@@ -53,7 +57,8 @@ export const legText = (l) => {
   }
   return `${l.name} ${l.side === 'over' ? 'Over' : 'Under'} ${num(l.line, 1)} ${MARKETS[l.market]?.[1] || l.market}`;
 };
-const legKey = (l) => [l.gameId, l.team === true ? 'squadra' : l.playerId, l.market, l.team === true ? l.side : ''].join('|');
+const legKey = (l) => (l.sport === 'soccer' ? ['calcio', l.gameId, l.kind, l.key, l.side, l.line, l.scope, l.playerId].join('|')
+  : [l.gameId, l.team === true ? 'squadra' : l.playerId, l.market, l.team === true ? l.side : ''].join('|'));
 
 // Mercati di squadra: vincente, handicap (casa/trasferta), totale (Over/Under), con linea modificabile
 export function openTeamBet(ctx, game, market, side) {
@@ -139,7 +144,7 @@ export async function openBetSheet(ctx, sel) {
     const sub = h('div', { class: 'bt-sub' });
     const drawHead = () => {
       title.textContent = legText(leg);
-      sub.textContent = `${leg.gameLabel} · ${dayLabel(ctx.state.date)}${sel.prob != null ? ` · probabilità ${Math.round(sel.prob * 100)}% · quota minima ${num(Math.floor(100 / sel.prob + 0.5) / 100)}` : ''}`;
+      sub.textContent = `${leg.gameLabel} · ${leg.sport === 'soccer' ? dateLabel(ctx.state.sdate) : dayLabel(ctx.state.date)}${sel.prob != null ? ` · probabilità ${Math.round(sel.prob * 100)}% · quota minima ${num(Math.floor(100 / sel.prob + 0.5) / 100)}` : ''}`;
     };
     const upd = () => {
       drawHead();
@@ -174,7 +179,7 @@ export async function openBetSheet(ctx, sel) {
           if (!check()) return;
           e.target.disabled = true;
           try {
-            await saveBet({ kind: 'single', date: ctx.state.date, site: st.site, stake: st.stake, odds: st.odds,
+            await saveBet({ kind: 'single', date: betDate(ctx), site: st.site, stake: st.stake, odds: st.odds,
               legs: [{ ...leg, odds: st.odds }], desc: legText(leg) });
             close(); toast('Giocata salvata.');
           } catch { e.target.disabled = false; toast('Salvataggio non riuscito: controlla la connessione.'); }
@@ -215,7 +220,7 @@ function openSlipSheet(ctx) {
           if (!st.stake) return toast('Scegli la puntata.');
           e.target.disabled = true;
           try {
-            await saveBet({ kind: 'multi', date: ctx.state.date, site: st.site, stake: st.stake, odds: o, legs: slip,
+            await saveBet({ kind: 'multi', date: betDate(ctx), site: st.site, stake: st.stake, odds: o, legs: slip,
               desc: slip.length === 2 ? 'Doppia' : `Multipla da ${slip.length}` });
             slip = []; saveSlip(); close(); toast('Schedina salvata.');
           } catch { e.target.disabled = false; toast('Salvataggio non riuscito.'); }
@@ -286,7 +291,7 @@ function betCard(b, ctx) {
     h('div', { class: 'bt-top' },
       h('div', { style: { flex: '1', minWidth: '0' } },
         h('div', { class: 'bt-title' }, b.kind === 'single' && legs[0] ? legText(legs[0]) : b.desc || 'Giocata'),
-        h('div', { class: 'bt-sub' }, [dayLabel(b.date), b.site, b.kind === 'single' && legs[0] ? legs[0].gameLabel : null].filter(Boolean).join(' · '))),
+        h('div', { class: 'bt-sub' }, [betDay(b), b.site, b.kind === 'single' && legs[0] ? legs[0].gameLabel : null].filter(Boolean).join(' · '))),
       h('span', { class: `sp-pill ${cls}` }, label)),
     b.kind !== 'single' && legs.length ? h('div', { class: 'bt-legs' }, legs.map((l) => h('div', { class: 'bt-leg' },
       h('span', {}, legText(l), h('small', {}, ` · ${num(l.odds)}`)),
