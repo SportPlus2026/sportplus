@@ -22,6 +22,7 @@ class DailySlips(unittest.TestCase):
         sm = SP.compact_match(load('soccer', 'summary_ita1_401875017.json'), 'ita.1')            # 2-2, 4 gialli?
         tms = [m for m in TP.parse_scoreboard(load('tennis', 'scoreboard_atp_stockholm.json'))[0] if TP.is_valid_result(m)]
         tm = [m for m in tms if m['a']['n'] == 'Mika Brunold'][0]                                       # vince Gojo
+        other = [m for m in tms if m['id'] != tm['id']][0]
         nba = {'id': 'n1', 'players': [{'id': 'p1', 'min': 30, **{k: 0.0 for k in R.S.STATS}, 'pts': 25.0}]}
         now = dt.datetime(2026, 12, 6, 10, 30, tzinfo=dt.timezone.utc)           # 11:30 italiane
         start = lambda h: (now + dt.timedelta(hours=h)).strftime('%Y-%m-%dT%H:%MZ')
@@ -30,7 +31,7 @@ class DailySlips(unittest.TestCase):
         pools = {
             'soccer': [x('calcio', sm['id'], 'Gol', 0.80, {'sport': 'soccer', 'gameId': sm['id'], 'kind': 'goals', 'key': 'gg', 'side': 'yes'})],
             'tennis': [x('tennis', tm['id'], 'Gojo vince', 0.75, {'sport': 'tennis', 'gameId': tm['id'], 'kind': 'win', 'side': 'b'}),
-                       x('tennis', tms[0]['id'], 'Over 30,5 giochi', 0.62, {'sport': 'tennis', 'gameId': tms[0]['id'], 'kind': 'total', 'side': 'over', 'line': 30.5})],
+                       x('tennis', other['id'], 'Over 30,5 giochi', 0.62, {'sport': 'tennis', 'gameId': other['id'], 'kind': 'total', 'side': 'over', 'line': 30.5})],
             'nba': [x('nba', 'n1', 'Rossi Over 20,5 Punti', 0.70, {'gameId': 'n1', 'playerId': 'p1', 'market': 'pts', 'line': 20.5, 'side': 'over'})]}
         for sport, pl in pools.items():
             self.store.write(pl, 'slips', f'pool_{sport}_2026-12-06.json')
@@ -38,9 +39,16 @@ class DailySlips(unittest.TestCase):
         self.assertEqual(len(pool), 4)
         daily = {'2026-12-06': {'slips': RS.build_daily(pool, now)}}
         s = daily['2026-12-06']['slips']
-        self.assertEqual([x['style'] for x in s], ['safe', 't23'])
+        self.assertEqual([x['style'] for x in s], ['safe', 't23'])                    # nessuna selezione con quota: niente "Con quote reali"
         self.assertEqual({l['label'] for l in s[0]['legs']}, {'Gol', 'Gojo vince', 'Rossi Over 20,5 Punti'})   # le tre più probabili
         self.assertAlmostEqual(s[0]['p'], 0.8 * 0.75 * 0.7, places=6)
+        # con le quote: la schedina "Con quote reali" usa solo quelle
+        withodds = [dict(p_, odds=1.5, book='Pinnacle') if p_['label'] in ('Gojo vince', 'Rossi Over 20,5 Punti', 'Over 30,5 giochi') else p_ for p_ in pool]
+        r = RS.build_daily(withodds, now)
+        self.assertEqual([x['style'] for x in r], ['real', 'safe', 't23'])
+        self.assertEqual({l['label'] for l in r[0]['legs']}, {'Gojo vince', 'Rossi Over 20,5 Punti', 'Over 30,5 giochi'})
+        self.assertEqual(r[0]['bookOdds'], 3.38)
+        self.assertEqual([x['style'] for x in RS.build_daily(withodds, now, {'real'})], ['real'])
         # archivi: calcio e tennis veri, NBA finta
         self.store.write({sm['id']: sm}, 'soccer', 'matches', 'ita.1', '2026.json')
         self.store.write({m['id']: m for m in tms}, 'tennis', 'matches', '2026.json')

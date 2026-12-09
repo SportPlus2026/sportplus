@@ -128,8 +128,10 @@ function slipCard(ctx, s, i) {
     fill(verdict, ev >= 0 ? `Conviene: valore atteso +${Math.round(ev * 100)}% (quota ${num2(t)} sopra la minima ${num2(s.minOdds)})`
       : `Non conviene: valore atteso ${Math.round(ev * 100)}% (quota ${num2(t)} sotto la minima ${num2(s.minOdds)})`);
   };
-  const card = h('div', { class: `sp-card sl-card${typeof i === 'string' ? ' daily' : ''}` },
-    h('div', { class: 'sl-head' }, h('b', {}, title), h('span', {}, `probabilità ${pct(s.p)} · quota minima ${num2(s.minOdds)}`)),
+  const real = s.style === 'real';
+  const card = h('div', { class: `sp-card sl-card${typeof i === 'string' ? ' daily' : ''}${real ? ' sl-real' : ''}` },
+    real ? h('div', { class: 'sl-real-badge' }, '★ Quote reali già inserite') : null,
+    h('div', { class: 'sl-head' }, h('b', { class: real ? 'sl-glow' : '' }, title), h('span', {}, `probabilità ${pct(s.p)} · quota minima ${num2(s.minOdds)}`)),
     s.legs.map((x, j) => h('div', { class: 'sl-leg' },
       h('div', { class: 'l' }, h('span', { class: `sl-tag ${x.sport}` }, SPORT_LABEL[x.sport]), h('b', {}, x.label), x.star ? h('span', { style: { color: 'var(--warn)' } }, ' ★') : null,
         h('small', {}, `${x.match} · ${x.groupName} · ${time(x.start)}`),
@@ -138,7 +140,7 @@ function slipCard(ctx, s, i) {
         oninput: (e) => { odds[j] = parse(e.target.value); upd(); } }))),
     h('div', { class: 'sl-total' }, h('span', {}, 'Quota totale'), total),
     verdict,
-    s.bookOdds ? h('div', { class: 'sub' }, `Con le quote di riferimento (DraftKings) la schedina pagherebbe ${num2(s.bookOdds)}: valore ${s.ev >= 0 ? '+' : ''}${Math.round(s.ev * 100)}%.`) : null,
+    s.bookOdds ? h('div', { class: 'sub' }, `Con le quote reali (${[...new Set(s.legs.map((x) => x.book).filter(Boolean))].join(', ')}) la schedina paga ${num2(s.bookOdds)}: valore ${s.ev >= 0 ? '+' : ''}${Math.round(s.ev * 100)}%. Sul tuo sito la quota può essere diversa: correggila nelle caselle.`) : null,
     h('button', { class: 'sp-btn over block', onclick: () => {
       if (!odds.every((o) => o && o > 1)) return toast('Scrivi la quota di ogni selezione (maggiore di 1).');
       openSlipWith(ctx, s.legs.map((x, j) => ({ ...x.leg, label: x.leg.label || x.label, odds: odds[j], prob: x.p })));

@@ -166,6 +166,7 @@ with sync_playwright() as pw:
     dl = lambda x, r=None: {k: x[k] for k in ('sport', 'group', 'groupName', 'matchId', 'start', 'match', 'label', 'p', 'odds', 'book', 'leg')} | ({'result': r} if r else {})
     later = [x for x in tp if x['start'] > '2026-12-08T22:20Z']
     nba_docs['sports/slips/days/2026-12-08'] = {'date': '2026-12-08', 'slips': [
+        {'style': 'real', 'name': 'Con quote reali', 'p': 0.52, 'minOdds': 1.92, 'bookOdds': 2.21, 'legs': [dict(dl(later[1]), odds=1.30, book='Pinnacle'), dict(dl(later[3]), odds=1.70, book='Unibet')]},
         {'style': 't23', 'name': 'Quota 2–3', 'p': 0.41, 'minOdds': 2.44, 'bookOdds': None, 'legs': [dl(later[0]), dl(later[2])]},
         {'style': 'safe', 'name': 'Più sicura', 'p': 0.5, 'minOdds': 2.0, 'bookOdds': None, 'result': 'won', 'legs': [dl(tp[0], 'won'), dl(tp[2], 'won')]}]}
     nba_docs['sports/slips/meta/verification'] = {'30': {'total': {'n': 9, 'won': 4, 'rate': 0.4444, 'expected': 0.45}}}
@@ -477,7 +478,13 @@ with sync_playwright() as pw:
     p.tap('.sl-entry'); p.wait_for_selector('.sl-daily')
     dd = p.inner_text('.sl-daily')
     check('schedine del giorno: in gioco con quote, conclusa con esito, verifica', 'Più sicura' in dd and 'vinta' in dd and '✓' in dd
-          and 'Ultimi 30 giorni: 4 schedine riuscite su 9 (44%)' in dd and p.locator('.sl-card.daily .sl-odds').count() == 2, dd)
+          and 'Ultimi 30 giorni: 4 schedine riuscite su 9 (44%)' in dd and p.locator('.sl-card.daily .sl-odds').count() == 4, dd)
+    rc = '.sl-card.sl-real'
+    check('schedina con quote reali: titolo luminoso e quote già scritte, verdetto subito', p.locator(f'{rc} .sl-glow').count() == 1
+          and p.input_value(f'{rc} .sl-odds >> nth=0') == '1,30' and p.inner_text(f'{rc} .sl-total b') == '2,21'
+          and 'Conviene' in p.inner_text(f'{rc} .sl-verdict') and 'quote reali già inserite' in p.inner_text(rc).lower(), p.inner_text(rc))
+    glow = p.evaluate("getComputedStyle(document.querySelector('.sl-glow')).textShadow")
+    check('schedina con quote reali: il titolo brilla', 'rgba(255, 214, 90' in glow, glow)
     p.wait_for_selector('.sl-card:not(.daily)')
     n_cards = p.locator('.sl-card:not(.daily)').count()
     legs = [[p.inner_text(f'.sl-card:not(.daily) >> nth={i} >> .sl-leg >> nth={j} >> small >> nth=0') for j in range(p.locator(f'.sl-card:not(.daily) >> nth={i} >> .sl-leg').count())] for i in range(n_cards)]

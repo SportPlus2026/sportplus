@@ -16,7 +16,10 @@ from sportplus import bets as BT
 from soccer import parse as SP
 
 ROME = ZoneInfo('Europe/Rome')
-DAILY = [('safe', 'Più sicura', dict(mode='safe')), ('t23', 'Quota 2–3', dict(mode='target', lo=2, hi=3))]
+# (stile, nome, opzioni, quali selezioni) — "Con quote reali": solo selezioni con la quota di un bookmaker già nota
+DAILY = [('real', 'Con quote reali', dict(mode='safe'), lambda x: bool(x.get('odds'))),
+         ('safe', 'Più sicura', dict(mode='safe'), None),
+         ('t23', 'Quota 2–3', dict(mode='target', lo=2, hi=3), None)]
 BUILD_FROM_HOUR = 11
 # giocatori e statistiche solo nelle competizioni dove i siti italiani li offrono di sicuro; esito e gol ovunque
 MAJOR = {'ita.1', 'ita.2', 'eng.1', 'esp.1', 'ger.1', 'fra.1', 'uefa.champions', 'uefa.europa', 'uefa.europa.conf', 'ita.coppa_italia'}
@@ -41,11 +44,13 @@ def load_pools(store, today):
     return pool
 
 
-def build_daily(pool, now):
+def build_daily(pool, now, styles=None):
     pool = [x for x in pool if playable(x)]
     out = []
-    for key, name, opts in DAILY:
-        got = SL.propose(pool, now, n=3, count=1, window_h=24, **opts)
+    for key, name, opts, only in DAILY:
+        if styles is not None and key not in styles:
+            continue
+        got = SL.propose([x for x in pool if only is None or only(x)], now, n=3, count=1, window_h=24, **opts)
         if got:
             s = got[0]
             out.append({'style': key, 'name': name, 'p': round(s['p'], 6), 'minOdds': s['minOdds'], 'bookOdds': s['bookOdds'],
@@ -133,11 +138,22 @@ def main():
     rn = now.astimezone(ROME)
     today = rn.date()
     daily = store.read('slips', 'daily.json', default={}) or {}
-    if today.isoformat() not in daily and (rn.hour >= BUILD_FROM_HOUR or a.force):
+    key = today.isoformat()
+    if key not in daily and (rn.hour >= BUILD_FROM_HOUR or a.force):
         pool = load_pools(store, today)
         slips = build_daily(pool, now)
-        daily[today.isoformat()] = {'createdAt': now.strftime('%Y-%m-%dT%H:%MZ'), 'slips': slips}
+        daily[key] = {'createdAt': now.strftime('%Y-%m-%dT%H:%MZ'), 'slips': slips}
         print(f'schedine del giorno: {len(slips)} da {len(pool)} selezioni', flush=True)
+    elif key in daily:
+        # stili aggiunti dopo che le schedine di oggi erano già fissate (o che allora non si potevano fare): si aggiungono, le altre non cambiano
+        have = {s['style'] for s in daily[key]['slips']}
+        missing = [k for k, *_ in DAILY if k not in have]
+        if missing:
+            extra = build_daily(load_pools(store, today), now, set(missing))
+            if extra:
+                order = [k for k, *_ in DAILY]
+                daily[key]['slips'] = sorted(daily[key]['slips'] + extra, key=lambda s: order.index(s['style']) if s['style'] in order else 99)
+                print(f"schedine del giorno aggiunte: {[s['name'] for s in extra]}", flush=True)
     daily = settle(daily, Results(store))
     store.write(daily, 'slips', 'daily.json')
     verif = verification(daily, today)
