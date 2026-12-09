@@ -47,8 +47,7 @@ def main():
     t0 = time.time()
     data = {lg: ms for lg, ms in load(a.data).items() if not is_cup(lg)}
     mean = lambda v: sum(v) / len(v) if v else float('nan')
-    for params in [{'half_life_days': 120, 'prior_games': 6}, {'half_life_days': 120, 'prior_games': 6, 'power': 0.5},
-                   {'half_life_days': 120, 'prior_games': 15}, {'half_life_days': 90, 'prior_games': 6}, {'half_life_days': 120, 'prior_games': 15, 'power': 0.7}]:
+    for params in [{'half_life_days': 120, 'prior_games': 15, 'power': 0.7}, {'half_life_days': 120, 'prior_games': 15, 'power': 0.6}]:
         rows = []
         for lg, ms in data.items():
             if sum(1 for m in ms if m.get('stats')) >= MIN_HISTORY + 50:
@@ -67,7 +66,11 @@ def main():
             k_tot = mean([c * c for c in mu]) / extra if extra > 0 else 1e9
             extra_h = mean([(a_ - c) ** 2 for a_, c in zip(yh, muh)]) - mean(muh)
             k_team = mean([c * c for c in muh]) / extra_h if extra_h > 0 else 1e9
-            # probabilità Over sulle linee comuni: modello contro media di lega (stessa dispersione)
+            # dispersione scelta per massima verosimiglianza sulle linee comuni (più robusta del metodo dei momenti)
+            def tot_ll(kk):
+                return mean([ll(ST.p_over(c, L, kk)[0], yy > L) for L in COMMON[s] for yy, c in zip(y[::3], mu[::3])])
+            ks = [4, 6, 8, 12, 16, 24, 35, 50, 80, 1e9]
+            k_tot = min(ks, key=tot_ll)
             lls = {}
             cal = defaultdict(list)
             for L in COMMON[s]:
