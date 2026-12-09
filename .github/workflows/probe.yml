@@ -8,6 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
+          mkdir -p logos
           python3 - <<'PY'
           import urllib.request, re
           src = open('app/js/lib/teams.js').read()
@@ -16,7 +17,9 @@ jobs:
               try:
                   b = urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'Mozilla/5.0'}), timeout=20).read().decode('utf8', 'replace')
                   t = re.findall(r'<title>([^<]*)</title>|id="([A-Za-z_ -]{3,40})"', b)[:3]
-                  print('OK', ab, tid, len(b), t)
+                  open(f'logos/{ab}.svg', 'w').write(b); print('OK', ab, tid, len(b))
               except Exception as e:
                   print('ERR', ab, tid, str(e)[:80])
           PY
+      - uses: actions/upload-artifact@v4
+        with: { name: logos, path: logos, retention-days: 1 }
