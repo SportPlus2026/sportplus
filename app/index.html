@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#07090D">
-<title>Sport+ · Analisi player props NBA, calcio, tennis</title>
-<meta name="description" content="Statistiche giocatore per giocatore, difesa contro il ruolo, proiezioni e probabilità sulle linee reali dei bookmaker.">
+<title>Sport+ · Analisi statistica NBA, calcio e tennis</title>
+<meta name="description" content="NBA, 72 campionati e coppe di calcio, ATP e WTA: probabilità su ogni mercato, quota minima, consigliati verificati ogni giorno e un registro che chiude da solo le tue giocate.">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -32,6 +32,9 @@
 .bars { display: flex; align-items: flex-end; gap: 6px; height: 110px; }
 .bars i { flex: 1; border-radius: 5px 5px 2px 2px; }
 .rates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.mini { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); }
+.mini .tag { font-size: 11px; font-weight: 700; color: var(--brand-hi); text-transform: uppercase; letter-spacing: 0.5px; } .mini b { font-size: 14px; color: var(--text-hi); }
+.mini .p { flex-basis: 100%; font-size: 12.5px; color: var(--muted); }
 .rates span { padding: 6px 0; border-radius: 10px; text-align: center; font-size: 12px; font-weight: 700; color: var(--over); background: rgba(61,255,154,0.12); }
 section h2 { font-size: 32px; margin-bottom: 22px; }
 .feats { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
@@ -63,7 +66,7 @@ footer .age { padding: 4px 10px; border-radius: 8px; border: 1px solid rgba(255,
     <div class="txt">
       <div class="chips"><span>NBA</span><span>Calcio</span><span>Tennis</span></div>
       <h1>Studia le giocate sui <em>numeri veri</em>.</h1>
-      <p>Statistiche giocatore per giocatore, difesa contro il ruolo, proiezioni e probabilità sulle linee reali dei bookmaker. E un registro che chiude da solo le tue giocate.</p>
+      <p>NBA, 72 campionati e coppe di calcio, ATP e WTA. Per ogni mercato la probabilità e la quota minima, i consigliati del giorno verificati sulle partite passate, i risultati in diretta. E un registro che chiude da solo le tue giocate.</p>
       <div class="ctas">
         <a id="cta" class="sp-btn over" href="#">Richiedi l'accesso</a>
         <a class="sp-btn" href="/app/">Ho già un account</a>
@@ -75,18 +78,22 @@ footer .age { padding: 4px 10px; border-radius: 8px; border: 1px solid rgba(255,
         <i style="height:76px;background:rgba(255,77,109,.75)"></i><i style="height:107px;background:rgba(61,255,154,.75)"></i><i style="height:65px;background:rgba(255,77,109,.75)"></i><i style="height:86px;background:rgba(61,255,154,.75)"></i><i style="height:96px;background:rgba(61,255,154,.75)"></i><i style="height:79px;background:rgba(255,77,109,.75)"></i><i style="height:89px;background:rgba(61,255,154,.75)"></i><i style="height:103px;background:rgba(61,255,154,.75)"></i><i style="height:93px;background:rgba(61,255,154,.75)"></i><i style="height:100px;background:rgba(61,255,154,.75)"></i>
       </div>
       <div class="rates"><span>L5 4/5</span><span>L10 7/10</span><span>H2H 15/24</span><span>DvP 27ª</span></div>
+      <div class="mini"><span class="tag">Calcio</span><b>Inter – Torino</b><span class="p">1 58% · X 24% · 2 18% · Over 2,5 54%</span></div>
+      <div class="mini"><span class="tag">Tennis</span><b>Musetti – Humbert</b><span class="p">Musetti 61% · Over 21,5 giochi 52%</span></div>
     </div>
   </section>
 
   <section>
     <h2>Cosa trovi dentro</h2>
     <div class="feats">
-      <div class="feat sp-card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10 M10 20V4 M16 20v-7 M22 20H2"/></svg></div><h3>Tabellone dei props</h3><p>Tutti i giocatori del giorno su ogni mercato, con la linea del bookmaker e la tua linea modificabile.</p></div>
-      <div class="feat sp-card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></div><h3>Difesa contro il ruolo</h3><p>Quanto la difesa avversaria concede a guardie, ali, centri, punte o centrocampisti.</p></div>
-      <div class="feat sp-card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8 M14 7h7v7"/></svg></div><h3>Proiezioni e probabilità</h3><p>Il numero atteso per stasera, la probabilità dell’Over, la quota minima e il valore atteso.</p></div>
-      <div class="feat sp-card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></div><h3>Over suggeriti ★</h3><p>Solo quando tutto punta nella stessa direzione. Nessun numero fisso: a volte tre, a volte nessuno.</p></div>
-      <div class="feat sp-card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></div><h3>Registro delle giocate</h3><p>Salvi una giocata in pochi tocchi; quando la partita finisce si chiude da sola.</p></div>
-      <div class="feat sp-card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></div><h3>Verifica dei risultati</h3><p>Ogni giorno controlliamo quanti suggerimenti sono riusciti, per mercato e in totale.</p></div>
+      <div class="feat sp-card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10 M10 20V4 M16 20v-7 M22 20H2"/></svg></div><h3>NBA: player props</h3><p>Tutti i giocatori del giorno su ogni mercato (punti, rimbalzi, assist, triple e combinati), linea di riferimento e linea modificabile, proiezione, difesa contro il ruolo, mercati di squadra.</p></div>
+      <div class="feat sp-card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7l4 3-1.5 4.5h-5L8 10z"/></svg></div><h3>Calcio: 72 campionati e coppe</h3><p>Serie A, Serie B e Coppa Italia, i campionati europei con le loro coppe, Champions ed Europa League, nazionali, Sudamerica, Nord America, Asia e Africa. Esito, gol, angoli, cartellini, tiri, falli e giocatori con i probabili titolari.</p></div>
+      <div class="feat sp-card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M5 6c4 3 4 9 0 12 M19 6c-4 3-4 9 0 12"/></svg></div><h3>Tennis: ATP e WTA</h3><p>Forza dei giocatori per superficie su oltre 50.000 partite, calcolo punto per punto: vincente, 1° set, risultato in set, giochi totali, handicap, forma e precedenti.</p></div>
+      <div class="feat sp-card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></div><h3>Consigliati per ogni sport</h3><p>Solo le selezioni che superano i controlli, con probabilità e quota minima. Nessun numero fisso: alcuni giorni tanti, altri nessuno.</p></div>
+      <div class="feat sp-card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></div><h3>Verifica pubblica</h3><p>Ogni giorno controlliamo quanti consigliati sono riusciti, per tipo e in totale, accanto alla probabilità che avevamo previsto.</p></div>
+      <div class="feat sp-card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></div><h3>Registro delle giocate</h3><p>Salvi singole e multiple in pochi tocchi; a fine partita si chiudono da sole e ti arriva la notifica.</p></div>
+      <div class="feat sp-card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v5l3 2 M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18"/></svg></div><h3>Risultati in diretta</h3><p>Punteggi, minuti e set aggiornati mentre guardi la giornata.</p></div>
+      <div class="feat sp-card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 21l1.8-5.2A8 8 0 1 1 21 12z"/></svg></div><h3>Chiedi</h3><p>Scrivi una domanda ("Inter", "Sinner", "over consigliati di oggi") e ti rispondiamo con i dati del giorno.</p></div>
     </div>
   </section>
 

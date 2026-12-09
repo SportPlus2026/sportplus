@@ -137,7 +137,7 @@ export function answerSoccer(question, data) {
 export const TENNIS_EXAMPLES = ['Consigliati di oggi', 'Favoriti di oggi', 'Partite di oggi', 'Cos’è l’Elo?'];
 const SURF = { hard: 'cemento', clay: 'terra', grass: 'erba' };
 const TENNIS_GLOSSARY = [
-  [/\belo\b/, 'Elo', 'Un punteggio di forza che sale quando un giocatore batte avversari forti e scende quando perde. Ne teniamo uno generale e uno per superficie (cemento, terra, erba), calcolati su oltre 50 000 partite dal 2021; la previsione usa una media dei due.'],
+  [/\belo\b/, 'Elo', 'Un punteggio di forza che sale quando un giocatore batte avversari forti e scende quando perde. Ne teniamo uno generale e uno per superficie (cemento, terra, erba), calcolati su oltre 50.000 partite dal 2021; la previsione usa una media dei due.'],
   [/superfic|terra|erba|cemento/, 'Superficie', 'Ogni giocatore ha un Elo per superficie: chi vince molto sulla terra è più forte lì. La superficie del torneo è scritta accanto al nome.'],
   [/handicap/, 'Handicap giochi', '"Sinner −3,5" vince se Sinner fa almeno 4 giochi più dell’avversario in tutta la partita; "+3,5" vince se non ne perde 4 o più di differenza.'],
   [/quota minima/, 'Quota minima', 'È 1 diviso la probabilità: sotto quella quota la giocata non conviene.'],

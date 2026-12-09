@@ -52,6 +52,9 @@ with sync_playwright() as pw:
     p.wait_for_function("document.getElementById('cta').href.startsWith('mailto:')")
     href = p.get_attribute('#cta', 'href')
     check('sito: tasto Richiedi accesso apre la mail giusta', 'sportplus.appweb.2026%40gmail.com' in href or 'sportplus.appweb.2026@gmail.com' in href, href)
+    check('sito: presenta NBA, calcio e tennis', all(p.is_visible(f'h3:has-text("{x}")') for x in ('NBA: player props', 'Calcio: 72 campionati e coppe', 'Tennis: ATP e WTA', 'Consigliati per ogni sport', 'Chiedi'))
+          and p.is_visible('.mini >> text=Calcio') and p.is_visible('.mini >> text=Tennis'))
+    p.screenshot(path='/tmp/ui-site.png', full_page=True)
     check('sito: nessun errore in pagina', not [e for e in p.errors if 'favicon' not in e], p.errors)
     p.screenshot(path='/tmp/ui-landing.png', full_page=True)
 
@@ -478,8 +481,18 @@ with sync_playwright() as pw:
 
     # 6. Admin (computer)
     A = {'uid': 'a1', 'email': 'alecinefra74@gmail.com', 'emailVerified': True}
+    # la dashboard usa l'ora vera: giornata NBA e giorno italiano di adesso
+    from zoneinfo import ZoneInfo
+    real_now = datetime.now(timezone.utc); rn = real_now.astimezone(ZoneInfo('Europe/Rome'))
+    rome_ = rn.date().isoformat(); slate_ = (rn.date() if rn.hour >= 10 else rn.date() - timedelta(days=1)).isoformat()
     docs = {'admins/alecinefra74@gmail.com': {'addedBy': 'console'},
-            'subscriptions/scade@gmail.com': {'email': 'scade@gmail.com', 'plan': 'mensile', 'status': 'active', 'startAt': START, 'expiresAt': ts(now + timedelta(days=3)), 'amount': 19.9, 'method': 'PayPal'}}
+            'subscriptions/scade@gmail.com': {'email': 'scade@gmail.com', 'plan': 'mensile', 'status': 'active', 'startAt': START, 'expiresAt': ts(now + timedelta(days=3)), 'amount': 19.9, 'method': 'PayPal'},
+            f'sports/nba/days/{slate_}': {'updatedAt': (real_now - timedelta(hours=2)).isoformat(), 'games': [{}, {}, {}], 'picks': [{}]},
+            'sports/nba/meta/verification': {'30': {'total': {'n': 20, 'won': 12, 'rate': 0.6}}},
+            f'sports/soccer/days/{rome_}': {'updatedAt': (real_now - timedelta(hours=3)).strftime('%Y-%m-%dT%H:%MZ'), 'picks': [{}] * 12, 'leagues': [{'matches': [{}] * 30}, {'matches': [{}] * 4}]},
+            'sports/soccer/meta/verification': {'30': {'total': {'n': 10, 'won': 7, 'rate': 0.7, 'expected': 0.71}}},
+            'sports/soccer/meta/live': {'fixtures': {'1': {}, '2': {}}},
+            'config/notify': {'picks': '2026-12-08', 'picksSoccer': '2026-12-08'}}
     p = page_with(b, {'user': A, 'docs': docs}, mobile=False)
     p.goto(BASE + '/admin/')
     p.wait_for_selector('text=Utenti e abbonamenti >> nth=1')
@@ -521,6 +534,12 @@ with sync_playwright() as pw:
     check('admin: non può togliere se stesso', p.locator('.dsh-list .row:has-text("(tu)") button').count() == 0)
     p.click('text=Registro attività')
     check('admin: registro attività mostra le operazioni', p.locator('.dsh-log').count() >= 2)
+    p.click('text=Stato dati e consigliati'); p.wait_for_selector('.dsh-sport')
+    cards = {x: p.inner_text(f'.dsh-sport[data-sport={x}]') for x in ('nba', 'calcio', 'tennis')}
+    check('admin stato dati: NBA aggiornato, partite e verifica', 'Aggiornato' in cards['nba'] and '\n3' in cards['nba'] and '12 su 20 (60%)' in cards['nba'], cards['nba'])
+    check('admin stato dati: calcio con 34 partite, 12 consigliati, verifica e notifica', all(x in cards['calcio'] for x in ('34', '12', '7 su 10 (70%) · previsto 71%', 'inviata per 2026-12-08', 'partite seguite')), cards['calcio'])
+    check('admin stato dati: tennis senza dati segnalato', 'Da controllare' in cards['tennis'] and 'nessun dato' in cards['tennis'] and 'Actions' in cards['tennis'], cards['tennis'])
+    p.screenshot(path='/tmp/ui-admin-data.png', full_page=True)
     check('admin: nessun errore in pagina', not p.errors, p.errors)
 
     # 7. Non admin sulla dashboard

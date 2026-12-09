@@ -47,3 +47,11 @@
   .dsh-nav .me { width: 100%; }
   .dsh-grid2 { grid-template-columns: 1fr; }
 }
+
+/* Stato dati */
+.dsh-sports { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.dsh-sport { padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.dsh-sport .top { display: flex; justify-content: space-between; align-items: center; } .dsh-sport .top b { font-family: var(--display); font-size: 20px; color: var(--text-hi); }
+.dsh-sport .row { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--muted); border-top: 1px solid rgba(255,255,255,0.06); padding-top: 8px; }
+.dsh-sport .row b { color: var(--text-hi); text-align: right; font-weight: 600; }
+.sp-note.warn { background: rgba(255,197,61,0.10); border: 1px solid rgba(255,197,61,0.35); color: #FFE3A3; }

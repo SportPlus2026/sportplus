@@ -186,7 +186,7 @@ function esito(ctx, f, b) {
         const [x, y] = k.split('-');
         return betCell(ctx, f, s('sets', null, b.sets[k], `Risultato ${Number(x) > Number(y) ? A : B} ${Math.max(x, y)}-${Math.min(x, y)}`, { key: k }), `${Number(x) > Number(y) ? A : B} ${Math.max(x, y)}-${Math.min(x, y)}`);
       }))),
-    note('Probabilità dal nostro modello: forza dei giocatori (Elo per superficie, su oltre 50 000 partite) e calcolo punto per punto. Verificate sulle partite passate: vincente, 1° set e risultato in set sono risultati calibrati. Ritiro o walkover: la selezione si rimborsa.'));
+    note('Probabilità dal nostro modello: forza dei giocatori (Elo per superficie, su oltre 50.000 partite) e calcolo punto per punto. Verificate sulle partite passate: vincente, 1° set e risultato in set sono risultati calibrati. Ritiro o walkover: la selezione si rimborsa.'));
 }
 
 function giochi(ctx, f, b) {

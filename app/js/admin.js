@@ -1,4 +1,4 @@
-// Dashboard admin: abbonamenti, pagamenti, admin, registro attività.
+// Dashboard admin: abbonamenti, pagamenti, admin, registro attività, stato dei dati di NBA, calcio e tennis.
 import {
   onAuthStateChanged, doc, getDoc, collection, query, where, orderBy, limit, onSnapshot,
   writeBatch, serverTimestamp, Timestamp
@@ -10,6 +10,8 @@ import {
   lastDayFromExpiresAt, formatDay, normalizeEmail, isValidEmail
 } from './lib/subscription.js';
 import { CONTACT_EMAIL } from '../firebase-config.js';
+import { sportStatus } from './lib/datastatus.js';
+import { currentSlate, dayLabel, dateLabel } from './lib/dates.js';
 
 const root = $('#root');
 const S = { me: null, subs: [], payments: [], admins: [], log: [], view: 'utenti', filter: 'tutti', search: '' };
@@ -64,7 +66,7 @@ async function commit(ops, audit) {
 function render() {
   const nav = h('nav', { class: 'dsh-nav sp-card', 'aria-label': 'Sezioni admin' },
     h('div', { class: 'brand' }, h('span', { html: logoSvg(26) }), 'Sport+ Admin'),
-    [['utenti', 'Utenti e abbonamenti'], ['admin', 'Admin e collaboratori'], ['registro', 'Registro attività']].map(([id, label]) =>
+    [['utenti', 'Utenti e abbonamenti'], ['dati', 'Stato dati e consigliati'], ['admin', 'Admin e collaboratori'], ['registro', 'Registro attività']].map(([id, label]) =>
       h('button', { 'aria-current': S.view === id ? 'page' : false, onclick: () => { S.view = id; render(); } }, label)),
     h('a', { href: '/app/' }, 'Apri l’app'),
     h('button', { onclick: () => auth.signOut() }, 'Esci'),
@@ -74,6 +76,7 @@ function render() {
     if (S.view === 'utenti') renderUsers(main);
     if (S.view === 'admin') renderAdmins(main);
     if (S.view === 'registro') renderLog(main);
+    if (S.view === 'dati') renderData(main);
   } catch (e) {
     // Se qualcosa va storto lo mostriamo, invece di lasciare la pagina vuota.
     clear(main).append(h('div', { class: 'sp-note err' }, 'Errore nella dashboard: ' + (e && e.message ? e.message : String(e))));
@@ -128,6 +131,40 @@ function renderUsers(main) {
     : h('div', { class: 'dsh-empty' }, rows.length ? 'Nessun utente corrisponde ai filtri.' : 'Nessun utente ancora: premi "+ Abilita email".');
 
   main.append(h('section', { class: 'dsh-panel sp-card' }, h('div', { class: 'dsh-tools' }, search, chips), body));
+}
+
+// ── Stato dati: un riquadro per sport ──
+const romeToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date());
+const get = async (...path) => { try { const x = await getDoc(doc(db, ...path)); return x.exists() ? x.data() : null; } catch { return null; } };
+async function loadData() {
+  const nbaDate = currentSlate(), today = romeToday();
+  const [nd, nv, sd, sv, sl, ss, td, tv, tl, ts, nf] = await Promise.all([
+    get('sports', 'nba', 'days', nbaDate), get('sports', 'nba', 'meta', 'verification'),
+    get('sports', 'soccer', 'days', today), get('sports', 'soccer', 'meta', 'verification'), get('sports', 'soccer', 'meta', 'live'), get('sports', 'soccer', 'meta', 'livestate'),
+    get('sports', 'tennis', 'days', today), get('sports', 'tennis', 'meta', 'verification'), get('sports', 'tennis', 'meta', 'live'), get('sports', 'tennis', 'meta', 'livestate'),
+    get('config', 'notify')]);
+  const now = new Date();
+  S.data = { at: now, rows: [
+    { label: 'NBA', when: dayLabel(nbaDate), ...sportStatus('nba', { day: nd, verification: nv, notified: nf?.picks }, now) },
+    { label: 'Calcio', when: dateLabel(today), ...sportStatus('calcio', { day: sd, verification: sv, live: sl, livestate: ss, notified: nf?.picksSoccer }, now) },
+    { label: 'Tennis', when: dateLabel(today), ...sportStatus('tennis', { day: td, verification: tv, live: tl, livestate: ts, notified: nf?.picksTennis }, now) }] };
+  render();
+}
+function renderData(main) {
+  main.append(h('div', { class: 'dsh-head' }, h('h1', {}, 'Stato dati e consigliati'),
+    h('button', { class: 'sp-btn', onclick: () => { S.data = null; render(); } }, 'Aggiorna')));
+  if (!S.data) { main.append(h('div', { class: 'dsh-center' }, h('div', { class: 'sp-spinner', role: 'status', 'aria-label': 'Caricamento' }))); loadData(); return; }
+  const pct = (x) => (x == null ? '—' : `${Math.round(x * 100)}%`);
+  main.append(h('div', { class: 'dsh-sports' }, S.data.rows.map((r) => h('div', { class: 'dsh-sport sp-card', 'data-sport': r.sport },
+    h('div', { class: 'top' }, h('b', {}, r.label), h('span', { class: `sp-pill ${r.stale ? 'expired' : 'active'}` }, r.stale ? 'Da controllare' : 'Aggiornato')),
+    h('div', { class: 'row' }, h('span', {}, 'Ultimo aggiornamento'), h('b', {}, r.updated ? `${fmtDateTime(r.updated)} (${r.ageH < 1 ? 'meno di un’ora fa' : `${Math.round(r.ageH)} ore fa`})` : 'nessun dato')),
+    h('div', { class: 'row' }, h('span', {}, `Partite · ${r.when}`), h('b', {}, String(r.matches))),
+    h('div', { class: 'row' }, h('span', {}, 'Consigliati del giorno'), h('b', {}, String(r.picks))),
+    h('div', { class: 'row' }, h('span', {}, 'Verifica 30 giorni'), h('b', {}, r.verif ? `${r.verif.won} su ${r.verif.n} (${pct(r.verif.rate)})${r.verif.expected != null ? ` · previsto ${pct(r.verif.expected)}` : ''}` : 'ancora nessuno')),
+    r.watching != null ? h('div', { class: 'row' }, h('span', {}, 'Fine partita: partite seguite'), h('b', {}, `${r.watching}${r.liveAt ? ` · ultimo giro ${fmtDateTime(r.liveAt)}` : ''}`)) : null,
+    h('div', { class: 'row' }, h('span', {}, 'Notifica consigliati'), h('b', {}, r.notified ? `inviata per ${r.notified}` : 'mai inviata')),
+    r.stale ? h('div', { class: 'sp-note warn' }, 'Nessun aggiornamento nelle ultime 18 ore: controlla su GitHub (Actions) che i lavori automatici non siano falliti o fermi per i minuti esauriti.') : null))),
+    h('p', { class: 's', style: { color: 'var(--muted)', fontSize: '13px' } }, `Letto alle ${fmtDateTime(S.data.at)}. I lavori automatici girano tre volte al giorno per sport; il giro di fine partita parte da solo quando serve.`));
 }
 
 function kpi(l, v, s, color) {
