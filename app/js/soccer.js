@@ -5,6 +5,7 @@ import { h, fill } from './lib/dom.js';
 import { dateLabel, shiftDay } from './lib/dates.js';
 import { pOverStat, playerProb, minOdds, statLines } from './lib/soccercalc.js';
 import { fetchLive, applyLive, liveLeagues } from './lib/soccerlive.js';
+import { itDetail } from './lib/livetext.js';
 
 const num = (x, d = 1) => (x == null ? '—' : Number(x).toLocaleString('it-IT', { maximumFractionDigits: d }));
 const odds = (x) => (x == null ? '—' : Number(x).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -70,7 +71,7 @@ const srcChip = (src) => h('span', { class: `vw-tag ${src === 'mercato' ? '' : '
   src === 'mercato' ? 'Quote di riferimento' : 'Modello');
 function loading(box) { fill(box, h('div', { class: 'vw-msg' }, h('div', { class: 'sp-spinner', style: { margin: '0 auto' } }))); }
 function message(box, text) { fill(box, h('div', { class: 'sp-card vw-msg' }, text)); }
-const stateText = (m) => (m.state === 'in' ? `IN CORSO · ${m.detail || ''}` : m.state === 'post' ? 'Finale' : time(m.date));
+const stateText = (m) => (m.state === 'in' ? `IN CORSO · ${itDetail(m.detail)}` : m.state === 'post' ? 'Finale' : time(m.date));
 const scoreText = (m) => (m.state === 'pre' ? time(m.date) : `${num(m.home.score, 0)} – ${num(m.away.score, 0)}`);
 
 export function soccerDateBar(ctx) {
@@ -144,7 +145,7 @@ export function renderSoccerDay(box, ctx) {
         return h('section', { class: 'sc-area' }, h('h2', { class: 'sc-area-h' }, area),
           leagues.map(([l, ms]) => h('div', { class: 'sp-card sc-league' }, h('div', { class: 'sc-league-h' }, l.name, h('span', {}, `${ms.length}`)),
             ms.map((m) => h('button', { class: 'sc-row', onclick: () => ctx.openMatch(m.id) },
-              h('div', { class: 'sc-time' + (m.state === 'in' ? ' live' : '') }, m.state === 'pre' ? time(m.date) : m.state === 'in' ? (m.detail || 'LIVE') : (m.status === 'STATUS_POSTPONED' ? 'Rinv.' : 'Fin.')),
+              h('div', { class: 'sc-time' + (m.state === 'in' ? ' live' : '') }, m.state === 'pre' ? time(m.date) : m.state === 'in' ? (itDetail(m.detail) || 'LIVE') : (m.status === 'STATUS_POSTPONED' ? 'Rinv.' : 'Fin.')),
               h('div', { class: 'sc-teams' },
                 h('div', {}, logo(m.home, 20), h('span', {}, m.home.short || m.home.name), m.state !== 'pre' ? h('b', {}, num(m.home.score, 0)) : null),
                 h('div', {}, logo(m.away, 20), h('span', {}, m.away.short || m.away.name), m.state !== 'pre' ? h('b', {}, num(m.away.score, 0)) : null)),

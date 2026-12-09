@@ -4,6 +4,7 @@ import { db } from './fb.js';
 import { h, fill } from './lib/dom.js';
 import { dateLabel, shiftDay } from './lib/dates.js';
 import { fetchLive, applyLive, liveTours } from './lib/tennislive.js';
+import { itDetail } from './lib/livetext.js';
 
 const num = (x, d = 1) => (x == null ? '—' : Number(x).toLocaleString('it-IT', { maximumFractionDigits: d }));
 const odds = (x) => (x == null ? '—' : Number(x).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -108,7 +109,7 @@ export function renderTennisHome(box, ctx) {
             m && m.state === 'pre' ? h('button', { class: 'sp-btn sm over', onclick: () => ctx.openBetSheet({ leg: tennisLeg(m, p), prob: p.p }) }, 'Gioca') : null,
             h('button', { class: 'sp-btn sm', onclick: () => ctx.openTMatch(p.matchId) }, 'Partita')));
       }) : h('div', { class: 'sp-card vw-msg' }, day.tournaments.every((t) => t.special) ? 'Oggi solo tornei con formato speciale: niente consigliati.' : 'Oggi nessuna selezione supera i controlli.'),
-      note('Vincente, 1° set, giochi totali e handicap giochi: per ogni partita la selezione più probabile tra quelle che sulle partite passate (oltre 8 000 consigliati) sono riuscite quanto previsto. Solo giocatori con almeno 20 partite in archivio. Gioca solo se il tuo sito paga più della quota minima.'),
+      note('Vincente, 1° set, giochi totali e handicap giochi: per ogni partita la selezione più probabile tra quelle che sulle partite passate (oltre 8.000 consigliati) sono riuscite quanto previsto. Solo giocatori con almeno 20 partite in archivio. Gioca solo se il tuo sito paga più della quota minima.'),
       h('div', { class: 'sp-card vw-msg', style: { padding: '14px' } }, `${n} partite in ${day.tournaments.length} tabelloni · `,
         h('button', { class: 'sp-link', onclick: () => ctx.goTab('partite') }, 'Vedi tutte')));
   });
@@ -158,7 +159,7 @@ export function renderTennisMatch(box, ctx) {
       h('div', { style: { display: 'flex', justifyContent: 'center', gap: '6px' } }, surfChip(f.surf), h('span', { class: 'vw-tag', style: { color: 'var(--text-2)', background: 'rgba(255,255,255,0.06)' } }, `al meglio dei ${b?.bo || 3} set`)),
       h('div', { class: 'tn-head' },
         h('div', { class: f.w === 1 ? 'win' : '' }, h('b', {}, name(f.a)), h('small', {}, f.a.c || '')),
-        h('div', { class: 'tn-mid' }, h('b', {}, f.state === 'pre' ? time(f.d) : setsText(f) || '—'), h('span', { class: f.state === 'in' ? 'live' : '' }, f.state === 'pre' ? dateLabel(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date(f.d))) : `${stateText(f)}${f.state === 'in' && f.detail ? ' · ' + f.detail : ''}`)),
+        h('div', { class: 'tn-mid' }, h('b', {}, f.state === 'pre' ? time(f.d) : setsText(f) || '—'), h('span', { class: f.state === 'in' ? 'live' : '' }, f.state === 'pre' ? dateLabel(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date(f.d))) : `${stateText(f)}${f.state === 'in' && f.detail ? ' · ' + itDetail(f.detail) : ''}`)),
         h('div', { class: 'r' + (f.w === 2 ? ' win' : '') }, h('b', {}, name(f.b)), h('small', {}, f.b.c || ''))));
     const tabs = h('div', { class: 'ap-seg', style: { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' } },
       [['esito', 'Esito'], ['giochi', 'Giochi'], ['forma', 'Forma']].map(([k, l]) =>

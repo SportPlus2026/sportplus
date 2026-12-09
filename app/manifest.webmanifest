@@ -1,7 +1,7 @@
 {
   "name": "Sport+",
   "short_name": "Sport+",
-  "description": "Analisi player props: NBA, calcio, tennis.",
+  "description": "Analisi statistica per NBA, calcio e tennis: probabilità, quota minima, consigliati verificati e registro delle giocate.",
   "lang": "it",
   "start_url": "/app/",
   "scope": "/",

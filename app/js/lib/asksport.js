@@ -2,6 +2,7 @@
 // answerSoccer(domanda, dati) / answerTennis(domanda, dati) → { text, items, chips, needBoards? }
 // Un elemento con open = { sport, id } apre la scheda della partita.
 import { norm } from './ask.js';
+import { itDetail } from './livetext.js';
 
 const pct = (x) => (x == null ? '—' : `${Math.round(x * 100)}%`);
 const n2 = (x) => (x == null ? '—' : Number(x).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -37,7 +38,7 @@ const SOCCER_GLOSSARY = [
 function soccerMatches(day) { return (day?.leagues || []).flatMap((l) => l.matches.map((m) => ({ ...m, leagueName: l.name, slug: l.slug }))); }
 function soccerLine(m) {
   const vs = `${m.home.short || m.home.name} – ${m.away.short || m.away.name}`;
-  const st = m.state === 'in' ? `in corso ${m.home.score ?? 0}-${m.away.score ?? 0}${m.detail ? ' (' + m.detail + ')' : ''}` : m.state === 'post' ? `finale ${m.home.score}-${m.away.score}` : `ore ${time(m.date)}`;
+  const st = m.state === 'in' ? `in corso ${m.home.score ?? 0}-${m.away.score ?? 0}${m.detail ? ' (' + itDetail(m.detail) + ')' : ''}` : m.state === 'post' ? `finale ${m.home.score}-${m.away.score}` : `ore ${time(m.date)}`;
   return { label: vs, sub: `${m.leagueName} · ${st} · 1 ${pct(m.p['1'])} X ${pct(m.p.X)} 2 ${pct(m.p['2'])} · Over 2,5 ${pct(m.p.o2_5)} · Gol ${pct(m.p.gg)}${m.src === 'mercato' ? '' : ' · modello'}`,
     open: { sport: 'calcio', id: m.id } };
 }

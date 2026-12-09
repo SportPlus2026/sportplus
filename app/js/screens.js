@@ -1,5 +1,6 @@
 // Schermate NBA con i dati reali: Home, Partite, Props, scheda giocatore.
 import { h, clear, fill, toast } from './lib/dom.js';
+import { itDetail } from './lib/livetext.js';
 import { withWithout, MARKETS, GROUPS, SHORT, evaluate, value, rowsFor, COL } from './lib/calc.js';
 import { logoUrl } from './lib/teams.js';
 import { loadIndex, loadDay, loadGame, loadAllGames, currentSlate, shiftDay, dayLabel, dateLabel, tipTime, tipDay, statusIt } from './nba.js';
@@ -100,7 +101,7 @@ export function renderGames(box, ctx) {
     fill(box, day.games.map((g) => {
       const live = g.state === 'in', done = g.state === 'post';
       const mid = live || done ? `${g.away.score ?? 0} – ${g.home.score ?? 0}` : tipTime(g.date);
-      const sub = live ? 'IN CORSO · ' + (g.detail || '') : done ? 'Finale' : tipDay(g.date);
+      const sub = live ? 'IN CORSO · ' + itDetail(g.detail) : done ? 'Finale' : tipDay(g.date);
       return h('div', { class: 'sp-card vw-game' },
         h('button', { class: 'vw-game-head', onclick: () => ctx.openProps(g.id), 'aria-label': `${g.away.short || g.away.abbr} contro ${g.home.short || g.home.abbr}: giocatori` },
           h('div', { class: 'vw-teams' },

@@ -268,7 +268,7 @@ function drawBets(box, ctx, bets, tab) {
       h('button', { 'aria-pressed': String(tab === 'open'), onclick: () => { ctx.state.betsTab = 'open'; drawBets(box, ctx, bets, 'open'); } }, `Aperte (${s.openCount})`),
       h('button', { 'aria-pressed': String(tab !== 'open'), onclick: () => { ctx.state.betsTab = 'closed'; drawBets(box, ctx, bets, 'closed'); } }, `Storico (${s.closedCount})`)),
     shown.length ? shown.map((b) => betCard(b, ctx)) : h('div', { class: 'sp-card vw-msg' },
-      tab === 'open' ? 'Nessuna giocata aperta. Dalla scheda di un giocatore tocca "Gioca Over" o "Gioca Under".' : 'Ancora nessuna giocata chiusa.'));
+      tab === 'open' ? 'Nessuna giocata aperta. Per salvarne una tocca una probabilità nella scheda di una partita o di un giocatore, un consigliato oppure una schedina.' : 'Ancora nessuna giocata chiusa.'));
 }
 
 function kpi(label, value, color) {

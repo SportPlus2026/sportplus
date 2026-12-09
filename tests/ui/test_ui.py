@@ -296,7 +296,7 @@ with sync_playwright() as pw:
     ratio = p.evaluate("(() => { const b = document.querySelector('.vw-av.tl.lg'), i = b.querySelector('img'); return i.getBoundingClientRect().width / b.getBoundingClientRect().width; })()")
     check('loghi: il logo riempie il cerchio (bug del logo minuscolo)', ratio >= 0.8, ratio)
     check('loghi: logo non disponibile → restano sigla e colore', p.locator('.vw-av.tl:not(.lg)').count() == 3)
-    check('partite: punteggio live della partita in corso', p.is_visible('text=66 – 70') and p.is_visible('text=IN CORSO · Q3 5:12'))
+    check('partite: punteggio live della partita in corso', p.is_visible('text=66 – 70') and p.is_visible('text=IN CORSO · 3° quarto 5:12'))
     # mercati di squadra: solo per la partita non ancora iniziata
     p.screenshot(path='/tmp/ui-games.png', full_page=True)
     check('squadre: mercati solo prima dell\'inizio', p.locator('.vw-tm-box').count() == 1)

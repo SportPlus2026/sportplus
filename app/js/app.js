@@ -234,7 +234,7 @@ function renderApp(acc) {
   else if (state.tab === 'verifica') { renderVerification(content, ctx); showDate = false; }
   else {
     content.append(h('div', { class: 'sp-card ap-empty' }, h('h2', {}, tab.label),
-      'Questa sezione arriva con il prossimo aggiornamento.'));
+      'Sezione non disponibile.'));
   }
 
   const slipBox = h('div');
