@@ -77,8 +77,7 @@ def main():
     a = ap.parse_args()
     t0 = time.time()
     data = {lg: ms for lg, ms in load(a.data).items() if not is_cup(lg)}
-    for params in [{'half_life_days': 240, 'prior_minutes': 450}, {'half_life_days': 365, 'prior_minutes': 900},
-                   {'half_life_days': 365, 'prior_minutes': 1800}, {'half_life_days': 240, 'prior_minutes': 900}]:
+    for params in [{}]:   # parametri di PLAYER_PARAMS (verifica finale)
         n, res = run(data, dict(PM.PLAYER_PARAMS, **params))
         print('GIOCATORI', json.dumps(params), n, json.dumps(res, ensure_ascii=False), flush=True)
     print(f'fatto in {time.time() - t0:.0f}s', flush=True)

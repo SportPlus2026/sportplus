@@ -15,7 +15,12 @@ from .parse import PCOLS
 
 I = {c: k for k, c in enumerate(PCOLS)}
 PSTATS = {'g': 'Gol', 'sh': 'Tiri', 'sot': 'Tiri in porta', 'yc': 'Cartellino', 'fo': 'Falli', 'a': 'Assist'}
-PLAYER_PARAMS = {'half_life_days': 240.0, 'prior_minutes': 450.0, 'team_power': 0.0, 'start_minutes': 80.0}
+# Tarati su 488.000 prestazioni di titolari in 40 campionati (backtest_players.py): il modello
+# batte la media del ruolo su gol, assist, tiri, tiri in porta e falli; sul cartellino il vantaggio è minimo.
+# 'scale' corregge la leggera sovrastima misurata (circa 3%: i titolari a volte escono prima).
+PLAYER_PARAMS = {'half_life_days': 240.0, 'team_power': 0.0, 'start_minutes': 80.0,
+                 'prior_minutes': {'g': 1800.0, 'a': 1800.0, 'sh': 450.0, 'sot': 900.0, 'yc': 1800.0, 'fo': 450.0},
+                 'scale': {'g': 0.97, 'a': 0.98, 'sh': 0.98, 'sot': 0.97, 'yc': 0.96, 'fo': 0.97}}
 
 
 def role(pos: str | None) -> str:
