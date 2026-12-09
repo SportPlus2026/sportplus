@@ -65,6 +65,23 @@ def settle_leg(leg: dict, game: dict | None) -> str | None:
     over = v > line
     return 'won' if (over if leg['side'] == 'over' else not over) else 'lost'
 
+def game_sport(g: dict | None) -> str | None:
+    """Sport di una partita archiviata (le chiavi sono diverse per ogni sport)."""
+    if not g:
+        return None
+    if 'g' in g and 's' in g and 'a' in g:
+        return 'tennis'
+    if 'league' in g and 'score' in g:
+        return 'soccer'
+    return 'nba'
+
+
+def game_for(leg: dict, games_by_id: dict):
+    """La partita della selezione, solo se è dello stesso sport (gli id di sport diversi possono coincidere)."""
+    g = games_by_id.get(leg.get('gameId'))
+    return g if g is not None and game_sport(g) == (leg.get('sport') or 'nba') else None
+
+
 def settle_bet(bet: dict, games_by_id: dict) -> dict | None:
     """Aggiornamento da scrivere sulla giocata, o None se non c'è niente da fare."""
     if bet.get('status') != 'open' or bet.get('manual') or bet.get('kind') in ('fantasy', 'manual'):
@@ -76,9 +93,10 @@ def settle_bet(bet: dict, games_by_id: dict) -> dict | None:
     for l in legs:
         if l.get('result') in ('won', 'lost', 'void'):
             continue
-        r = settle_leg(l, games_by_id.get(l.get('gameId')))
+        g = game_for(l, games_by_id)
+        r = settle_leg(l, g)
         if r:
-            l['result'] = r; l['actual'] = _actual(l, games_by_id.get(l.get('gameId'))); changed = True
+            l['result'] = r; l['actual'] = _actual(l, g); changed = True
     results = [l.get('result') for l in legs]
     upd = {'legs': legs} if changed else {}
     if 'lost' in results:

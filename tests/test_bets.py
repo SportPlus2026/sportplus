@@ -92,3 +92,41 @@ class TestTeamBets(unittest.TestCase):
         upd = B.settle_bet(bet, {'g': self.G})
         self.assertEqual(upd['status'], 'won'); self.assertEqual(upd['payout'], 36.1)
         self.assertEqual([l['actual'] for l in upd['legs']], [6, 214])
+
+
+class TestMultiplaTraSport(unittest.TestCase):
+    """NBA + calcio + tennis nella stessa schedina: ogni lavoro chiude le sue selezioni, la giocata si chiude
+    quando ci sono tutte; id uguali tra sport diversi non si confondono."""
+    def test_mista(self):
+        import json
+        from soccer import parse as SP
+        from tennis import parse as TP
+        F = os.path.join(os.path.dirname(__file__), 'fixtures')
+        with open(os.path.join(F, 'soccer', 'summary_ita1_401875017.json')) as f:
+            sm = SP.compact_match(json.load(f), 'ita.1')                 # 2-2
+        with open(os.path.join(F, 'tennis', 'scoreboard_atp_stockholm.json')) as f:
+            tm = [m for m in TP.parse_scoreboard(json.load(f))[0] if m['a']['n'] == 'Mika Brunold'][0]   # vince Gojo (b)
+        nba = game(sm['id'], a={'pts': 25})                               # stesso id della partita di calcio
+        bet = {'status': 'open', 'kind': 'multi', 'stake': 10, 'odds': 6.0, 'legs': [
+            {'gameId': sm['id'], 'playerId': 'a', 'market': 'pts', 'line': 20.5, 'side': 'over', 'odds': 1.8},
+            {'sport': 'soccer', 'gameId': sm['id'], 'kind': 'goals', 'key': 'gg', 'side': 'yes', 'odds': 1.7},
+            {'sport': 'tennis', 'gameId': tm['id'], 'kind': 'win', 'side': 'b', 'odds': 1.95}]}
+        # 1) lavoro NBA: solo la selezione NBA (la partita di calcio con lo stesso id non c'è)
+        u = B.settle_bet(bet, {nba['id']: nba})
+        self.assertNotIn('status', u)
+        self.assertEqual([l.get('result') for l in u['legs']], ['won', None, None])
+        bet = {**bet, 'legs': u['legs']}
+        # 2) lavoro calcio: la partita NBA con lo stesso id non deve chiudere la selezione di calcio e viceversa
+        u = B.settle_bet(bet, {sm['id']: sm})
+        self.assertEqual([l.get('result') for l in u['legs']], ['won', 'won', None]); self.assertNotIn('status', u)
+        bet = {**bet, 'legs': u['legs']}
+        # 3) lavoro tennis: chiude tutto
+        u = B.settle_bet(bet, {tm['id']: tm})
+        self.assertEqual((u['status'], u['payout']), ('won', 60.0))
+        self.assertEqual([l['actual'] for l in u['legs']], [25.0, 1, 2])
+
+    def test_sport_della_partita(self):
+        self.assertEqual(B.game_sport({'id': '1', 'players': []}), 'nba')
+        self.assertEqual(B.game_sport({'league': 'ita.1', 'score': [1, 0]}), 'soccer')
+        self.assertEqual(B.game_sport({'g': 'M', 's': [], 'a': {}}), 'tennis')
+        self.assertIsNone(B.game_for({'gameId': 'x'}, {'x': {'league': 'ita.1', 'score': [0, 0]}}))

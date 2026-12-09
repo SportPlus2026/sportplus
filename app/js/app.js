@@ -11,6 +11,7 @@ import { doc, getDoc, setDoc, serverTimestamp } from '../vendor/firebase.js';
 import { db, auth } from './fb.js';
 import { openAsk } from './askui.js';
 import { renderTennisHome, renderTennisDay, renderTennisMatch, renderTennisPlayers, renderTennisVerify, tennisDateBar, tennisLiveDay } from './tennis.js';
+import { renderSlips } from './slipsui.js';
 import { liveDay, renderSoccerHome, renderSoccerDay, renderSoccerMatch, renderSoccerPlayers, renderSoccerVerify, soccerDateBar, romeToday } from './soccer.js';
 import { renderBets, openBetSheet, openTeamBet, slipBar, setSlipListener } from './betsui.js';
 import {
@@ -201,13 +202,16 @@ function renderApp(acc) {
     openMatch: (id) => { state.smatch = { id }; state.ssection = 'esito'; state.view = 'match'; window.scrollTo(0, 0); rerender(); },
     setTDate: (d) => { state.tdate = d; rerender(); },
     openTMatch: (id) => { state.tmatch = { id }; state.tsection = 'esito'; state.view = 'tmatch'; window.scrollTo(0, 0); rerender(); },
-    goTab: (t) => { state.tab = t; state.view = 'tabs'; window.scrollTo(0, 0); rerender(); }
+    goTab: (t) => { state.tab = t; state.view = 'tabs'; window.scrollTo(0, 0); rerender(); },
+    openSlips: () => { state.view = 'slips'; window.scrollTo(0, 0); rerender(); }
   };
 
   let showDate = true;
   const inMatch = (state.sport === 'calcio' && state.view === 'match' && state.smatch) || (state.sport === 'tennis' && state.view === 'tmatch' && state.tmatch);
   const inTMatch = state.sport === 'tennis' && state.view === 'tmatch' && state.tmatch;
-  if (state.sport === 'calcio') {
+  const inSlips = state.view === 'slips';
+  if (inSlips) { renderSlips(content, ctx); showDate = false; }
+  else if (state.sport === 'calcio') {
     if (inMatch) { renderSoccerMatch(content, ctx); showDate = false; }
     else if (state.tab === 'home') renderSoccerHome(content, ctx);
     else if (state.tab === 'partite') renderSoccerDay(content, ctx);
@@ -241,19 +245,23 @@ function renderApp(acc) {
   clear(root).append(
     h('div', { class: 'ap-shell' },
       h('header', { class: 'ap-top' },
-        inPlayer || inMatch ? back : h('span', { html: logoSvg(28) }),
-        h('h1', {}, inPlayer ? 'Giocatore' : inMatch ? 'Partita' : (state.sport === 'calcio' || state.sport === 'tennis') && state.tab === 'props' ? 'Giocatori' : tab.label),
+        inPlayer || inMatch || inSlips ? back : h('span', { html: logoSvg(28) }),
+        h('h1', {}, inSlips ? 'Schedine' : inPlayer ? 'Giocatore' : inMatch ? 'Partita' : (state.sport === 'calcio' || state.sport === 'tennis') && state.tab === 'props' ? 'Giocatori' : tab.label),
         h('button', { class: 'ap-ask', onclick: () => openAsk(ctx) },
           h('span', { html: svg('M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z', 18) }), 'Chiedi'),
         h('button', { class: 'ap-icon', 'aria-label': 'Account', onclick: () => openMenu(acc) },
           h('span', { html: svg('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0', 20) }))),
-      inPlayer || inMatch ? null : h('div', { class: 'ap-seg', role: 'group', 'aria-label': 'Sport' },
+      inPlayer || inMatch || inSlips ? null : h('div', { class: 'ap-seg', role: 'group', 'aria-label': 'Sport' },
         SPORTS.map(([id, label]) => h('button', { 'aria-pressed': String(state.sport === id), onclick: () => { state.sport = id; state.view = 'tabs'; rerender(); } }, label))),
       showDate && !inPlayer ? (state.sport === 'calcio' ? soccerDateBar(ctx) : state.sport === 'tennis' ? tennisDateBar(ctx) : dateBar(ctx)) : null,
+      state.view === 'tabs' && state.tab === 'home' ? h('button', { class: 'sp-card sl-entry', onclick: () => ctx.openSlips() },
+        h('span', { class: 'ic', html: svg('M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6', 20) }),
+        h('span', { class: 't' }, h('b', {}, 'Schedine'), h('small', {}, 'Combina NBA, calcio e tennis: l’algoritmo propone le giocate')),
+        h('span', { class: 'go', 'aria-hidden': 'true' }, '›')) : null,
       content),
     slipBox,
     h('nav', { class: 'ap-tabs', 'aria-label': 'Sezioni' },
-      TABS.map((t) => h('button', { 'aria-current': !inPlayer && !inMatch && t.id === state.tab ? 'page' : false,
+      TABS.map((t) => h('button', { 'aria-current': !inPlayer && !inMatch && !inSlips && t.id === state.tab ? 'page' : false,
         onclick: () => { state.tab = t.id; state.view = 'tabs'; window.scrollTo(0, 0); rerender(); } },
         h('span', { html: svg(t.icon) }), t.label))));
 }

@@ -32,7 +32,8 @@ def build(date):
                                                               'board': b, 'form': {'a': fa, 'b': fb}, 'h2h': RT.h2h(hist, ka, m['b']['id'])}
         summ.append(RT.summary(m, t, b, fa, fb))
     picks = TB.day_picks(items)
-    docs[f'sports/tennis/days/{date}'] = {'date': date, 'picks': picks, 'tournaments': [
+    pool = [x for m, b, na, nb in items for x in TB.slip_pool(m, b, na, nb, t['name'], 'ATP')]
+    docs[f'sports/tennis/days/{date}'] = {'date': date, 'picks': picks, 'pool': pool, 'tournaments': [
         {'id': '148', 'name': t['name'], 'venue': t['venue'], 'surface': 'hard', 'tour': 'ATP', 'major': False, 'special': False, 'matches': summ}]}
     docs['sports/tennis/meta/verification'] = {'30': {'total': {'n': 8, 'won': 6, 'rate': 0.75, 'expected': 0.74}, 'byKind': {'hcp': {'n': 8, 'won': 6, 'rate': 0.75}}},
                                                'days': [{'date': '2026-12-07', 'picks': [{'label': 'Sinner −3,5 giochi', 'a': 'J. Sinner', 'b': 'X', 'result': 'won'}]}]}

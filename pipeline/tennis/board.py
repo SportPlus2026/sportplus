@@ -71,3 +71,30 @@ def day_picks(items):
         if len(out) >= MAX_PER_DAY:
             break
     return out
+
+
+# ── Selezioni per le schedine ───────────────────────────────
+POOL_PER_MATCH = 2
+
+
+def slip_pool(fx, b, na, nb, tname, tour):
+    """Selezioni di una partita per le schedine: stesse regole dei consigliati (fascia verificata, giocatori con
+    abbastanza partite, niente tie-break né numero di set), al massimo 2 per partita e di tipo diverso."""
+    if min(na, nb) < MIN_MATCHES:
+        return []
+    lo, hi = PICK_BAND
+    cs = sorted([c for c in candidates(fx, b) if lo <= c['p'] <= hi and c['kind'] not in ('tb', 'sets_over')], key=lambda c: -c['p'])
+    out, kinds = [], set()
+    match = f"{fx['a']['sn']} – {fx['b']['sn']}"
+    for c in cs:
+        if c['kind'] in kinds:
+            continue
+        kinds.add(c['kind'])
+        price = (b.get('odds') or {}).get(c['side']) if c['kind'] == 'win' else None
+        out.append({'sport': 'tennis', 'group': f"{tour}-{fx['t']}", 'groupName': f'{tour} {tname}', 'matchId': fx['id'], 'start': fx['d'],
+                    'match': match, 'label': c['label'], 'p': round(c['p'], 4), 'odds': price[0] if price else None, 'book': price[1] if price else None,
+                    'leg': {'sport': 'tennis', 'gameId': fx['id'], 'kind': c['kind'], 'side': c['side'], 'line': c.get('line'),
+                            'key': c.get('key'), 'label': c['label'], 'gameLabel': match}})
+        if len(out) >= POOL_PER_MATCH:
+            break
+    return out

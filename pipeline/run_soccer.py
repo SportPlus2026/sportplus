@@ -229,6 +229,13 @@ def main():
     fixtures = fetch_window(today, a.days)
     update_archive(store, fixtures)
     by_lg = load_archive(store)
+    try:
+        import oddsapi as OA
+        n_odds = OA.fill_soccer(OA.client_from_env(store, today), fixtures, {(today + dt.timedelta(days=d)).isoformat() for d in range(-1, 3)})
+        if n_odds:
+            print(f'quote gratuite (The Odds API): {n_odds} partite completate', flush=True)
+    except Exception as e:
+        print('ATTENZIONE quote The Odds API (calcio):', str(e)[:200], flush=True)
     now_iso = now.strftime('%Y-%m-%dT%H:%MZ')
     goals, stats, rates, allm = build_models(by_lg, now_iso)
     tl = team_league(by_lg)
@@ -252,9 +259,11 @@ def main():
         leagues = {}
         for f in fx:
             leagues.setdefault(f['league'], []).append(summary(f, boards[f['id']]))
-        index = {'date': d, 'updatedAt': now_iso, 'picks': picks,
+        pool = [x for f, b in fb for x in SB.slip_pool(f, b, LEAGUES.get(f['league'], f['league']))]
+        index = {'date': d, 'updatedAt': now_iso, 'picks': picks, 'pool': pool,
                  'leagues': [{'slug': lg, 'name': LEAGUES.get(lg, lg), 'area': AREA.get(lg, 'Altro'), 'matches': ms} for lg, ms in leagues.items()]}
         days_out[d] = (index, boards)
+        store.write(pool, 'slips', f'pool_soccer_{d}.json')   # per le schedine del giorno
         print(f'{d}: {len(fx)} partite in {len(leagues)} competizioni, {len(picks)} consigliati, '
               f'{sum(1 for f in fx if (f.get("odds") or {}).get("home"))} con quote', flush=True)
     store.write(picks_store, 'soccer', 'picks.json')

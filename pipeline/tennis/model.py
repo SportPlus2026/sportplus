@@ -321,3 +321,19 @@ def _mix(a, b, t):
     if isinstance(a, dict):
         return {k: _mix(a[k], b.get(k, 0.0 if not isinstance(a[k], dict) else {}), t) for k in a}
     return a + (b - a) * t
+
+
+def p3_for(p_win, g, surf, best_of):
+    """Probabilità "al meglio dei 3" che dà la probabilità di vittoria voluta nel formato della partita
+    (per usare le quote di uno Slam maschile, al meglio dei 5)."""
+    if best_of == 3:
+        return p_win
+    T = table(g, surf, best_of)
+    lo, hi = 0.005, 0.995
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        if T.markets(mid)['win'] < p_win:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2

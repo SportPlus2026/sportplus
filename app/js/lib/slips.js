@@ -1,0 +1,119 @@
+// Schedine: dalle selezioni del giorno (NBA, calcio, tennis) alle schedine proposte.
+// Regole (uguali nel server, pipeline/slips.py, provate con gli stessi dati):
+//  - una sola selezione per partita (selezioni della stessa partita sono legate: il prodotto sbaglierebbe);
+//  - solo partite che iniziano tra almeno 10 minuti e dentro la finestra scelta;
+//  - probabilità della schedina = prodotto delle probabilità; quota minima = 1 / probabilità;
+//  - "Più sicura": le selezioni più probabili; "Quota obiettivo": la combinazione con quota minima nella fascia
+//    che ha la selezione più debole più forte possibile (niente "selezione azzardo" per alzare la quota);
+//  - più proposte: ogni nuova schedina non riusa le selezioni delle precedenti.
+
+export const MIN_AHEAD_MIN = 10;
+export const NBA_BAND = [0.56, 0.88];
+const SHORT_NBA = { pts: 'Punti', reb: 'Rimbalzi', ast: 'Assist', pr: 'P+R', pa: 'P+A', ra: 'R+A', pra: 'PRA', tpm: 'Triple', stl: 'Rubate', blk: 'Stoppate',
+  sb: 'Rub.+Stop.', q1pts: 'Punti 1Q', q1reb: 'Rimb. 1Q', q1ast: 'Assist 1Q', tpa: 'Triple tent.', fga: 'Tiri tentati', fgm: 'Tiri segnati',
+  fg2a: 'Tiri da 2 tent.', fg2m: 'Tiri da 2 segn.', fta: 'Liberi tent.', ftm: 'Liberi segn.' };
+const num1 = (x) => Number(x).toLocaleString('it-IT', { maximumFractionDigits: 1 });
+export const legId = (x) => `${x.sport}|${x.matchId}|${x.label}`;
+export const minOdds = (p) => Math.floor(100 / p + 0.5) / 100;
+
+// Selezioni NBA: Over/Under sulle linee di riferimento (DraftKings) con probabilità nella fascia; al massimo 2 per partita
+export function nbaPool(day, games) {
+  const stars = new Set((day?.picks || []).map((x) => `${x.gameId}|${x.playerId}|${x.market}`));
+  const out = [];
+  for (const g of games || []) {
+    const gm = g.game;
+    if (!gm || gm.state !== 'pre') continue;
+    const match = `${gm.away.abbr} @ ${gm.home.abbr}`;
+    const cands = [];
+    for (const p of g.players || []) {
+      if (['out', 'doubtful'].includes(String(p.status || '').toLowerCase())) continue;
+      for (const [mk, m] of Object.entries(p.markets || {})) {
+        if (!m.dk || m.p == null || m.dk.line !== m.line) continue;
+        const star = stars.has(`${gm.id}|${p.id}|${mk}`);
+        for (const [side, prob, odds] of [['over', m.p, m.dk.over], ['under', 1 - m.p, m.dk.under]]) {
+          if (!(prob >= NBA_BAND[0] && prob <= NBA_BAND[1]) && !(star && side === 'over')) continue;
+          const label = `${p.name} ${side === 'over' ? 'Over' : 'Under'} ${num1(m.line)} ${SHORT_NBA[mk] || mk}`;
+          cands.push({ sport: 'nba', group: 'nba', groupName: 'NBA', matchId: gm.id, start: gm.date, match, label, p: Math.round(prob * 1e4) / 1e4,
+            odds: odds || null, book: odds ? 'DraftKings' : null, star: star && side === 'over', player: p.id,
+            leg: { gameId: gm.id, playerId: p.id, name: p.name, team: p.team, opp: p.opp, market: mk, line: m.line, side, gameLabel: match } });
+        }
+      }
+    }
+    cands.sort((a, b) => (b.star - a.star) || (b.p - a.p));
+    const seen = new Set();
+    let n = 0;
+    for (const c of cands) {
+      if (seen.has(c.player)) continue;
+      seen.add(c.player); out.push(c); n += 1;
+      if (n >= 2) break;
+    }
+  }
+  return out;
+}
+
+// Selezioni utilizzabili ora con le scelte dell'utente
+export function eligible(pool, { now = new Date(), windowH = 24, sports = null, groups = null } = {}) {
+  const t0 = now.getTime() + MIN_AHEAD_MIN * 60e3, t1 = now.getTime() + windowH * 36e5;
+  return pool.filter((x) => {
+    const t = new Date(x.start).getTime();
+    return t >= t0 && t <= t1 && (!sports || sports.has(x.sport)) && (!groups || groups.has(x.group));
+  });
+}
+
+const product = (legs) => legs.reduce((a, x) => a * x.p, 1);
+export function summarize(legs) {
+  const p = product(legs);
+  const book = legs.every((x) => x.odds) ? legs.reduce((a, x) => a * x.odds, 1) : null;
+  return { legs, p, minOdds: minOdds(p), bookOdds: book ? Math.round(book * 100) / 100 : null, ev: book ? p * book - 1 : null };
+}
+const byP = (a, b) => b.p - a.p || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0);
+
+// "Più sicura": per ogni partita la selezione più probabile, poi le n più probabili
+function safest(cands, n) {
+  const best = new Map();
+  for (const x of [...cands].sort(byP)) if (!best.has(x.sport + x.matchId)) best.set(x.sport + x.matchId, x);
+  const legs = [...best.values()].sort(byP).slice(0, n);
+  return legs.length === n ? legs : null;
+}
+
+// "Quota obiettivo": quota minima tra lo e hi; tra le combinazioni possibili quella con la selezione più debole
+// più alta, poi con la probabilità totale più alta. Si cerca tra le 30 selezioni più vicine alla probabilità ideale.
+function targeted(cands, n, lo, hi) {
+  const ideal = Math.pow(1 / Math.sqrt(lo * hi), 1 / n);
+  const best = new Map();
+  const near = [...cands].sort((a, b) => Math.abs(Math.log(a.p / ideal)) - Math.abs(Math.log(b.p / ideal)) || byP(a, b));
+  for (const x of near) if (!best.has(x.sport + x.matchId)) best.set(x.sport + x.matchId, x);
+  const top = [...best.values()].slice(0, 30).sort(byP);
+  let win = null;
+  const pick = [];
+  const rec = (start, prod) => {
+    if (pick.length === n) {
+      const o = 1 / prod;
+      if (o < lo || o > hi) return;
+      const weakest = pick[pick.length - 1].p;   // in ordine decrescente: l'ultima è la più debole
+      if (!win || weakest > win.weakest + 1e-12 || (Math.abs(weakest - win.weakest) <= 1e-12 && prod > win.prod + 1e-12)) win = { weakest, prod, legs: [...pick] };
+      return;
+    }
+    for (let i = start; i <= top.length - (n - pick.length); i++) {
+      const np = prod * top[i].p;
+      if (1 / np > hi) break;   // le seguenti sono meno probabili e ogni aggiunta alza la quota: inutile andare avanti
+      pick.push(top[i]); rec(i + 1, np); pick.pop();
+    }
+  };
+  rec(0, 1);
+  return win ? win.legs : null;
+}
+
+// Proposte: fino a `count` schedine, senza riusare le selezioni già proposte
+export function propose(pool, { n = 3, mode = 'safe', lo = 2, hi = 3, count = 3, ...filters } = {}) {
+  let cands = eligible(pool, filters);
+  const out = [];
+  for (let k = 0; k < count; k++) {
+    const legs = mode === 'safe' ? safest(cands, n) : targeted(cands, n, lo, hi);
+    if (!legs) break;
+    out.push(summarize([...legs].sort((a, b) => new Date(a.start) - new Date(b.start) || byP(a, b))));
+    const used = new Set(legs.map(legId));
+    cands = cands.filter((x) => !used.has(legId(x)));
+  }
+  return out;
+}

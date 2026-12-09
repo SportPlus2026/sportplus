@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import run_nba as R
 from tennis import parse as TP, model as TM, board as TB, settle as TS
 from tennis.surfaces import surface
+import oddsapi as OA
 
 ROME = ZoneInfo('Europe/Rome')
 TOUR_NAME = {'M': 'ATP', 'W': 'WTA'}
@@ -222,12 +223,21 @@ def main():
     tours = update_archive(store, fixtures, tours_new)
     archive = load_archive(store, tours)
     elo, hist = build(archive)
+    client, events = None, []
+    try:
+        import oddsapi as OA
+        client = OA.client_from_env(store, today)
+        events = OA.tennis_events(client)
+        if events:
+            print(f'quote gratuite (The Odds API): {len(events)} partite di tennis', flush=True)
+    except Exception as e:
+        print('ATTENZIONE quote The Odds API (tennis):', str(e)[:200], flush=True)
     wanted = [(today + dt.timedelta(days=d)).isoformat() for d in range(a.days)]
     picks_store = store.read('tennis', 'picks.json', default={}) or {}
     days_out = {}
     for d in wanted:
         fx = sorted([m for m in fixtures if m.get('d') and rome_date(m['d']) == d and playable(m)], key=lambda m: (m['d'], m['id']))
-        docs, items, groups = {}, [], {}
+        docs, items, groups, pool = {}, [], {}, []
         for m in fx:
             t = tours.get(m['t'], {})
             surf = surface(t.get('name'), t.get('venue'))
@@ -237,9 +247,17 @@ def main():
             b = None
             if not special:
                 bo = best_of(m, t)
-                b = TB.match_board(elo.prob(ka, kb, surf), m['g'], surf, bo)
+                p_model = elo.prob(ka, kb, surf)
+                to = OA.tennis_odds(m, events) if events else None
+                if to:   # quote reali: probabilità del bookmaker più giusto, il resto dei mercati dal calcolo punto per punto
+                    b = TB.match_board(TM.p3_for(to['pA'], m['g'], surf, bo), m['g'], surf, bo)
+                    b.update(src='mercato', book=to['src'], pModel=round(p_model, 4), odds={'a': to['a'], 'b': to['b']})
+                else:
+                    b = TB.match_board(p_model, m['g'], surf, bo)
+                    b['src'] = 'modello'
                 if m['state'] == 'pre':
                     items.append((m, b, fa['n'], fb['n']))
+                    pool += TB.slip_pool(m, b, fa['n'], fb['n'], t.get('name', ''), TOUR_NAME[m['g']])
             docs[m['id']] = {'fixture': {**m, 'surf': surf, 'tname': t.get('name', ''), 'venue': t.get('venue', '')},
                              'board': b, 'form': {'a': fa, 'b': fb}, 'h2h': h2h(hist, ka, m['b']['id'])}
             key = (m['t'], m['g'])
@@ -251,8 +269,9 @@ def main():
             keep = {(q['matchId'], q['label']) for q in started}
             picks_store[d] = started + [p for p in picks if (p['matchId'], p['label']) not in keep]
         order = lambda g: (not g['major'], g['tour'], g['name'])
-        index = {'date': d, 'updatedAt': now.strftime('%Y-%m-%dT%H:%MZ'), 'picks': picks, 'tournaments': sorted(groups.values(), key=order)}
+        index = {'date': d, 'updatedAt': now.strftime('%Y-%m-%dT%H:%MZ'), 'picks': picks, 'pool': pool, 'tournaments': sorted(groups.values(), key=order)}
         days_out[d] = (index, docs)
+        store.write(pool, 'slips', f'pool_tennis_{d}.json')   # per le schedine del giorno
         print(f'{d}: {len(fx)} partite in {len(groups)} tabelloni, {len(picks)} consigliati', flush=True)
     store.write(picks_store, 'tennis', 'picks.json')
     picks_store, settled = settle_and_verify(store, archive, a.dry_run)
@@ -265,6 +284,12 @@ def main():
         store.write(verif, 'out', 'tennis_verification.json')
     else:
         write_firestore(days_out, verif, live)
+        try:
+            u = OA.usage(client)
+            if u:
+                R._db().collection('sports').document('odds').collection('meta').document('usage').set({**u, 'at': now})
+        except Exception as e:
+            print('ATTENZIONE uso quote:', str(e)[:200], flush=True)
         try:
             R.notify_all({'date': '', 'picks': []}, settled)
         except Exception as e:

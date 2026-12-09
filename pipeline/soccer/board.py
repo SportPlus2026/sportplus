@@ -34,7 +34,7 @@ def goal_board(fixture, ratings: SM.GoalRatings):
         out['ft']['1X'], out['ft']['X2'], out['ft']['12'] = r4(nv[0] + nv[1]), r4(nv[1] + nv[2]), r4(nv[0] + nv[2])
         if po is not None:
             out['ft'][dk(f"o{o['totalLine']}")] = r4(po)
-        out['odds'] = {k: o.get(k) for k in ('home', 'draw', 'away', 'totalLine', 'over', 'under')}
+        out['odds'] = {k: o.get(k) for k in ('home', 'draw', 'away', 'totalLine', 'over', 'under', 'book')}
     return out
 
 
@@ -148,3 +148,46 @@ def day_picks(fixtures_boards, max_picks=12, per_match=2, per_type=4):
         if len(out) >= max_picks:
             break
     return out
+
+
+# ── Selezioni per le schedine ───────────────────────────────
+MARKET_BAND = (0.50, 0.90)    # esito e Over/Under del mercato: probabilità del mercato senza margine
+POOL_PER_MATCH = 3
+
+
+def slip_pool(fx, b, league_name):
+    """Selezioni di una partita utilizzabili nelle schedine: le candidate verificate (come i consigliati, angoli esclusi)
+    e, dove c'è il mercato, esito e Over/Under con la quota di riferimento (DraftKings). Al massimo 3 per partita, di tipo diverso."""
+    H, A = fx['home'].get('short') or fx['home']['name'], fx['away'].get('short') or fx['away']['name']
+    out = []
+    g = b['goals']
+    o = g.get('odds') or {}
+    if g['src'] == 'mercato':
+        for key, odds, label in (('1', o.get('home'), f'{H} vince'), ('X', o.get('draw'), 'Pareggio'), ('2', o.get('away'), f'{A} vince')):
+            out.append((g['ft'][key], 'goals', key, 'yes', None, label, None, odds))
+        tl = o.get('totalLine')
+        k = dk(f'o{tl}') if tl is not None else None
+        if k and k in g['ft']:
+            out.append((g['ft'][k], 'goals', k, 'yes', None, f'Over {fmt(tl)}', None, o.get('over')))
+            out.append((1 - g['ft'][k], 'goals', k, 'no', None, f'Under {fmt(tl)}', None, o.get('under')))
+    out = [c for c in out if MARKET_BAND[0] <= c[0] <= MARKET_BAND[1]]
+    for c in candidate_picks(fx, b):            # modello: solo nella fascia verificata dei consigliati
+        if PICK_BAND[0] <= c[0] <= PICK_BAND[1]:
+            out.append((*c[:6], c[6] if len(c) > 6 else None, None))
+    out.sort(key=lambda c: -c[0])
+    chosen, kinds, players = [], set(), set()
+    for c in out:
+        typ = (c[1], c[2] if c[1] != 'goals' else 'esito' if c[2] in ('1', 'X', '2', '1X', 'X2', '12') else 'gol')
+        if typ in kinds or (c[6] and c[6] in players):
+            continue
+        kinds.add(typ)
+        if c[6]:
+            players.add(c[6])
+        p = c[0]
+        chosen.append({'sport': 'calcio', 'group': fx['league'], 'groupName': league_name, 'matchId': fx['id'], 'start': fx['date'],
+                       'match': f'{H} – {A}', 'label': c[5], 'p': r4(p), 'odds': c[7], 'book': (o.get('book') or 'DraftKings') if c[7] else None,
+                       'leg': {'sport': 'soccer', 'gameId': fx['id'], 'kind': c[1], 'key': c[2], 'side': c[3], 'line': c[4],
+                               'scope': 'total' if c[1] == 'stat' else None, 'playerId': c[6], 'label': c[5], 'gameLabel': f'{H} – {A}'}})
+        if len(chosen) >= POOL_PER_MATCH:
+            break
+    return chosen

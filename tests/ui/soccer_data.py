@@ -32,7 +32,13 @@ def build(date):
         summ.append({'id': f['id'], 'league': 'ita.1', 'date': f['date'], 'state': f['state'], 'status': f['status'], 'detail': f['detail'],
                      'home': f['home'], 'away': f['away'], 'src': b['goals']['src'], 'p': {k: g[k] for k in ('1', 'X', '2', 'o2_5', 'gg')}})
     picks = SB.day_picks(boards)
-    docs[f'sports/soccer/days/{date}'] = {'date': date, 'picks': picks, 'leagues': [{'slug': 'ita.1', 'name': 'Serie A', 'area': 'Italia', 'matches': summ}]}
+    # selezioni per le schedine: orari spostati a domani pomeriggio (dentro la finestra dei test)
+    pool = []
+    for i, (f, b) in enumerate(boards):
+        if f['state'] == 'pre' and f['id'] != fx[1]['id']:
+            for x in SB.slip_pool(f, b, 'Serie A'):
+                pool.append({**x, 'start': f'2026-12-09T{13 + i:02d}:00Z'})
+    docs[f'sports/soccer/days/{date}'] = {'date': date, 'picks': picks, 'pool': pool, 'leagues': [{'slug': 'ita.1', 'name': 'Serie A', 'area': 'Italia', 'matches': summ}]}
     docs['sports/soccer/meta/verification'] = {'30': {'total': {'n': 10, 'won': 7, 'rate': 0.7, 'expected': 0.71},
                                                       'byKind': {'player': {'n': 6, 'won': 4, 'rate': 0.6667}, 'stat_sot': {'n': 4, 'won': 3, 'rate': 0.75}}},
                                                'days': [{'date': '2026-12-07', 'picks': [{'label': 'Rossi almeno 1 tiro in porta', 'home': 'Genoa', 'away': 'Torino', 'result': 'won', 'actual': 2}]}]}

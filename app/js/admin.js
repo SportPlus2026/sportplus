@@ -138,13 +138,13 @@ const romeToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rom
 const get = async (...path) => { try { const x = await getDoc(doc(db, ...path)); return x.exists() ? x.data() : null; } catch { return null; } };
 async function loadData() {
   const nbaDate = currentSlate(), today = romeToday();
-  const [nd, nv, sd, sv, sl, ss, td, tv, tl, ts, nf] = await Promise.all([
+  const [nd, nv, sd, sv, sl, ss, td, tv, tl, ts, nf, ou] = await Promise.all([
     get('sports', 'nba', 'days', nbaDate), get('sports', 'nba', 'meta', 'verification'),
     get('sports', 'soccer', 'days', today), get('sports', 'soccer', 'meta', 'verification'), get('sports', 'soccer', 'meta', 'live'), get('sports', 'soccer', 'meta', 'livestate'),
     get('sports', 'tennis', 'days', today), get('sports', 'tennis', 'meta', 'verification'), get('sports', 'tennis', 'meta', 'live'), get('sports', 'tennis', 'meta', 'livestate'),
-    get('config', 'notify')]);
+    get('config', 'notify'), get('sports', 'odds', 'meta', 'usage')]);
   const now = new Date();
-  S.data = { at: now, rows: [
+  S.data = { at: now, odds: ou, rows: [
     { label: 'NBA', when: dayLabel(nbaDate), ...sportStatus('nba', { day: nd, verification: nv, notified: nf?.picks }, now) },
     { label: 'Calcio', when: dateLabel(today), ...sportStatus('calcio', { day: sd, verification: sv, live: sl, livestate: ss, notified: nf?.picksSoccer }, now) },
     { label: 'Tennis', when: dateLabel(today), ...sportStatus('tennis', { day: td, verification: tv, live: tl, livestate: ts, notified: nf?.picksTennis }, now) }] };
@@ -164,6 +164,13 @@ function renderData(main) {
     r.watching != null ? h('div', { class: 'row' }, h('span', {}, 'Fine partita: partite seguite'), h('b', {}, `${r.watching}${r.liveAt ? ` · ultimo giro ${fmtDateTime(r.liveAt)}` : ''}`)) : null,
     h('div', { class: 'row' }, h('span', {}, 'Notifica consigliati'), h('b', {}, r.notified ? `inviata per ${r.notified}` : 'mai inviata')),
     r.stale ? h('div', { class: 'sp-note warn' }, 'Nessun aggiornamento nelle ultime 18 ore: controlla su GitHub (Actions) che i lavori automatici non siano falliti o fermi per i minuti esauriti.') : null))),
+    h('div', { class: 'dsh-sport sp-card', 'data-sport': 'odds', style: { marginTop: '14px' } },
+      h('div', { class: 'top' }, h('b', {}, 'Quote reali (The Odds API, gratis)'),
+        h('span', { class: `sp-pill ${S.data.odds ? (S.data.odds.remaining > 0 ? 'active' : 'expired') : 'none'}` }, S.data.odds ? (S.data.odds.remaining > 0 ? 'Attive' : 'Crediti finiti') : 'Non collegate')),
+      S.data.odds ? [
+        h('div', { class: 'row' }, h('span', {}, 'Crediti rimasti nel mese'), h('b', {}, `${S.data.odds.remaining} su 500`)),
+        h('div', { class: 'row' }, h('span', {}, 'Spesi oggi / spendibili ancora oggi'), h('b', {}, `${S.data.odds.spentToday} / ${S.data.odds.today}`))]
+        : h('div', { class: 'row' }, h('span', {}, 'Manca la chiave: aggiungi il segreto ODDS_API_KEY su GitHub (Settings → Secrets and variables → Actions).'))),
     h('p', { class: 's', style: { color: 'var(--muted)', fontSize: '13px' } }, `Letto alle ${fmtDateTime(S.data.at)}. I lavori automatici girano tre volte al giorno per sport; il giro di fine partita parte da solo quando serve.`));
 }
 

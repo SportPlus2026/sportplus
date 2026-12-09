@@ -218,3 +218,35 @@ button.ak-item { cursor: pointer; } button.ak-item:active { border-color: rgba(0
 .tn-mid { align-items: center; text-align: center; } .tn-mid b { font-family: var(--display); font-size: 18px; white-space: nowrap; }
 .tn-mid span { font-size: 11.5px; color: var(--muted); } .tn-mid span.live { color: var(--under); font-weight: 700; }
 .tn-exact { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; } .tn-exact > small { font-size: 11px; color: var(--muted-2); text-transform: uppercase; letter-spacing: 0.5px; }
+
+/* Schedine */
+.sl-entry { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 20px;
+  background: linear-gradient(135deg, rgba(61,255,154,0.12), rgba(34,211,238,0.10)); border: 1px solid rgba(61,255,154,0.35); }
+.sl-entry:focus-visible { outline: 2px solid var(--brand, #00E5FF); }
+.sl-entry .ic { width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--over); background: rgba(61,255,154,0.14); }
+.sl-entry .t { flex: 1; display: flex; flex-direction: column; gap: 2px; } .sl-entry .t b { color: var(--text-hi); font-size: 15px; } .sl-entry .t small { color: var(--muted); font-size: 12.5px; }
+.sl-entry .go { color: var(--over); font-size: 22px; font-weight: 700; }
+.sl-opts { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.sl-row { display: flex; flex-direction: column; gap: 6px; } .sl-row > small { font-size: 11px; color: var(--muted-2); text-transform: uppercase; letter-spacing: 0.5px; }
+.sl-groups { max-height: 220px; overflow-y: auto; }
+.sl-opts .sub { font-size: 12px; color: var(--muted); }
+.sl-card { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.sl-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.sl-head b { font-family: var(--display); font-size: 17px; color: var(--text-hi); } .sl-head span { font-size: 12.5px; color: var(--over); font-weight: 600; }
+.sl-leg { display: grid; grid-template-columns: minmax(0, 1fr) 78px; gap: 10px; align-items: center; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); }
+.sl-leg .l { display: flex; flex-direction: column; gap: 3px; min-width: 0; } .sl-leg .l b { font-size: 14px; color: var(--text-hi); }
+.sl-leg .l small { font-size: 11.5px; color: var(--muted); }
+.sl-tag { align-self: flex-start; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; padding: 2px 7px; border-radius: 6px; }
+.sl-tag.nba { color: #FFB86B; background: rgba(255,184,107,0.14); } .sl-tag.calcio { color: var(--over); background: rgba(61,255,154,0.12); } .sl-tag.tennis { color: #7CC4FF; background: rgba(124,196,255,0.14); }
+.sl-odds { height: 42px; text-align: center; padding: 0 6px; }
+.sl-total { display: flex; justify-content: space-between; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 14px; color: var(--text-2); }
+.sl-total b { font-family: var(--display); font-size: 18px; color: var(--text-hi); }
+.sl-verdict { font-size: 13px; color: var(--muted); } .sl-verdict.ok { color: var(--over); font-weight: 600; } .sl-verdict.no { color: var(--under); font-weight: 600; }
+.sl-opts .vw-row { flex-wrap: wrap; overflow: visible; }
+.sl-daily { padding: 14px; display: flex; flex-direction: column; gap: 10px; border-color: rgba(61,255,154,0.3); }
+.sl-daily .sub { font-size: 12px; color: var(--muted); }
+.sl-dslip { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); }
+.sl-dslip .top { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; } .sl-dslip .top b { color: var(--text-hi); font-size: 14px; }
+.sl-dslip .top span { font-size: 12px; color: var(--over); }
+.sl-dleg { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 12.5px; color: var(--text-2); }
+.sl-dleg .r { font-weight: 700; color: var(--muted); } .sl-dleg .r.won { color: var(--over); } .sl-dleg .r.lost { color: var(--under); }

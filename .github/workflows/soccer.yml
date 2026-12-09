@@ -1,4 +1,4 @@
-name: Dati calcio e tennis
+name: Dati calcio, tennis e schedine
 on:
   schedule:
     - cron: '37 5 * * *'    # 06:37 italiane: partite del giorno
@@ -23,7 +23,7 @@ jobs:
       - run: pip install -r pipeline/requirements-live.txt
       - name: Calcio
         if: inputs.only != 'tennis'
-        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
+        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}", ODDS_API_KEY: "${{ secrets.ODDS_API_KEY }}" }
         run: |
           echo "$SA" > "$RUNNER_TEMP/sa.json"; export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           ARGS="--data data"
@@ -32,12 +32,21 @@ jobs:
           rm -f "$RUNNER_TEMP/sa.json"
       - name: Tennis
         if: (success() || failure()) && inputs.only != 'calcio'
-        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
+        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}", ODDS_API_KEY: "${{ secrets.ODDS_API_KEY }}" }
         run: |
           echo "$SA" > "$RUNNER_TEMP/sa.json"; export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           ARGS="--data data"
           if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
           python pipeline/run_tennis.py $ARGS
+          rm -f "$RUNNER_TEMP/sa.json"
+      - name: Schedine del giorno
+        if: (success() || failure()) && inputs.only == ''
+        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
+        run: |
+          echo "$SA" > "$RUNNER_TEMP/sa.json"; export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          ARGS="--data data"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
+          python pipeline/run_slips.py $ARGS
           rm -f "$RUNNER_TEMP/sa.json"
       - name: Salva l'archivio
         if: always()

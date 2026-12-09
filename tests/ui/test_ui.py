@@ -162,6 +162,13 @@ with sync_playwright() as pw:
     import tennis_data
     tdocs, tsched, tpicks, tlive = tennis_data.build('2026-12-08')
     nba_docs.update(tdocs)
+    tp = tdocs['sports/tennis/days/2026-12-08']['pool']
+    dl = lambda x, r=None: {k: x[k] for k in ('sport', 'group', 'groupName', 'matchId', 'start', 'match', 'label', 'p', 'odds', 'book', 'leg')} | ({'result': r} if r else {})
+    later = [x for x in tp if x['start'] > '2026-12-08T22:20Z']
+    nba_docs['sports/slips/days/2026-12-08'] = {'date': '2026-12-08', 'slips': [
+        {'style': 't23', 'name': 'Quota 2–3', 'p': 0.41, 'minOdds': 2.44, 'bookOdds': None, 'legs': [dl(later[0]), dl(later[2])]},
+        {'style': 'safe', 'name': 'Più sicura', 'p': 0.5, 'minOdds': 2.0, 'bookOdds': None, 'result': 'won', 'legs': [dl(tp[0], 'won'), dl(tp[2], 'won')]}]}
+    nba_docs['sports/slips/meta/verification'] = {'30': {'total': {'n': 9, 'won': 4, 'rate': 0.4444, 'expected': 0.45}}}
     p = page_with(b, {'user': U, 'docs': nba_docs})
     PNG = open(os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'icons', 'icon-192.png'), 'rb').read()
     SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="red"/></svg>'
@@ -464,6 +471,52 @@ with sync_playwright() as pw:
     p.tap('.ap-seg >> text=Aperte'); p.wait_for_timeout(300)
     cards = [p.inner_text(f'.bt-card >> nth={i}') for i in range(p.locator('.bt-card').count())]
     check('tennis: giocata nel registro con la data giusta', any('A. Tabilo vince' in c and 'mar 8 dic' in c for c in cards), cards[:3])
+
+    # ── Schedine (tutti gli sport) ──
+    p.tap('nav.ap-tabs >> text=Home'); p.wait_for_selector('.sl-entry')
+    p.tap('.sl-entry'); p.wait_for_selector('.sl-daily')
+    dd = p.inner_text('.sl-daily')
+    check('schedine del giorno: in gioco con quote, conclusa con esito, verifica', 'Più sicura' in dd and 'vinta' in dd and '✓' in dd
+          and 'Ultimi 30 giorni: 4 schedine riuscite su 9 (44%)' in dd and p.locator('.sl-card.daily .sl-odds').count() == 2, dd)
+    p.wait_for_selector('.sl-card:not(.daily)')
+    n_cards = p.locator('.sl-card:not(.daily)').count()
+    legs = [[p.inner_text(f'.sl-card:not(.daily) >> nth={i} >> .sl-leg >> nth={j} >> small >> nth=0') for j in range(p.locator(f'.sl-card:not(.daily) >> nth={i} >> .sl-leg').count())] for i in range(n_cards)]
+    check('schedine: 3 proposte da 3 selezioni', n_cards == 3 and all(len(x) == 3 for x in legs), legs)
+    check('schedine: una selezione per partita', all(len({l.split(' · ')[0] for l in x}) == 3 for x in legs), legs)
+    tags = {p.inner_text(f'.sl-card:not(.daily) .sl-tag >> nth={i}') for i in range(p.locator('.sl-card:not(.daily) .sl-tag').count())}
+    check('schedine: sport mescolati (le più probabili: calcio e tennis)', {t.upper() for t in tags} == {'CALCIO', 'TENNIS'}, tags)
+    check('schedine: probabilità e quota minima della schedina', 'probabilità' in p.inner_text('.sl-card:not(.daily) .sl-head >> nth=0') and 'quota minima' in p.inner_text('.sl-card:not(.daily) .sl-head >> nth=0'))
+    no_started = all('Musetti – U. Humbert' not in x and 'Inter Milan – Torino' not in x for c in legs for x in c)
+    check('schedine: niente partite già iniziate', no_started, legs)
+    p.screenshot(path='/tmp/sl-all.png', full_page=True)
+    p.tap('.sl-opts >> text=NBA'); p.tap('.sl-opts >> text=Calcio'); p.wait_for_timeout(150)
+    tags = {p.inner_text(f'.sl-card:not(.daily) .sl-tag >> nth={i}') for i in range(p.locator('.sl-card:not(.daily) .sl-tag').count())}
+    check('schedine: solo tennis', {t.upper() for t in tags} == {'TENNIS'} and p.locator('.sl-card:not(.daily)').count() >= 1, tags)
+    # solo NBA: due partite → con 3 selezioni non si può, con 2 sì
+    p.tap('.sl-opts >> text=NBA'); p.tap('.sl-opts >> text=Tennis'); p.wait_for_timeout(150)
+    check('schedine NBA: messaggio se mancano partite', p.is_visible('text=Servono almeno 3 partite diverse'))
+    p.tap('.sl-opts >> button.vw-chip:text-is("2")'); p.wait_for_timeout(150)
+    # nei dati di prova una partita NBA è già in corso e l'altra ha poche linee di riferimento: nessuna schedina solo NBA
+    check('schedine NBA: partita in corso esclusa', p.locator('.sl-card:not(.daily)').count() == 0 and p.is_visible('text=Servono almeno 2 partite diverse'))
+    p.tap('.sl-opts >> text=Tennis'); p.tap('.sl-opts >> text=Calcio'); p.tap('.sl-opts >> text=NBA'); p.wait_for_timeout(150)
+    check('schedine: 2 selezioni', all(p.locator(f'.sl-card:not(.daily) >> nth={i} >> .sl-leg').count() == 2 for i in range(p.locator('.sl-card:not(.daily)').count())))
+    p.tap('.sl-opts >> text=Quota 2–3'); p.wait_for_timeout(150)
+    heads = [p.inner_text(f'.sl-card:not(.daily) .sl-head >> nth={i}') for i in range(p.locator('.sl-card:not(.daily) .sl-head').count())]
+    import re as _re
+    mins = [float(_re.search(r'quota minima (\d+,\d+)', x).group(1).replace(',', '.')) for x in heads]
+    check('schedine: quota obiettivo 2–3 rispettata', mins and all(2 <= m <= 3.0 for m in mins), heads)
+    card = '.sl-card:not(.daily) >> nth=0'
+    for j in range(p.locator(f'{card} >> .sl-odds').count()):
+        p.fill(f'{card} >> .sl-odds >> nth={j}', '1,70')
+    check('schedine: quota totale e verdetto', p.inner_text(f'{card} >> .sl-total b') == '2,89' and ('Conviene' in p.inner_text(f'{card} >> .sl-verdict') or 'Non conviene' in p.inner_text(f'{card} >> .sl-verdict')),
+          p.inner_text(f'{card} >> .sl-verdict'))
+    p.tap(f'{card} >> text=Salva nel registro'); p.wait_for_selector('.bt-sheet')
+    check('schedine: apre il salvataggio con le selezioni', p.locator('.bt-sheet .bt-leg').count() == 2 and p.input_value('.bt-sheet .bt-odds') == '2,89')
+    p.tap('.bt-sheet >> text=10 €'); p.tap('.bt-sheet >> text=Salva schedina'); p.wait_for_selector('.bt-sheet', state='detached')
+    mb = p.evaluate("Object.values(window.__MOCK.docs).filter(d => d.kind === 'multi' && d.legs && d.legs.every(l => l.prob) && Math.abs(d.odds - 2.89) < 1e-9)")
+    check('schedine: salvata come multipla con quote e probabilità', len(mb) == 1 and len(mb[0]['legs']) == 2 and all(l['odds'] == 1.7 for l in mb[0]['legs'])
+          and abs(mb[0]['odds'] - 2.89) < 1e-9, mb)
+    p.tap('button[aria-label=Indietro]')
     p.unroute('https://site.api.espn.com/**')
     p.tap('.ap-seg >> text=NBA')
     errs = [e for e in p.errors if 'status of 404' not in e]  # foto mancanti (previste: restano le iniziali)
@@ -538,6 +591,7 @@ with sync_playwright() as pw:
     cards = {x: p.inner_text(f'.dsh-sport[data-sport={x}]') for x in ('nba', 'calcio', 'tennis')}
     check('admin stato dati: NBA aggiornato, partite e verifica', 'Aggiornato' in cards['nba'] and '\n3' in cards['nba'] and '12 su 20 (60%)' in cards['nba'], cards['nba'])
     check('admin stato dati: calcio con 34 partite, 12 consigliati, verifica e notifica', all(x in cards['calcio'] for x in ('34', '12', '7 su 10 (70%) · previsto 71%', 'inviata per 2026-12-08', 'partite seguite')), cards['calcio'])
+    check('admin quote: senza chiave spiega cosa fare', 'Non collegate' in p.inner_text('.dsh-sport[data-sport=odds]') and 'ODDS_API_KEY' in p.inner_text('.dsh-sport[data-sport=odds]'))
     check('admin stato dati: tennis senza dati segnalato', 'Da controllare' in cards['tennis'] and 'nessun dato' in cards['tennis'] and 'Actions' in cards['tennis'], cards['tennis'])
     p.screenshot(path='/tmp/ui-admin-data.png', full_page=True)
     check('admin: nessun errore in pagina', not p.errors, p.errors)

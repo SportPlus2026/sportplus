@@ -577,6 +577,13 @@ def main():
         teams_today = {g['game'][s]['id'] for g in out_games for s in ('home', 'away')}
         nxt_games, nxt_inj = build_day(store, day + dt.timedelta(days=1), archive, playing_yesterday=teams_today)
         nxt = (summarize(day + dt.timedelta(days=1), nxt_games, nxt_inj, archive), nxt_games)
+    # selezioni per le schedine del giorno (stesso algoritmo dell'app)
+    try:
+        import slips as SL
+        for doc, games in [(day_doc, out_games)] + ([nxt] if nxt else []):
+            store.write(SL.nba_pool(doc, games), 'slips', f"pool_nba_{doc['date']}.json")
+    except Exception as e:
+        print('ATTENZIONE selezioni schedine NBA:', str(e)[:200], flush=True)
     verification = verify_suggestions(store, archive)
     index = build_index(store, archive, [(day, out_games)] + ([(day + dt.timedelta(days=1), nxt[1])] if nxt else []))
     if a.dry_run:

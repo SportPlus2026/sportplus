@@ -188,6 +188,13 @@ export async function openBetSheet(ctx, sel) {
   });
 }
 
+// Schedina proposta (sezione Schedine): sostituisce la schedina in corso e apre il salvataggio
+export function openSlipWith(ctx, legs) {
+  slip = legs.map((l) => ({ ...l }));
+  saveSlip();
+  openSlipSheet(ctx);
+}
+
 function openSlipSheet(ctx) {
   loadProfile().then(() => sheet('Schedina', (box, close) => {
     const st = { site: profile.lastSite || null, stake: profile.lastStake || null };

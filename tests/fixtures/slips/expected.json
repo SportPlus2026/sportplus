@@ -1,0 +1,437 @@
+{
+ "nbaPool": [
+  {
+   "sport": "nba",
+   "group": "nba",
+   "groupName": "NBA",
+   "matchId": "401937080",
+   "start": "2026-12-09T18:00Z",
+   "match": "SA @ MEM",
+   "label": "Keldon Johnson Over 5,5 R+A",
+   "p": 0.5788,
+   "odds": 1.813,
+   "book": "DraftKings",
+   "star": true,
+   "player": "4395723",
+   "leg": {
+    "gameId": "401937080",
+    "playerId": "4395723",
+    "name": "Keldon Johnson",
+    "team": "SA",
+    "opp": "MEM",
+    "market": "ra",
+    "line": 5.5,
+    "side": "over",
+    "gameLabel": "SA @ MEM"
+   }
+  },
+  {
+   "sport": "nba",
+   "group": "nba",
+   "groupName": "NBA",
+   "matchId": "401937080",
+   "start": "2026-12-09T18:00Z",
+   "match": "SA @ MEM",
+   "label": "Julian Champagnie Over 13,5 PRA",
+   "p": 0.5578,
+   "odds": 1.9174,
+   "book": "DraftKings",
+   "star": true,
+   "player": "4592479",
+   "leg": {
+    "gameId": "401937080",
+    "playerId": "4592479",
+    "name": "Julian Champagnie",
+    "team": "SA",
+    "opp": "MEM",
+    "market": "pra",
+    "line": 13.5,
+    "side": "over",
+    "gameLabel": "SA @ MEM"
+   }
+  },
+  {
+   "sport": "nba",
+   "group": "nba",
+   "groupName": "NBA",
+   "matchId": "401937079",
+   "start": "2026-12-09T20:30Z",
+   "match": "BOS @ ATL",
+   "label": "Neemias Queta Under 0,5 Triple",
+   "p": 0.8079,
+   "odds": 1.1124,
+   "book": "DraftKings",
+   "star": false,
+   "player": "4397424",
+   "leg": {
+    "gameId": "401937079",
+    "playerId": "4397424",
+    "name": "Neemias Queta",
+    "team": "BOS",
+    "opp": "ATL",
+    "market": "tpm",
+    "line": 0.5,
+    "side": "under",
+    "gameLabel": "BOS @ ATL"
+   }
+  },
+  {
+   "sport": "nba",
+   "group": "nba",
+   "groupName": "NBA",
+   "matchId": "401937079",
+   "start": "2026-12-09T20:30Z",
+   "match": "BOS @ ATL",
+   "label": "Payton Pritchard Under 0,5 Stoppate",
+   "p": 0.8029,
+   "odds": 1.1639,
+   "book": "DraftKings",
+   "star": false,
+   "player": "4066354",
+   "leg": {
+    "gameId": "401937079",
+    "playerId": "4066354",
+    "name": "Payton Pritchard",
+    "team": "BOS",
+    "opp": "ATL",
+    "market": "blk",
+    "line": 0.5,
+    "side": "under",
+    "gameLabel": "BOS @ ATL"
+   }
+  },
+  {
+   "sport": "nba",
+   "group": "nba",
+   "groupName": "NBA",
+   "matchId": "X1",
+   "start": "2026-12-09T22:00Z",
+   "match": "SA @ MEM",
+   "label": "Stephon Castle Under 1,5 Rubate",
+   "p": 0.6548,
+   "odds": 1.4292,
+   "book": "DraftKings",
+   "star": false,
+   "player": "4845367",
+   "leg": {
+    "gameId": "X1",
+    "playerId": "4845367",
+    "name": "Stephon Castle",
+    "team": "SA",
+    "opp": "MEM",
+    "market": "stl",
+    "line": 1.5,
+    "side": "under",
+    "gameLabel": "SA @ MEM"
+   }
+  },
+  {
+   "sport": "nba",
+   "group": "nba",
+   "groupName": "NBA",
+   "matchId": "X1",
+   "start": "2026-12-09T22:00Z",
+   "match": "SA @ MEM",
+   "label": "Cedric Coward Over 0,5 Rubate",
+   "p": 0.6457,
+   "odds": 1.4808,
+   "book": "DraftKings",
+   "star": false,
+   "player": "4903027",
+   "leg": {
+    "gameId": "X1",
+    "playerId": "4903027",
+    "name": "Cedric Coward",
+    "team": "MEM",
+    "opp": "SA",
+    "market": "stl",
+    "line": 0.5,
+    "side": "over",
+    "gameLabel": "SA @ MEM"
+   }
+  }
+ ],
+ "cases": [
+  [
+   {
+    "legs": [
+     "tennis|186552|Over 18,5 giochi",
+     "calcio|401875007|Hamed Traoré almeno 1 tiro",
+     "nba|401937079|Neemias Queta Under 0,5 Triple"
+    ],
+    "p": 0.5513048845919999,
+    "minOdds": 1.81,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186546|A. Tabilo +4,5 giochi",
+     "tennis|186547|Over 18,5 giochi",
+     "nba|401937079|Payton Pritchard Under 0,5 Stoppate"
+    ],
+    "p": 0.48216094441199997,
+    "minOdds": 2.07,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186547|T. Fritz +3,5 giochi",
+     "tennis|186552|T. Fritz +3,5 giochi",
+     "calcio|401875007|Cartellini gialli partita Over 2,5"
+    ],
+    "p": 0.440548342675,
+    "minOdds": 2.27,
+    "bookOdds": null
+   }
+  ],
+  [
+   {
+    "legs": [
+     "calcio|401875007|Hamed Traoré almeno 1 tiro",
+     "nba|401937079|Neemias Queta Under 0,5 Triple"
+    ],
+    "p": 0.69051213,
+    "minOdds": 1.45,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186552|Over 18,5 giochi",
+     "nba|401937079|Payton Pritchard Under 0,5 Stoppate"
+    ],
+    "p": 0.6410353599999999,
+    "minOdds": 1.56,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186546|A. Tabilo +4,5 giochi",
+     "tennis|186547|Over 18,5 giochi"
+    ],
+    "p": 0.60052428,
+    "minOdds": 1.67,
+    "bookOdds": null
+   }
+  ],
+  [
+   {
+    "legs": [
+     "tennis|186546|A. Tabilo +4,5 giochi",
+     "tennis|186547|Over 18,5 giochi",
+     "tennis|186552|Over 18,5 giochi",
+     "calcio|401875007|Hamed Traoré almeno 1 tiro",
+     "nba|401937079|Neemias Queta Under 0,5 Triple"
+    ],
+    "p": 0.3310719688800939,
+    "minOdds": 3.02,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186546|Over 19,5 giochi",
+     "tennis|186547|T. Fritz +3,5 giochi",
+     "tennis|186552|T. Fritz +3,5 giochi",
+     "calcio|401875007|Cartellini gialli partita Over 2,5",
+     "nba|401937079|Payton Pritchard Under 0,5 Stoppate"
+    ],
+    "p": 0.25311935875723685,
+    "minOdds": 3.95,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "calcio|401875007|Tiri in porta partita Under 7,5",
+     "calcio|401874761|Cartellini gialli partita Under 5,5",
+     "calcio|401875028|Cartellini gialli partita Under 5,5",
+     "nba|401937080|Keldon Johnson Over 5,5 R+A",
+     "nba|X1|Stephon Castle Under 1,5 Rubate"
+    ],
+    "p": 0.12450322835089997,
+    "minOdds": 8.03,
+    "bookOdds": null
+   }
+  ],
+  [
+   {
+    "legs": [
+     "tennis|186546|A. Tabilo +4,5 giochi",
+     "tennis|186547|T. Fritz +3,5 giochi",
+     "nba|401937079|Payton Pritchard Under 0,5 Stoppate"
+    ],
+    "p": 0.480387394515,
+    "minOdds": 2.08,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186547|Over 18,5 giochi",
+     "calcio|401875007|Cartellini gialli partita Over 2,5",
+     "nba|401937079|Neemias Queta Under 0,5 Triple"
+    ],
+    "p": 0.47739279582,
+    "minOdds": 2.09,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186546|Over 19,5 giochi",
+     "tennis|186552|T. Fritz +3,5 giochi",
+     "calcio|401874761|Cartellini gialli partita Under 5,5"
+    ],
+    "p": 0.376391338092,
+    "minOdds": 2.66,
+    "bookOdds": null
+   }
+  ],
+  [
+   {
+    "legs": [
+     "tennis|186552|T. Fritz +3,5 giochi",
+     "calcio|401875007|Tiri in porta partita Under 7,5",
+     "nba|X1|Cedric Coward Over 0,5 Rubate"
+    ],
+    "p": 0.32126459341900004,
+    "minOdds": 3.11,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "calcio|401874761|Tiri partita Under 29,5",
+     "nba|401937079|Payton Pritchard Under 0,5 Stoppate",
+     "nba|X1|Stephon Castle Under 1,5 Rubate"
+    ],
+    "p": 0.32732505159200004,
+    "minOdds": 3.06,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "calcio|401875007|Cartellini gialli partita Over 2,5",
+     "calcio|401874761|Tiri in porta partita Under 11,5",
+     "calcio|401875028|Tiri partita Under 29,5"
+    ],
+    "p": 0.32510718229,
+    "minOdds": 3.08,
+    "bookOdds": null
+   }
+  ],
+  [
+   {
+    "legs": [
+     "tennis|186547|T. Fritz +3,5 giochi",
+     "calcio|401874761|Tiri partita Under 29,5",
+     "calcio|401875028|Tiri partita Under 29,5",
+     "nba|X1|Cedric Coward Over 0,5 Rubate"
+    ],
+    "p": 0.196605294250486,
+    "minOdds": 5.09,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186547|Over 18,5 giochi",
+     "calcio|401875007|Tiri in porta partita Under 7,5",
+     "nba|401937080|Keldon Johnson Over 5,5 R+A",
+     "nba|X1|Stephon Castle Under 1,5 Rubate"
+    ],
+    "p": 0.19867359103539842,
+    "minOdds": 5.03,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186546|Over 19,5 giochi",
+     "calcio|401874761|Tiri in porta partita Under 11,5",
+     "calcio|401875028|Tiri in porta partita Under 11,5",
+     "nba|401937080|Julian Champagnie Over 13,5 PRA"
+    ],
+    "p": 0.1937494431090952,
+    "minOdds": 5.16,
+    "bookOdds": null
+   }
+  ],
+  [
+   {
+    "legs": [
+     "tennis|186552|T. Fritz +3,5 giochi",
+     "nba|X1|Cedric Coward Over 0,5 Rubate"
+    ],
+    "p": 0.48317731,
+    "minOdds": 2.07,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186546|Over 19,5 giochi",
+     "nba|X1|Stephon Castle Under 1,5 Rubate"
+    ],
+    "p": 0.46857488,
+    "minOdds": 2.13,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "nba|401937080|Keldon Johnson Over 5,5 R+A",
+     "nba|401937079|Payton Pritchard Under 0,5 Stoppate"
+    ],
+    "p": 0.46471851999999997,
+    "minOdds": 2.15,
+    "bookOdds": 2.11
+   }
+  ],
+  [
+   {
+    "legs": [
+     "calcio|401875007|Hamed Traoré almeno 1 tiro",
+     "calcio|401874761|Cartellini gialli partita Under 5,5",
+     "calcio|401875028|Cartellini gialli partita Under 5,5"
+    ],
+    "p": 0.422280270027,
+    "minOdds": 2.37,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "calcio|401875007|Cartellini gialli partita Over 2,5",
+     "calcio|401874761|Tiri in porta partita Under 11,5",
+     "calcio|401875028|Tiri in porta partita Under 11,5"
+    ],
+    "p": 0.363800472055,
+    "minOdds": 2.75,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "calcio|401875007|Tiri in porta partita Under 7,5",
+     "calcio|401874761|Tiri partita Under 29,5",
+     "calcio|401875028|Tiri partita Under 29,5"
+    ],
+    "p": 0.25773569232400007,
+    "minOdds": 3.88,
+    "bookOdds": null
+   }
+  ],
+  [
+   {
+    "legs": [
+     "tennis|186546|A. Tabilo +4,5 giochi",
+     "tennis|186547|Over 18,5 giochi",
+     "tennis|186552|Over 18,5 giochi"
+    ],
+    "p": 0.479458585152,
+    "minOdds": 2.09,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186546|Over 19,5 giochi",
+     "tennis|186547|T. Fritz +3,5 giochi",
+     "tennis|186552|T. Fritz +3,5 giochi"
+    ],
+    "p": 0.42062227354000004,
+    "minOdds": 2.38,
+    "bookOdds": null
+   }
+  ]
+ ]
+}

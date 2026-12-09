@@ -26,7 +26,7 @@ async function cached(key, ttl, load) {
   cache.set(key, { t: Date.now(), v });
   return v;
 }
-const loadDay = (date) => cached('td:' + date, 5 * 60e3, async () => {
+export const loadTennisDay = (date) => cached('td:' + date, 5 * 60e3, async () => {
   const s = await getDoc(doc(db, 'sports', 'tennis', 'days', date));
   return s.exists() ? s.data() : null;
 });
@@ -44,7 +44,7 @@ const loadServerLive = () => cached('tl', 60e3, async () => {
 });
 // Il tabellone del tennis è grande: dal telefono al massimo ogni 2 minuti
 export async function tennisLiveDay(date) {
-  const day = await loadDay(date);
+  const day = await loadTennisDay(date);
   if (!day) return null;
   const server = await loadServerLive().catch(() => ({}));
   const now = new Date();
@@ -82,10 +82,10 @@ async function withDay(box, ctx, fn) {
 
 export function tennisLeg(m, sel) {
   return { sport: 'tennis', gameId: m.id, kind: sel.kind, side: sel.side, line: sel.line ?? null, key: sel.key || null,
-    label: sel.label, name: sel.label, gameLabel: `${m.a.sn} – ${m.b.sn}`, prob: sel.p, odds: null };
+    label: sel.label, name: sel.label, gameLabel: `${m.a.sn} – ${m.b.sn}`, prob: sel.p, odds: sel.odds || null };
 }
 function betCell(ctx, m, sel, title) {
-  return h('button', { class: 'vw-tm', onclick: () => ctx.openBetSheet({ leg: tennisLeg(m, sel), prob: sel.p }) },
+  return h('button', { class: 'vw-tm', onclick: () => ctx.openBetSheet({ leg: tennisLeg(m, sel), prob: sel.p, odds: sel.odds || null }) },
     h('span', { class: 'l' }, title), h('b', {}, pct(sel.p)), h('small', {}, `min ${odds(minOdds(sel.p))}`));
 }
 
@@ -177,7 +177,9 @@ function esito(ctx, f, b) {
   const s = (kind, side, p, label, extra = {}) => ({ kind, side, p, label, ...extra });
   const setKeys = Object.keys(b.sets).sort((x, y) => (Number(y[0]) - Number(y[2])) - (Number(x[0]) - Number(x[2])) || Number(y[0]) - Number(x[0]));
   return h('div', { class: 'sp-card vw-tm-box', style: { padding: '12px' } },
-    row('Vincente', betCell(ctx, f, s('win', 'a', b.win, `${A} vince`), A), betCell(ctx, f, s('win', 'b', 1 - b.win, `${B} vince`), B)),
+    b.src === 'mercato' ? h('div', { class: 'sub', style: { fontSize: '12px', color: 'var(--brand-hi)' } },
+      `Quote di riferimento: ${b.book}. Migliori prezzi: ${A} ${num(b.odds?.a?.[0], 2)} (${b.odds?.a?.[1] || '—'}), ${B} ${num(b.odds?.b?.[0], 2)} (${b.odds?.b?.[1] || '—'}). Il nostro modello dava ${A} ${pct(b.pModel)}.`) : null,
+    row('Vincente', betCell(ctx, f, s('win', 'a', b.win, `${A} vince`, { odds: b.odds?.a?.[0] }), A), betCell(ctx, f, s('win', 'b', 1 - b.win, `${B} vince`, { odds: b.odds?.b?.[0] }), B)),
     row('1° set', betCell(ctx, f, s('set1', 'a', b.set1, `${A} vince il 1° set`), A), betCell(ctx, f, s('set1', 'b', 1 - b.set1, `${B} vince il 1° set`), B)),
     row('Set', betCell(ctx, f, s('sets_over', 'yes', b.setsOver, `Almeno ${need + 1} set`), `${need + 1}+ set`), betCell(ctx, f, s('sets_over', 'no', 1 - b.setsOver, `Finisce in ${need} set`), `In ${need} set`)),
     row('Tie-break', betCell(ctx, f, s('tb', 'yes', b.tb, 'Almeno un tie-break'), 'Sì'), betCell(ctx, f, s('tb', 'no', 1 - b.tb, 'Nessun tie-break'), 'No')),
@@ -186,7 +188,8 @@ function esito(ctx, f, b) {
         const [x, y] = k.split('-');
         return betCell(ctx, f, s('sets', null, b.sets[k], `Risultato ${Number(x) > Number(y) ? A : B} ${Math.max(x, y)}-${Math.min(x, y)}`, { key: k }), `${Number(x) > Number(y) ? A : B} ${Math.max(x, y)}-${Math.min(x, y)}`);
       }))),
-    note('Probabilità dal nostro modello: forza dei giocatori (Elo per superficie, su oltre 50.000 partite) e calcolo punto per punto. Verificate sulle partite passate: vincente, 1° set e risultato in set sono risultati calibrati. Ritiro o walkover: la selezione si rimborsa.'));
+    note(b.src === 'mercato' ? 'Vincente dalle quote reali senza margine; tutti gli altri mercati dal calcolo punto per punto partendo da quella probabilità. Ritiro o walkover: la selezione si rimborsa.'
+      : 'Probabilità dal nostro modello: forza dei giocatori (Elo per superficie, su oltre 50.000 partite) e calcolo punto per punto. Verificate sulle partite passate: vincente, 1° set e risultato in set sono risultati calibrati. Ritiro o walkover: la selezione si rimborsa.'));
 }
 
 function giochi(ctx, f, b) {
