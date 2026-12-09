@@ -11,10 +11,14 @@ import math
 from datetime import datetime
 
 STATS = {'cor': 'Angoli', 'yc': 'Cartellini gialli', 'sh': 'Tiri', 'sot': 'Tiri in porta', 'fo': 'Falli'}
-STAT_PARAMS = {'half_life_days': 180.0, 'prior_games': 6.0,
-               # dispersione k della binomiale negativa (var = mu + mu²/k) per totale partita; tarata in backtest
-               'k_total': {'cor': 18.0, 'yc': 12.0, 'sh': 25.0, 'sot': 18.0, 'fo': 30.0},
-               'k_team': {'cor': 10.0, 'yc': 8.0, 'sh': 15.0, 'sot': 10.0, 'fo': 25.0}}
+# Tarati su 22.000 partite di 40 campionati (backtest_stats.py, stima settimanale solo sul passato):
+# con questi valori il modello batte la semplice media di lega in tutte e cinque le statistiche
+# (log-loss sulle linee comuni) ed è ben calibrato su cartellini, tiri, tiri in porta e falli;
+# sugli angoli il vantaggio è piccolo e le probabilità molto basse/alte vanno prese con cautela.
+STAT_PARAMS = {'half_life_days': 120.0, 'prior_games': 15.0, 'power': 0.6,
+               # dispersione k della binomiale negativa (var = mu + mu²/k); 1e9 = Poisson
+               'k_total': {'cor': 50.0, 'yc': 1e9, 'sh': 1e9, 'sot': 1e9, 'fo': 1e9},
+               'k_team': {'cor': 12.0, 'yc': 1e9, 'sh': 1e9, 'sot': 1e9, 'fo': 1e9}}
 
 
 def _days(a, b):
