@@ -1,0 +1,16 @@
+name: Controllo live
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Un giro del servizio live, subito
+        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}", URL: "${{ vars.LIVE_URL }}" }
+        run: |
+          KEY=$(printf '%s' "$SA" | sha256sum | cut -c1-40)
+          U="${URL:-https://sportplus-live.alecinefra74.workers.dev}"
+          curl -sS -m 60 "$U/run?key=$KEY" | python3 -m json.tool

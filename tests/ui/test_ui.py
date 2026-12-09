@@ -119,7 +119,9 @@ with sync_playwright() as pw:
     FX = os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'nba')
     day = json.load(open(os.path.join(FX, 'board_day.json')))
     nba_docs = {'subscriptions/mario@gmail.com': {'email': 'mario@gmail.com', 'plan': 'mensile', 'status': 'active', 'startAt': START, 'expiresAt': FUT},
-                'sports/nba/days/2026-12-08': day}
+                'sports/nba/days/2026-12-08': day,
+                # dati live: una partita in corso
+                'sports/nba/days/2026-12-08/live/scores': {'games': {'401937079': {'state': 'in', 'statusName': 'STATUS_IN_PROGRESS', 'detail': 'Q3 5:12', 'completed': False, 'home': 70, 'away': 66}}}}
     for fn in ('board_game.json', 'board_game2.json'):
         g = json.load(open(os.path.join(FX, fn)))
         gid = g['game']['id']
@@ -232,6 +234,7 @@ with sync_playwright() as pw:
     p.tap('nav.ap-tabs >> text=Partite')
     p.wait_for_selector('.vw-game')
     check('partite: 2 partite del giorno', p.locator('.vw-game').count() == 2)
+    check('partite: punteggio live della partita in corso', p.is_visible('text=66 – 70') and p.is_visible('text=IN CORSO · Q3 5:12'))
     p.tap('.vw-game >> nth=1')
     p.wait_for_selector('.vw-prop')
     check('partite → props filtrato sulla partita', p.locator('.vw-prop').count() >= 10)

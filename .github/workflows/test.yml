@@ -21,7 +21,7 @@ jobs:
       - name: Test dei lettori di dati ESPN (campione reale)
         run: python -m unittest tests/test_parse.py tests/test_model.py tests/test_season.py tests/test_board.py tests/test_run_smoke.py tests/test_verify.py tests/test_bets.py tests/test_notify.py
       - name: Confronto modello server / telefono (stessi numeri)
-        run: node --test tests/parity.test.mjs tests/calc.test.mjs tests/betstats.test.mjs tests/ask.test.mjs
+        run: node --test tests/parity.test.mjs tests/calc.test.mjs tests/betstats.test.mjs tests/ask.test.mjs tests/livemerge.test.mjs tests/live.test.mjs
       - name: Test dell'interfaccia (browser vero)
         run: |
           pip install playwright
@@ -51,3 +51,26 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           npx --yes firebase-tools@15 deploy --only hosting,firestore:rules,firestore:indexes --project sportplus-20-26 --non-interactive
           rm -f "$RUNNER_TEMP/sa.json"
+
+  live:
+    # Servizio live su Cloudflare (punteggi, linee, assenti, chiusura giocate).
+    # Si pubblica solo dopo i test e solo se Cloudflare è collegato nei segreti.
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Pubblica il servizio live
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        working-directory: live
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$SA" ]; then echo "Cloudflare non ancora collegato: salto."; exit 0; fi
+          npx --yes wrangler@4 deploy
+          printf '%s' "$SA" | npx --yes wrangler@4 secret put SA_JSON
+          # chiave per il controllo manuale /run, ricavata dalla chiave di servizio (mai stampata)
+          printf '%s' "$SA" | sha256sum | cut -c1-40 | tr -d '\n' | npx --yes wrangler@4 secret put LIVE_KEY

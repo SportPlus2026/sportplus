@@ -4,7 +4,7 @@ import { BLOCK_MESSAGES, authErrorMessage, mailtoLink } from './lib/access.js';
 import { isValidEmail, normalizeEmail, formatDay, lastDayFromExpiresAt } from './lib/subscription.js';
 import { CONTACT_EMAIL } from '../firebase-config.js';
 import { renderHome, renderGames, renderProps, renderPlayer, renderVerify as renderVerification, dateBar } from './screens.js';
-import { nyToday } from './nba.js';
+import { nyToday, loadLive } from './nba.js';
 import { syncLines } from './lines.js';
 import { pushState, enablePush, disablePush, refreshPush, KINDS } from './push.js';
 import { doc, getDoc, setDoc, serverTimestamp } from '../vendor/firebase.js';
@@ -150,8 +150,25 @@ const TABS = [
 const SPORTS = [['nba', 'NBA'], ['calcio', 'Calcio'], ['tennis', 'Tennis']];
 const svg = (d, s = 22) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 
+// Home e Partite si aggiornano da sole quando cambiano i punteggi live
+// (solo con l'app aperta e nessuna finestra sopra).
+let liveTimer = null, liveSeen = '';
+function watchLive(acc) {
+  if (liveTimer) return;
+  liveTimer = setInterval(async () => {
+    if (document.visibilityState !== 'visible' || state.view !== 'tabs' || !['home', 'partite'].includes(state.tab) || state.sport !== 'nba') return;
+    if (document.querySelector('.ap-menu')) return;
+    try {
+      const live = await loadLive(state.date);
+      const sig = JSON.stringify(live.scores?.games || {});
+      if (liveSeen && sig !== liveSeen) renderApp(acc);
+      liveSeen = sig;
+    } catch { /* riprova al prossimo giro */ }
+  }, 60e3);
+}
+
 function renderApp(acc) {
-  if (!synced) { synced = true; syncLines(); refreshPush(); }
+  if (!synced) { synced = true; syncLines(); refreshPush(); watchLive(acc); }
   const inPlayer = state.view === 'player' && state.player;
   const tab = TABS.find((t) => t.id === state.tab);
   const content = h('section', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } });

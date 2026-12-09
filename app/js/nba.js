@@ -1,6 +1,7 @@
 // Lettura dei dati NBA dal database (scritti dal lavoro giornaliero).
 import { doc, getDoc, collection, getDocs } from '../vendor/firebase.js';
 import { db } from './fb.js';
+import { applyScores, applyGame } from './lib/live.js';
 
 // Le giornate NBA seguono il calendario di New York.
 export function nyToday(now = new Date()) {
@@ -27,30 +28,65 @@ export function tipDay(isoUtc) {
   return new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Rome' }).format(new Date(isoUtc)).replace('.', '');
 }
 
+// Dati del giorno (3 aggiornamenti al giorno) e dati live (ogni pochi minuti):
+// in memoria per poco, poi si rileggono.
 const cache = new Map();
-
-export async function loadDay(date) {
-  const key = 'day:' + date;
-  if (cache.has(key)) return cache.get(key);
-  const snap = await getDoc(doc(db, 'sports', 'nba', 'days', date));
-  const val = snap.exists() ? snap.data() : null;
-  cache.set(key, val);
-  return val;
+const BASE_TTL = 10 * 60e3, LIVE_TTL = 60e3;
+async function cached(key, ttl, load) {
+  const c = cache.get(key);
+  if (c && c.p) return c.p;                                   // lettura già in corso
+  if (c && Date.now() - c.t < ttl) return c.v;               // ancora fresco
+  const p = load().then(
+    (v) => { cache.set(key, { t: Date.now(), v }); return v; },
+    (e) => { if (c) { cache.set(key, c); return c.v; } cache.delete(key); throw e; }); // senza rete: l'ultimo dato
+  cache.set(key, { t: c ? c.t : 0, v: c ? c.v : undefined, p });
+  return p;
 }
 
-// Tutti i giocatori di una partita (due documenti, uno per squadra).
-export async function loadGame(date, gameId) {
-  const key = `game:${date}:${gameId}`;
-  if (cache.has(key)) return cache.get(key);
+const baseDay = (date) => cached('day:' + date, BASE_TTL, async () => {
+  const snap = await getDoc(doc(db, 'sports', 'nba', 'days', date));
+  return snap.exists() ? snap.data() : null;
+});
+
+// Live: punteggi, assenti e linee di riferimento (scritti dal servizio live)
+export const loadLive = (date) => cached('live:' + date, LIVE_TTL, async () => {
+  const out = { scores: null, injuries: null, lines: {}, at: Date.now() };
+  try {
+    const qs = await getDocs(collection(db, 'sports', 'nba', 'days', date, 'live'));
+    for (const d of qs.docs) {
+      if (d.id === 'scores') out.scores = d.data();
+      else if (d.id === 'injuries') out.injuries = d.data();
+      else out.lines[d.id] = d.data();
+    }
+  } catch { /* senza live si usano i dati del giorno */ }
+  return out;
+});
+
+export async function loadDay(date) {
+  const [day, live] = await Promise.all([baseDay(date), loadLive(date)]);
+  return applyScores(day, live.scores);
+}
+
+const baseGame = (date, gameId) => cached(`game:${date}:${gameId}`, BASE_TTL, async () => {
   const [g, teams] = await Promise.all([
     getDoc(doc(db, 'sports', 'nba', 'days', date, 'games', gameId)),
     getDocs(collection(db, 'sports', 'nba', 'days', date, 'games', gameId, 'teams'))
   ]);
   if (!g.exists()) return null;
-  const players = teams.docs.flatMap((t) => t.data().players || []);
-  const val = { ...g.data(), players };
-  cache.set(key, val);
-  return val;
+  return { ...g.data(), players: teams.docs.flatMap((t) => t.data().players || []) };
+});
+
+// Tutti i giocatori di una partita (due documenti, uno per squadra) con i dati live.
+const merged = new Map();
+export async function loadGame(date, gameId) {
+  const [base, live] = await Promise.all([baseGame(date, gameId), loadLive(date)]);
+  if (!base) return null;
+  const key = `${date}:${gameId}`;
+  const m = merged.get(key);
+  if (m && m.base === base && m.live === live) return m.v;
+  const v = applyGame(base, { scores: live.scores, injuries: live.injuries, lines: live.lines[gameId] });
+  merged.set(key, { base, live, v });
+  return v;
 }
 
 export async function loadAllGames(date, day) {
@@ -63,7 +99,7 @@ export async function loadVerification() {
   return snap.exists() ? snap.data() : null;
 }
 
-export function clearCache() { cache.clear(); }
+export function clearCache() { cache.clear(); merged.clear(); }
 
 // Stato del giocatore in italiano
 export function statusIt(s) {

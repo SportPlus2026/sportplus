@@ -1,0 +1,12 @@
+# Servizio live di Sport+ (Cloudflare Workers, piano gratuito).
+# Si pubblica da GitHub Actions (job "live" in .github/workflows/test.yml).
+name = "sportplus-live"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[triggers]
+crons = ["* * * * *"]   # ogni minuto; fuori dalle ore delle partite non fa nulla
+
+[observability]
+enabled = true
