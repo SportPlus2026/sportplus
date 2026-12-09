@@ -13,7 +13,7 @@ from datetime import datetime
 
 SOCCER_PARAMS = {
     'half_life_days': 180.0,   # dopo quanti giorni una partita pesa la metà
-    'prior_games': 4.0,        # partite "di media lega" aggiunte a ogni squadra
+    'prior_games': 5.0,        # partite "di media lega" aggiunte a ogni squadra
     'rho': -0.08,              # correzione Dixon-Coles dei risultati bassi (0-0, 1-0, 0-1, 1-1)
     'max_goals': 10,
     'iters': 30,
@@ -141,3 +141,45 @@ def no_vig2(a, b):
     if not (a and b):
         return None
     return (1 / a) / (1 / a + 1 / b)
+
+
+def implied_goals(p1, pX, p2, p_over=None, line=2.5, total_guess=2.6, rho=None):
+    """Gol attesi (casa, trasferta) che riproducono i prezzi del mercato senza margine:
+    1X2 fissa lo squilibrio tra le squadre, l'Over/Under (se c'è) il totale.
+    Da questi si ricavano i mercati che il riferimento non quota (Gol/NoGol, gol per squadra, primo tempo...)."""
+    rho = SOCCER_PARAMS['rho'] if rho is None else rho
+
+    def with_total(T):
+        # squilibrio: bisezione su d = lh - la perché P(1) - P(2) torni
+        target = p1 - p2
+        lo, hi = -T + 0.02, T - 0.02
+        for _ in range(28):
+            d = (lo + hi) / 2
+            M = markets(score_matrix((T + d) / 2, (T - d) / 2, rho, 9))
+            if M['1'] - M['2'] < target:
+                lo = d
+            else:
+                hi = d
+        d = (lo + hi) / 2
+        return (T + d) / 2, (T - d) / 2
+
+    if p_over is None:
+        # senza Over/Under: il totale si sceglie perché il pareggio torni
+        lo, hi = 0.6, 6.0
+        for _ in range(26):
+            T = (lo + hi) / 2
+            lh, la = with_total(T)
+            if markets(score_matrix(lh, la, rho, 9))['X'] > pX:
+                lo = T
+            else:
+                hi = T
+        return with_total((lo + hi) / 2)
+    lo, hi = 0.6, 6.0
+    for _ in range(26):
+        T = (lo + hi) / 2
+        lh, la = with_total(T)
+        if markets(score_matrix(lh, la, rho, 9))[f'o{line}'] < p_over:
+            lo = T
+        else:
+            hi = T
+    return with_total((lo + hi) / 2)

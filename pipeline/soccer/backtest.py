@@ -100,10 +100,42 @@ def evaluate(rows, label, weights=(0, 0.2, 0.35, 0.5, 0.7, 1.0)):
     return out
 
 
+def secondary(rows, label):
+    """Mercati che il riferimento non quota: modello da solo contro gol attesi ricavati dalle quote."""
+    mean = lambda v: sum(v) / len(v) if v else float('nan')
+    keys = {'gg': lambda m: m['score'][0] > 0 and m['score'][1] > 0,
+            'h_o0.5': lambda m: m['score'][0] > 0.5, 'a_o0.5': lambda m: m['score'][1] > 0.5,
+            'h_o1.5': lambda m: m['score'][0] > 1.5, 'a_o1.5': lambda m: m['score'][1] > 1.5,
+            'o1.5': lambda m: sum(m['score']) > 1.5, 'o3.5': lambda m: sum(m['score']) > 3.5}
+    ht = {'ht_o0.5': lambda m: sum(m['ht']) > 0.5, 'ht_o1.5': lambda m: sum(m['ht']) > 1.5, 'ht_1': lambda m: m['ht'][0] > m['ht'][1]}
+    res = {k: ([], []) for k in list(keys) + list(ht)}
+    n = 0
+    for m, pr, _ in rows:
+        o = m.get('odds') or {}
+        nv = SM.no_vig3(o.get('home'), o.get('draw'), o.get('away'))
+        if not nv:
+            continue
+        po = SM.no_vig2(o.get('over'), o.get('under')) if o.get('totalLine') in (1.5, 2.5, 3.5) else None
+        lh, la = SM.implied_goals(*nv, p_over=po, line=o.get('totalLine') or 2.5)
+        mk = SM.markets(SM.score_matrix(lh, la))
+        n += 1
+        for k, f in keys.items():
+            y = f(m)
+            res[k][0].append(ll(pr['ft'][k], y)); res[k][1].append(ll(mk[k], y))
+        if m.get('ht'):
+            s_ = pr.get('ht_share', 0.44)
+            mh = SM.markets(SM.score_matrix(lh * 0.44, la * 0.44, SM.SOCCER_PARAMS['rho'] * 0.5, 8))
+            for k, f in ht.items():
+                y = f(m); kk = k[3:] if k != 'ht_1' else '1'
+                res[k][0].append(ll(pr['ht'][kk], y)); res[k][1].append(ll(mh[kk], y))
+    print(label, 'partite con quote', n, json.dumps({k: {'modello': round(mean(a), 4), 'dalle_quote': round(mean(b), 4), 'n': len(a)} for k, (a, b) in res.items()}), flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', required=True)
     ap.add_argument('--grid', action='store_true')
+    ap.add_argument('--implied', action='store_true')
     a = ap.parse_args()
     t0 = time.time()
     data = load(a.data)
@@ -124,6 +156,8 @@ def main():
             best = (score, params, allrows)
     _, params, allrows = best
     print('MIGLIORI PARAMETRI', json.dumps(params), flush=True)
+    if a.implied:
+        secondary(allrows, 'SECONDARI')
     by_lg = defaultdict(list)
     for row in allrows:
         by_lg[row[0]['league']].append(row)
