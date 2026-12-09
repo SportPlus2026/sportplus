@@ -8,17 +8,12 @@ jobs:
     steps:
       - run: |
           python3 - <<'PY'
-          import urllib.request, json
-          H={'User-Agent':'Mozilla/5.0','Referer':'https://www.nba.com/','Origin':'https://www.nba.com','Accept':'application/json'}
-          urls=['https://cdn.nba.com/static/json/staticData/playerIndex.json',
-                'https://stats.nba.com/stats/playerindex?LeagueID=00&Season=2026-27',
-                'https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json',
-                'https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json',
-                'https://cdn.nba.com/headshots/nba/latest/260x190/1628960.png',
-                'https://www.nba.com/players']
-          for u in urls:
-              try:
-                  r=urllib.request.urlopen(urllib.request.Request(u,headers=H),timeout=20); b=r.read()
-                  print(r.status, len(b), u, b[:150])
-              except Exception as e: print('ERR', u, str(e)[:120])
+          import urllib.request, urllib.parse, json
+          q = """SELECT ?espn ?nba ?name WHERE { ?p wdt:P3685 ?espn ; wdt:P3647 ?nba . OPTIONAL { ?p rdfs:label ?name FILTER(lang(?name)='en') } }"""
+          u = 'https://query.wikidata.org/sparql?format=json&query=' + urllib.parse.quote(q)
+          r = urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'SportPlus/1.0 (sportplus.appweb.2026@gmail.com)', 'Accept': 'application/sparql-results+json'}), timeout=60)
+          rows = json.load(r)['results']['bindings']
+          print('righe', len(rows))
+          m = {x['espn']['value']: (x['nba']['value'], x.get('name', {}).get('value')) for x in rows}
+          for k in ['4278073','4433134','4395725','3112335','1966','4594268','4683021','5104157','4432158','4869342']: print(k, m.get(k))
           PY
