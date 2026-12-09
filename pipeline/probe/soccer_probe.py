@@ -16,11 +16,14 @@ if lg:
         return (d.get('slug'), d.get('name'), d.get('abbreviation')) if d else None
     with cf.ThreadPoolExecutor(16) as ex:
         slugs = [x for x in ex.map(slug, lg.get('items', [])) if x and x[0]]
-print('CAMPIONATI_ESPN', len(slugs))
+print('CAMPIONATI_ESPN', len(slugs), slugs[:5])
+for u in [f'{SITE}/eng.1/scoreboard', f'{SITE}/eng.1/scoreboard?dates=20261206', f'{SITE}/eng.1/scoreboard?dates=20261128-20261208', f'{SITE}/ita.1/scoreboard?dates=20261206']:
+    d = get(u); print('TEST', u, None if d is None else len(d.get('events', [])))
 def probe(s):
     sl, name, ab = s
-    sb = get(f'{SITE}/{sl}/scoreboard?dates=20261128-20261208&limit=500')
-    evs = (sb or {}).get('events', [])
+    evs = []
+    for dd in ['20261129', '20261130', '20261202', '20261203', '20261205', '20261206', '20261207']:
+        evs += (get(f'{SITE}/{sl}/scoreboard?dates={dd}') or {}).get('events', [])
     done = [e for e in evs if e['competitions'][0]['status']['type'].get('completed')]
     info = {'slug': sl, 'name': name, 'events': len(evs), 'done': len(done)}
     if done:
