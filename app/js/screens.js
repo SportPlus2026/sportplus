@@ -149,7 +149,9 @@ function mateSection(g, p, mk, line) {
 // Mercati di squadra della partita (solo prima dell'inizio): probabilità del mercato senza margine
 function teamMarkets(g, ctx) {
   const b = g.team;
-  if (!b || !(b.ml || b.spread || b.total)) return null;
+  if (!b || !(b.ml || b.spread || b.total)) {
+    return h('p', { class: 'vw-tm-note' }, 'Vincente, handicap e totale: il mercato di riferimento non ha ancora pubblicato le quote di questa partita. Compaiono da sole appena escono (di solito il giorno della partita).');
+  }
   const pct = (x) => `${Math.round(x * 100)}%`;
   const cell = (label, p, mo, onclick) => h('button', { class: 'vw-tm', onclick },
     h('span', { class: 'l' }, label), h('b', {}, pct(p)), h('small', {}, `min ${odds(mo)}`));
