@@ -4,6 +4,7 @@ import { db } from './fb.js';
 import { h, fill } from './lib/dom.js';
 import { dateLabel, shiftDay } from './lib/dates.js';
 import { pOverStat, playerProb, minOdds, statLines } from './lib/soccercalc.js';
+import { fetchLive, applyLive, liveLeagues } from './lib/soccerlive.js';
 
 const num = (x, d = 1) => (x == null ? '—' : Number(x).toLocaleString('it-IT', { maximumFractionDigits: d }));
 const odds = (x) => (x == null ? '—' : Number(x).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -38,6 +39,23 @@ export const loadSoccerVerification = () => cached('sv', 10 * 60e3, async () => 
   return s.exists() ? s.data() : null;
 });
 
+// Risultati in diretta: ESPN dal telefono + quelli del giro di fine partita (server)
+const loadServerLive = () => cached('sl', 60e3, async () => {
+  const s = await getDoc(doc(db, 'sports', 'soccer', 'meta', 'livestate'));
+  return s.exists() ? s.data().scores || {} : {};
+});
+export async function liveOf(day) {
+  if (!day) return {};
+  const server = await loadServerLive().catch(() => ({}));
+  const now = new Date();
+  const espn = liveLeagues(day, now).length ? await cached('le:' + day.date, 45e3, () => fetchLive(day, now)) : {};
+  return { ...server, ...espn };
+}
+export async function liveDay(date) {
+  const day = await loadSoccerDay(date);
+  return day ? applyLive(day, await liveOf(day)) : null;
+}
+
 // ── Elementi comuni ──
 function logo(team, size = 30) {
   const box = h('div', { class: 'sc-logo', 'aria-hidden': 'true', style: { width: size + 'px', height: size + 'px', background: team?.color || '#1F2A37', fontSize: Math.round(size / 3.2) + 'px' } }, (team?.abbr || '?').slice(0, 3));
@@ -67,7 +85,7 @@ export function soccerDateBar(ctx) {
 async function withDay(box, ctx, fn) {
   loading(box);
   try {
-    const day = await loadSoccerDay(ctx.state.sdate);
+    const day = await liveDay(ctx.state.sdate);
     if (!day || !(day.leagues || []).length) return message(box, 'Nessuna partita in questo giorno, oppure i dati non sono ancora pronti (si preparano fino a 3 giorni avanti).');
     await fn(day);
   } catch (e) { console.error(e); message(box, 'Non riesco a leggere i dati. Controlla la connessione e riprova.'); }
@@ -126,7 +144,7 @@ export function renderSoccerDay(box, ctx) {
         return h('section', { class: 'sc-area' }, h('h2', { class: 'sc-area-h' }, area),
           leagues.map(([l, ms]) => h('div', { class: 'sp-card sc-league' }, h('div', { class: 'sc-league-h' }, l.name, h('span', {}, `${ms.length}`)),
             ms.map((m) => h('button', { class: 'sc-row', onclick: () => ctx.openMatch(m.id) },
-              h('div', { class: 'sc-time' + (m.state === 'in' ? ' live' : '') }, m.state === 'pre' ? time(m.date) : m.state === 'in' ? 'LIVE' : 'Fin.'),
+              h('div', { class: 'sc-time' + (m.state === 'in' ? ' live' : '') }, m.state === 'pre' ? time(m.date) : m.state === 'in' ? (m.detail || 'LIVE') : (m.status === 'STATUS_POSTPONED' ? 'Rinv.' : 'Fin.')),
               h('div', { class: 'sc-teams' },
                 h('div', {}, logo(m.home, 20), h('span', {}, m.home.short || m.home.name), m.state !== 'pre' ? h('b', {}, num(m.home.score, 0)) : null),
                 h('div', {}, logo(m.away, 20), h('span', {}, m.away.short || m.away.name), m.state !== 'pre' ? h('b', {}, num(m.away.score, 0)) : null)),
@@ -142,9 +160,10 @@ export function renderSoccerDay(box, ctx) {
 export function renderSoccerMatch(box, ctx) {
   loading(box);
   const { id } = ctx.state.smatch;
-  loadSoccerMatch(ctx.state.sdate, id).then((b) => {
+  Promise.all([loadSoccerMatch(ctx.state.sdate, id), liveDay(ctx.state.sdate).catch(() => null)]).then(([b, day]) => {
     if (!b) return message(box, 'Partita non trovata.');
-    const f = b.fixture;
+    const now = (day?.leagues || []).flatMap((l) => l.matches).find((m) => m.id === id);
+    const f = now ? { ...b.fixture, state: now.state, status: now.status, detail: now.detail, home: { ...b.fixture.home, score: now.home.score }, away: { ...b.fixture.away, score: now.away.score } } : b.fixture;
     const sec = ctx.state.ssection || 'esito';
     const head = h('div', { class: 'sp-card sc-head' },
       h('div', { class: 'sub' }, `${b.leagueName || ''}${f.venue ? ' · ' + f.venue : ''}`),

@@ -151,7 +151,7 @@ with sync_playwright() as pw:
     day['picks'] = [dict(x, nbaId='1630577' if x['name'] == 'Julian Champagnie' else '999999' if x['name'] == 'Dylan Harper' else None) for x in day['picks']]
     sys.path.insert(0, os.path.dirname(__file__))
     import soccer_data
-    sdocs, sfx, spicks = soccer_data.build('2026-12-08')
+    sdocs, sfx, spicks, slive = soccer_data.build('2026-12-08')
     nba_docs.update(sdocs)
     p = page_with(b, {'user': U, 'docs': nba_docs})
     PNG = open(os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'icons', 'icon-192.png'), 'rb').read()
@@ -322,6 +322,9 @@ with sync_playwright() as pw:
     p.wait_for_selector('text=Nessuna partita NBA')
     check('giorno senza dati: messaggio chiaro', True)
     # ── Calcio ──
+    espn = []
+    p.route('https://site.api.espn.com/**', lambda r: (espn.append(r.request.url), r.fulfill(status=200, content_type='application/json',
+            headers={'access-control-allow-origin': '*'}, body=json.dumps(slive))))
     p.tap('nav.ap-tabs >> text=Home')
     p.tap('.ap-seg >> text=Calcio')
     p.wait_for_selector('.sc-pick')
@@ -333,6 +336,13 @@ with sync_playwright() as pw:
     p.wait_for_selector('.sc-row')
     check('calcio partite: competizione e partite', p.is_visible('.sc-league-h >> text=Serie A') and p.locator('.sc-row').count() == len(sfx))
     p.screenshot(path='/tmp/sc-day.png', full_page=True)
+    live_row = p.locator('.sc-row').nth(1)
+    check('calcio live: risultato e stato dal telefono (ESPN)', "63'" in live_row.inner_text() and '2' in live_row.inner_text() and '1' in live_row.inner_text(), live_row.inner_text())
+    check('calcio live: letta solo la competizione in corso', espn and all('/soccer/ita.1/scoreboard?dates=20261207-20261209' in u for u in espn), espn)
+    live_row.tap(); p.wait_for_selector('.sc-head')
+    check('calcio live: scheda con risultato e minuto, giocate chiuse', '2 – 1' in p.inner_text('.sc-head') and "63'" in p.inner_text('.sc-head')
+          and p.is_visible('text=Partita in corso'))
+    p.tap('button[aria-label=Indietro]'); p.wait_for_selector('.sc-row')
     p.fill('input[type=search]', 'genoa'); p.wait_for_timeout(100)
     check('calcio partite: ricerca squadra', p.locator('.sc-row').count() == 1)
     p.tap('.sc-row')
@@ -374,6 +384,7 @@ with sync_playwright() as pw:
     cards = [p.inner_text(f'.bt-card >> nth={i}') for i in range(p.locator('.bt-card').count())]
     check('calcio: la giocata compare nel registro (data del giorno)', any('Pareggio' in c and 'mar 8 dic' in c for c in cards), cards[:3])
     p.screenshot(path='/tmp/ui-soccer.png', full_page=True)
+    p.unroute('https://site.api.espn.com/**')
     p.tap('.ap-seg >> text=NBA')
     errs = [e for e in p.errors if 'status of 404' not in e]  # foto mancanti (previste: restano le iniziali)
     check('dati NBA: nessun errore in pagina', not errs, errs)

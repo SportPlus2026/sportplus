@@ -10,7 +10,7 @@ import { pushState, enablePush, disablePush, refreshPush, KINDS } from './push.j
 import { doc, getDoc, setDoc, serverTimestamp } from '../vendor/firebase.js';
 import { db, auth } from './fb.js';
 import { openAsk } from './askui.js';
-import { renderSoccerHome, renderSoccerDay, renderSoccerMatch, renderSoccerPlayers, renderSoccerVerify, soccerDateBar, romeToday } from './soccer.js';
+import { liveDay, renderSoccerHome, renderSoccerDay, renderSoccerMatch, renderSoccerPlayers, renderSoccerVerify, soccerDateBar, romeToday } from './soccer.js';
 import { renderBets, openBetSheet, openTeamBet, slipBar, setSlipListener } from './betsui.js';
 import {
   watchAccess, loginWithGoogle, loginWithEmail, registerWithEmail, resetPassword,
@@ -153,17 +153,27 @@ const svg = (d, s = 22) => `<svg aria-hidden="true" width="${s}" height="${s}" v
 
 // Home e Partite si aggiornano da sole quando cambiano i punteggi live
 // (solo con l'app aperta e nessuna finestra sopra).
-let liveTimer = null, liveSeen = '';
+let liveTimer = null, liveSeen = '', liveKey = '';
 function watchLive(acc) {
   if (liveTimer) return;
   liveTimer = setInterval(async () => {
-    if (document.visibilityState !== 'visible' || state.view !== 'tabs' || !['home', 'partite'].includes(state.tab) || state.sport !== 'nba') return;
-    if (document.querySelector('.ap-menu')) return;
+    if (document.visibilityState !== 'visible' || document.querySelector('.ap-menu, .bt-sheet')) return;
+    const soccer = state.sport === 'calcio' && (state.view === 'match' || (state.view === 'tabs' && ['home', 'partite'].includes(state.tab)));
+    const nba = state.sport === 'nba' && state.view === 'tabs' && ['home', 'partite'].includes(state.tab);
+    if (!soccer && !nba) return;
+    if (document.activeElement?.tagName === 'INPUT') return;   // non si ridisegna mentre si scrive
     try {
-      const live = await loadLive(state.date);
-      const sig = JSON.stringify(live.scores?.games || {});
-      if (liveSeen && sig !== liveSeen) renderApp(acc);
-      liveSeen = sig;
+      let sig;
+      const key = soccer ? 'c' + state.sdate : 'n' + state.date;
+      if (soccer) {
+        const day = await liveDay(state.sdate);
+        sig = JSON.stringify((day?.leagues || []).flatMap((l) => l.matches.map((m) => [m.id, m.state, m.detail, m.home.score, m.away.score])));
+      } else {
+        const live = await loadLive(state.date);
+        sig = JSON.stringify(live.scores?.games || {});
+      }
+      if (key === liveKey && sig !== liveSeen) renderApp(acc);   // stesso giorno, risultati cambiati
+      liveSeen = sig; liveKey = key;
     } catch { /* riprova al prossimo giro */ }
   }, 60e3);
 }

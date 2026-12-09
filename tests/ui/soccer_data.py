@@ -1,6 +1,6 @@
 """Dati di calcio per i test nel browser: tabelloni veri calcolati con i moduli del server
 sulle partite di Serie A del campione (quote reali del 13 dicembre)."""
-import json, os, sys
+import copy, json, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'pipeline'))
 from soccer import parse as SP, model as SM, stats_model as ST, players_model as PM, board as SB
 from soccer.leagues import LEAGUES, AREA
@@ -20,6 +20,9 @@ def build(date):
     # una partita con le squadre del campione (Genoa-Torino) così ci sono anche i giocatori
     fx[0] = dict(fx[0], home=dict(fx[0]['home'], id=m1['home']['id'], name='Genoa', short='Genoa', abbr='GEN'),
                  away=dict(fx[0]['away'], id=m1['away']['id'], name='Torino', short='Torino', abbr='TOR'))
+    # una partita iniziata da 45 minuti (rispetto all'ora finta dei test, 22:00 UTC dell'8): il giorno la dà ancora "da giocare",
+    # il risultato arriva dal telefono (ESPN)
+    fx[1] = dict(fx[1], date='2026-12-08T21:15Z')
     docs, boards, summ = {}, [], []
     for f in fx:
         b = {'goals': SB.goal_board(f, r), 'stats': SB.stats_board(f, sr), 'players': SB.players_board(f, rates, hist), 'modelScope': 'ita.1'}
@@ -33,4 +36,11 @@ def build(date):
     docs['sports/soccer/meta/verification'] = {'30': {'total': {'n': 10, 'won': 7, 'rate': 0.7, 'expected': 0.71},
                                                       'byKind': {'player': {'n': 6, 'won': 4, 'rate': 0.6667}, 'stat_sot': {'n': 4, 'won': 3, 'rate': 0.75}}},
                                                'days': [{'date': '2026-12-07', 'picks': [{'label': 'Rossi almeno 1 tiro in porta', 'home': 'Genoa', 'away': 'Torino', 'result': 'won', 'actual': 2}]}]}
-    return docs, fx, picks
+    live = copy.deepcopy(load('scoreboard_ita1_20261213.json'))
+    ev = [e for e in live['events'] if e['id'] == fx[1]['id']][0]
+    c = ev['competitions'][0]
+    c['status']['type'] = {'name': 'STATUS_SECOND_HALF', 'state': 'in', 'completed': False, 'shortDetail': "63'"}
+    for t in c['competitors']:
+        t['score'] = '2' if t['homeAway'] == 'home' else '1'
+    live['events'] = [ev]
+    return docs, fx, picks, live

@@ -34,6 +34,19 @@ export function needLive(days, now) {
   return reasons;
 }
 
+// Calcio: partite iniziate da almeno 105 minuti, non ancora chiuse (stesse regole di pipeline/live_soccer.py)
+const SOCCER_DUE_MIN = 105, SOCCER_GIVE_UP_H = 10;
+export function needSoccer(live, state, now) {
+  const reasons = [];
+  for (const [id, f] of Object.entries(live?.fixtures || {})) {
+    const s = state?.settled?.[id];
+    if (s === 'done' || (typeof s === 'number' && s >= MAX_TRIES)) continue;
+    const age = (now - new Date(f.t)) / 60e3;
+    if (age >= SOCCER_DUE_MIN && age <= SOCCER_GIVE_UP_H * 60) reasons.push(`calcio ${id} da chiudere`);
+  }
+  return reasons;
+}
+
 export async function check(env, now = new Date(), { dispatch = true, fetchFn = fetch } = {}) {
   const sa = JSON.parse(env.SA_JSON);
   const db = new Firestore(sa.project_id, await accessToken(sa, fetchFn, now.getTime()), fetchFn);
@@ -44,6 +57,10 @@ export async function check(env, now = new Date(), { dispatch = true, fetchFn = 
     days.push({ day, scores: (await db.get(`sports/nba/days/${date}/live/scores`))?.data || null });
   }
   const reasons = needLive(days, now);
+  try {
+    const live = (await db.get('sports/soccer/meta/live'))?.data;
+    if (live) reasons.push(...needSoccer(live, (await db.get('sports/soccer/meta/livestate'))?.data || null, now));
+  } catch (e) { console.log('calcio', e.message); }
   let started = false;
   if (reasons.length && dispatch) {
     const r = await fetchFn(`https://api.github.com/repos/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {

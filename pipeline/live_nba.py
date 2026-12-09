@@ -131,6 +131,9 @@ class FirestoreStore:
     def set_merge(self, path, data):
         self.db.document(path).set(data, merge=True)
 
+    def set(self, path, data):
+        self.db.document(path).set(data)
+
     def update_if(self, path, data, update_time):
         try:
             self.db.document(path).update(data, option=self.db.write_option(last_update_time=update_time))

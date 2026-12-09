@@ -183,7 +183,23 @@ def verification(picks):
     return out
 
 
-def write_firestore(days_out, verif):
+LIVE_BEFORE_H, LIVE_AHEAD_H = 12, 36
+
+
+def live_fixtures(fixtures, now):
+    """Partite non ancora finite, iniziate da meno di 12 ore o che iniziano entro 36: il giro live
+    le chiude a fine partita (sports/soccer/meta/live)."""
+    out = {}
+    for f in fixtures:
+        if f['state'] == 'post' or not f.get('date'):
+            continue
+        h = (dt.datetime.fromisoformat(f['date'].replace('Z', '+00:00')) - now).total_seconds() / 3600
+        if -LIVE_BEFORE_H <= h <= LIVE_AHEAD_H:
+            out[f['id']] = {'t': f['date'], 'lg': f['league']}
+    return out
+
+
+def write_firestore(days_out, verif, live=None):
     db = R._db()
     base = db.collection('sports').document('soccer')
     for date, (index, boards) in days_out.items():
@@ -196,6 +212,8 @@ def write_firestore(days_out, verif):
         batch.commit()
         dref.set(index)
     base.collection('meta').document('verification').set(verif)
+    if live is not None:
+        base.collection('meta').document('live').set(live)
 
 
 def main():
@@ -247,8 +265,9 @@ def main():
             store.write(index, 'out', f'soccer_{d}.json')
             store.write(dict(list(boards.items())[:5]), 'out', f'soccer_{d}_matches.json')
         store.write(verif, 'out', 'soccer_verification.json')
+        store.write({'fixtures': live_fixtures(fixtures, now)}, 'out', 'soccer_live.json')
     else:
-        write_firestore(days_out, verif)
+        write_firestore(days_out, verif, {'fixtures': live_fixtures(fixtures, now), 'at': now})
         try:
             R.notify_all({'date': '', 'picks': []}, settled)   # solo notifiche delle giocate chiuse
         except Exception as e:

@@ -1,4 +1,4 @@
-name: Dati NBA live
+name: Dati live (NBA e calcio)
 # Avviato ogni 15 minuti dall'orologio su Cloudflare, solo quando ci sono
 # partite vicine, in corso o da chiudere (pipeline/live_nba.py).
 on:
@@ -20,5 +20,8 @@ jobs:
         env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
         run: |
           echo "$SA" > "$RUNNER_TEMP/sa.json"; export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          python pipeline/live_nba.py
+          ok=0
+          python pipeline/live_nba.py || ok=1
+          python pipeline/live_soccer.py || ok=1
           rm -f "$RUNNER_TEMP/sa.json"
+          exit $ok
