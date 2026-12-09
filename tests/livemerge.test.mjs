@@ -11,7 +11,7 @@ const load = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url)));
 const day = load('./fixtures/nba/board_day.json');
 const games = [load('./fixtures/nba/board_game.json'), load('./fixtures/nba/board_game2.json')];
 const g79 = games.find((g) => g.game.id === '401937079');
-const props = parsePropbets(load('./fixtures/espn/propbets.json').items);   // stessa partita (401937079)
+const props = parsePropbets(load('./fixtures/live/propbets.json').items);   // stessa partita (401937079)
 const frozen = JSON.stringify(g79);
 
 test('senza dati live la partita resta identica', () => {
@@ -52,7 +52,7 @@ test('assenti: stato aggiornato (chi non è in elenco è disponibile)', () => {
   assert.equal(out.players.find((p) => p.id === someone.id).status, 'Out');
   if (outP) assert.equal(out.players.find((p) => p.id === outP.id).status, 'Active');
   // con i dati ESPN reali gli stati coincidono con quelli scritti dal server quella sera
-  const real = parseInjuries(load('./fixtures/espn/injuries.json'));
+  const real = parseInjuries(load('./fixtures/live/injuries.json'));
   const again = applyGame(g79, { injuries: { status: real } });
   assert.ok(again.players.filter((p) => p.statusLive).length <= 3);
 });

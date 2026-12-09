@@ -10,7 +10,7 @@ import { enc, dec, encFields, decFields, accessToken } from '../live/src/google.
 import { run, planTasks, inWindow, nyDate } from '../live/src/index.js';
 import { pyRound } from '../live/src/round.js';
 
-const fx = (n) => JSON.parse(readFileSync(new URL('./fixtures/espn/' + n, import.meta.url)));
+const fx = (n) => JSON.parse(readFileSync(new URL('./fixtures/live/' + n, import.meta.url)));
 const summary = fx('summary_final.json');
 const GID = summary.header.id;
 
