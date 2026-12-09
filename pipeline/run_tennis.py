@@ -228,8 +228,12 @@ def main():
         import oddsapi as OA
         client = OA.client_from_env(store, today)
         events = OA.tennis_events(client)
-        if events:
-            print(f'quote gratuite (The Odds API): {len(events)} partite di tennis', flush=True)
+        if client:
+            tk = [x['key'] for x in client.sports() if x.get('active') and x['key'].startswith('tennis_')]
+            print(f'quote gratuite (The Odds API): chiave OK, tornei di tennis attivi {tk}, partite con quote {len(events)}, '
+                  f'crediti rimasti {client.state.get("remaining")}, spendibili oggi {client.left_today()}', flush=True)
+        else:
+            print('quote gratuite (The Odds API): chiave non presente', flush=True)
     except Exception as e:
         print('ATTENZIONE quote The Odds API (tennis):', str(e)[:200], flush=True)
     wanted = [(today + dt.timedelta(days=d)).isoformat() for d in range(a.days)]
