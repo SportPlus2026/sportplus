@@ -1,0 +1,143 @@
+"""Calcio: il tabellone di una partita (tutti i mercati) e i consigliati del giorno. Funzioni pure."""
+from __future__ import annotations
+import math
+
+from . import model as SM, stats_model as ST, players_model as PM
+from .parse import PCOLS
+
+I = {c: k for k, c in enumerate(PCOLS)}
+r4 = lambda x: None if x is None else round(x, 4)
+dk = lambda k: k.replace('.', '_')    # nel database niente punti nei nomi dei campi: o2.5 → o2_5
+GOAL_KEYS = ['1', 'X', '2', '1X', 'X2', '12', 'gg', 'o0.5', 'o1.5', 'o2.5', 'o3.5', 'o4.5', 'o5.5',
+             'h_o0.5', 'h_o1.5', 'h_o2.5', 'a_o0.5', 'a_o1.5', 'a_o2.5']
+
+
+def goal_board(fixture, ratings: SM.GoalRatings):
+    """Gol: dalle quote di riferimento (senza margine) se ci sono, altrimenti dal modello."""
+    o = fixture.get('odds') or {}
+    nv = SM.no_vig3(o.get('home'), o.get('draw'), o.get('away'))
+    if nv:
+        po = SM.no_vig2(o.get('over'), o.get('under')) if o.get('totalLine') in (0.5, 1.5, 2.5, 3.5, 4.5) else None
+        lh, la = SM.implied_goals(*nv, p_over=po, line=o.get('totalLine') or 2.5)
+        src = 'mercato'
+    else:
+        lh, la = ratings.expected(fixture['home']['id'], fixture['away']['id'], fixture.get('neutral'))
+        src = 'modello'
+    ft = SM.markets(SM.score_matrix(lh, la, ratings.P['rho'], 10))
+    s = ratings.ht_share
+    ht = SM.markets(SM.score_matrix(lh * s, la * s, ratings.P['rho'] * 0.5, 8))
+    out = {'src': src, 'lh': r4(lh), 'la': r4(la), 'htShare': r4(s),
+           'ft': {dk(k): r4(ft[k]) for k in GOAL_KEYS}, 'ht': {dk(k): r4(ht[k]) for k in ('1', 'X', '2', 'o0.5', 'o1.5', 'o2.5', 'gg')}}
+    if nv:
+        # i tre esiti come li prezza il mercato (la tabella dei risultati li riproduce quasi uguali)
+        out['ft']['1'], out['ft']['X'], out['ft']['2'] = (r4(x) for x in nv)
+        out['ft']['1X'], out['ft']['X2'], out['ft']['12'] = r4(nv[0] + nv[1]), r4(nv[1] + nv[2]), r4(nv[0] + nv[2])
+        if po is not None:
+            out['ft'][dk(f"o{o['totalLine']}")] = r4(po)
+        out['odds'] = {k: o.get(k) for k in ('home', 'draw', 'away', 'totalLine', 'over', 'under')}
+    return out
+
+
+def stats_board(fixture, sr: ST.StatRatings):
+    out = {}
+    for s in ST.STATS:
+        if s not in sr.lg:
+            continue
+        h, a = sr.expected(s, fixture['home']['id'], fixture['away']['id'])
+        out[s] = {'home': r4(h), 'away': r4(a), 'k': sr.P['k_total'][s], 'kTeam': sr.P['k_team'][s]}
+    return out
+
+
+def probable_lineup(team_id, recent_matches, n_last=5):
+    """Probabili titolari: chi è partito titolare in almeno 3 delle ultime 5 partite della squadra (ordine: più titolarità)."""
+    ms = [m for m in recent_matches if team_id in (m['home']['id'], m['away']['id'])][-n_last:]
+    starts, names = {}, {}
+    for m in ms:
+        side = 'home' if m['home']['id'] == team_id else 'away'
+        for p in m.get('players') or []:
+            if p[I['side']] == side:
+                names[p[I['id']]] = (p[I['name']], p[I['pos']])
+                if p[I['start']]:
+                    starts[p[I['id']]] = starts.get(p[I['id']], 0) + 1
+    need = min(3, len(ms))
+    keep = sorted([pid for pid, k in starts.items() if k >= need], key=lambda pid: -starts[pid])
+    return [(pid, names[pid][0], names[pid][1], starts[pid], len(ms)) for pid in keep]
+
+
+def players_board(fixture, rates: PM.PlayerRates, recent_matches):
+    out = {}
+    for side in ('home', 'away'):
+        rows = []
+        for pid, name, pos, st, of in probable_lineup(fixture[side]['id'], recent_matches):
+            x = rates.p.get(pid) or {}
+            if x.get('min', 0) <= 0:
+                continue
+            exp = {s: r4(rates.expected(pid, s)) for s in PM.PSTATS}
+            rows.append({'id': pid, 'name': name, 'pos': pos, 'role': x.get('role') or PM.role(pos), 'starts': f'{st}/{of}',
+                         'mins': round(rates.expected_minutes(pid)), 'exp': exp})
+        out[side] = rows
+    return out
+
+
+# ── Consigliati del giorno ───────────────────────────────────
+# Solo mercati dove il calcolo ha superato la verifica e nella fascia di probabilità ben calibrata.
+PICK_BAND = (0.62, 0.86)
+
+
+def candidate_picks(fixture, board):
+    """Selezioni candidate di una partita: (probabilità, descrizione...)."""
+    c = []
+    g = board['goals']
+    if g['src'] == 'modello':   # con le quote il modello non aggiunge nulla: niente consigli sui gol
+        for k, label in (('1X', '1X'), ('X2', 'X2'), ('o1_5', 'Over 1,5'), ('gg', 'Gol')):
+            c.append((g['ft'][k], 'goals', k, 'yes', None, label))
+        c.append((1 - g['ft']['o3_5'], 'goals', 'o3_5', 'no', None, 'Under 3,5'))
+        c.append((1 - g['ft']['gg'], 'goals', 'gg', 'no', None, 'No Gol'))
+    for s in ('yc', 'sh', 'sot', 'fo'):     # angoli esclusi: vantaggio troppo piccolo
+        st = board['stats'].get(s)
+        if not st:
+            continue
+        mu = st['home'] + st['away']
+        L = math.floor(mu) + 0.5
+        for line in (L - 1, L + 1):
+            if line <= 0:
+                continue
+            p = ST.p_over(mu, line, st['k'])[0]
+            c.append((p, 'stat', s, 'over', line, f'{ST.STATS[s]} partita Over {fmt(line)}'))
+            c.append((1 - p, 'stat', s, 'under', line, f'{ST.STATS[s]} partita Under {fmt(line)}'))
+    for side in ('home', 'away'):
+        for pl in board['players'].get(side, []):
+            for s, n, label in (('sot', 1, 'almeno 1 tiro in porta'), ('sh', 2, 'almeno 2 tiri'), ('fo', 1, 'almeno 1 fallo')):
+                p = PM.p_at_least(pl['exp'][s], n)
+                c.append((p, 'player', s, 'over', n, f"{pl['name']} {label}", pl['id']))
+    return c
+
+
+def fmt(x):
+    return ('%g' % x).replace('.', ',')
+
+
+def day_picks(fixtures_boards, max_picks=12, per_match=2):
+    """I consigliati: probabilità nella fascia affidabile, al massimo 2 per partita e 1 per giocatore."""
+    cands = []
+    for fx, b in fixtures_boards:
+        for c in candidate_picks(fx, b):
+            if PICK_BAND[0] <= c[0] <= PICK_BAND[1]:
+                cands.append((fx, c))
+    cands.sort(key=lambda t: -t[1][0])
+    out, per, players = [], {}, set()
+    for fx, c in cands:
+        if per.get(fx['id'], 0) >= per_match:
+            continue
+        if c[1] == 'player' and c[6] in players:
+            continue
+        p = c[0]
+        out.append({'matchId': fx['id'], 'league': fx['league'], 'date': fx['date'], 'home': fx['home']['name'], 'away': fx['away']['name'],
+                    'kind': c[1], 'key': c[2], 'side': c[3], 'line': c[4], 'label': c[5], 'playerId': c[6] if c[1] == 'player' else None,
+                    'p': r4(p), 'minOdds': math.floor(100 / p + 0.5) / 100})
+        per[fx['id']] = per.get(fx['id'], 0) + 1
+        if c[1] == 'player':
+            players.add(c[6])
+        if len(out) >= max_picks:
+            break
+    return out

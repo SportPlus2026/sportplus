@@ -45,6 +45,9 @@ def settle_leg(leg: dict, game: dict | None) -> str | None:
     """Esito di una selezione; None se la partita non è ancora nell'archivio."""
     if game is None:
         return None
+    if leg.get('sport') == 'soccer':
+        from soccer.settle import settle as _soccer
+        return _soccer(leg, game)[0]
     if leg.get('team') is True:   # selezione di squadra (nei giocatori 'team' è la sigla)
         return settle_team_leg(leg, game)
     row = next((p for p in game['players'] if p['id'] == leg['playerId']), None)
@@ -96,6 +99,9 @@ def effective_odds(bet: dict, legs: list[dict]) -> float:
 def _actual(leg, game):
     if not game:
         return None
+    if leg.get('sport') == 'soccer':
+        from soccer.settle import settle as _soccer
+        return _soccer(leg, game)[1]
     if leg.get('team') is True:   # selezione di squadra (nei giocatori 'team' è la sigla)
         return team_value(leg, game)
     row = next((p for p in game['players'] if p['id'] == leg['playerId']), None)
