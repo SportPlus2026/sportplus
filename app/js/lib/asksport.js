@@ -2,7 +2,7 @@
 // answerSoccer(domanda, dati) / answerTennis(domanda, dati) → { text, items, chips, needBoards? }
 // Un elemento con open = { sport, id } apre la scheda della partita.
 import { norm } from './ask.js';
-import { itDetail } from './livetext.js';
+import { itDetail, itRound } from './livetext.js';
 
 const pct = (x) => (x == null ? '—' : `${Math.round(x * 100)}%`);
 const n2 = (x) => (x == null ? '—' : Number(x).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -150,7 +150,7 @@ function tennisLine(m) {
   const vs = `${m.a.sn} – ${m.b.sn}`;
   const sets = (m.s || []).map((x) => `${x[0]}-${x[1]}`).join(' ');
   const st = m.state === 'in' ? `in corso ${sets}` : m.state === 'post' ? `finale ${sets}` : `ore ${time(m.d)}`;
-  return { label: vs, sub: `${m.tour} ${m.tname} (${SURF[m.surface] || m.surface}) · ${m.r || ''} · ${st}${m.p != null ? ` · ${m.a.sn} ${pct(m.p)}, ${m.b.sn} ${pct(1 - m.p)}` : ''}`,
+  return { label: vs, sub: `${m.tour} ${m.tname} (${SURF[m.surface] || m.surface}) · ${itRound(m.r)} · ${st}${m.p != null ? ` · ${m.a.sn} ${pct(m.p)}, ${m.b.sn} ${pct(1 - m.p)}` : ''}`,
     open: { sport: 'tennis', id: m.id } };
 }
 export function findTennisPlayers(q, ms) {
@@ -193,7 +193,7 @@ export function answerTennis(question, data) {
     const me = m[side], op = m[side === 'a' ? 'b' : 'a'];
     const pm = m.p == null ? null : side === 'a' ? m.p : 1 - m.p;
     const text = players.length === 1 || players.every((x) => x.m.id === m.id)
-      ? [`${me.n}${me.seed ? ` (testa di serie ${me.seed})` : ''} contro ${op.n}, ${m.tname} (${SURF[m.surface] || m.surface}), ${m.r || ''}.`,
+      ? [`${me.n}${me.seed ? ` (testa di serie ${me.seed})` : ''} contro ${op.n}, ${m.tname} (${SURF[m.surface] || m.surface}), ${itRound(m.r).toLowerCase()}.`,
         m.state === 'pre' ? (pm != null ? `Probabilità di vittoria ${pct(pm)} (quota minima ${n2(minOdds(pm))}). Elo sulla superficie: ${me.elo ?? '—'} contro ${op.elo ?? '—'}.` : 'Formato speciale: niente probabilità.') : tennisLine(m).sub]
       : ['Ho trovato più giocatori con questo nome:'];
     return { text, items: players.slice(0, 6).map((x) => tennisLine(x.m)), chips: [] };

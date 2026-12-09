@@ -4,7 +4,7 @@ import { db } from './fb.js';
 import { h, fill } from './lib/dom.js';
 import { dateLabel, shiftDay } from './lib/dates.js';
 import { fetchLive, applyLive, liveTours } from './lib/tennislive.js';
-import { itDetail } from './lib/livetext.js';
+import { itDetail, itRound } from './lib/livetext.js';
 
 const num = (x, d = 1) => (x == null ? '—' : Number(x).toLocaleString('it-IT', { maximumFractionDigits: d }));
 const odds = (x) => (x == null ? '—' : Number(x).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -155,7 +155,7 @@ export function renderTennisMatch(box, ctx) {
     const b = doc_.board;
     const sec = ctx.state.tsection || 'esito';
     const head = h('div', { class: 'sp-card sc-head' },
-      h('div', { class: 'sub' }, `${f.tname}${f.r ? ' · ' + f.r : ''}`),
+      h('div', { class: 'sub' }, `${f.tname}${f.r ? ' · ' + itRound(f.r) : ''}`),
       h('div', { style: { display: 'flex', justifyContent: 'center', gap: '6px' } }, surfChip(f.surf), h('span', { class: 'vw-tag', style: { color: 'var(--text-2)', background: 'rgba(255,255,255,0.06)' } }, `al meglio dei ${b?.bo || 3} set`)),
       h('div', { class: 'tn-head' },
         h('div', { class: f.w === 1 ? 'win' : '' }, h('b', {}, name(f.a)), h('small', {}, f.a.c || '')),
@@ -219,7 +219,7 @@ function forma(f, d) {
   const side = (p, x) => h('section', { class: 'sp-card pl-sec' },
     h('h2', {}, name(p), h('span', { class: 'vw-tag', style: { color: 'var(--text-2)', background: 'rgba(255,255,255,0.06)' } }, `Elo ${x?.elo ?? '—'}`)),
     x ? h('div', { class: 'sub' }, `Ultimi 12 mesi ${x.year[0]}-${x.year[1]} · su ${SURF[f.surf]?.toLowerCase() || f.surf} ${x.surf[0]}-${x.surf[1]} · partite in archivio ${x.n}`) : null,
-    (x?.last || []).map((r) => h('div', { class: 'bt-leg' }, h('span', {}, `${dateLabel(r.d)} · ${r.op}`, h('small', {}, ` · ${r.t}${r.r ? ', ' + r.r : ''}`)),
+    (x?.last || []).map((r) => h('div', { class: 'bt-leg' }, h('span', {}, `${dateLabel(r.d)} · ${r.op}`, h('small', {}, ` · ${r.t}${r.r ? ', ' + itRound(r.r).toLowerCase() : ''}`)),
       h('span', { class: `bt-res ${r.w ? 'won' : 'lost'}` }, `${r.w ? 'V' : 'P'} ${r.s}`))),
     x && x.n < 20 ? note('Poche partite in archivio: probabilità meno sicure.') : null);
   const hh = d.h2h || { a: 0, b: 0, last: [] };

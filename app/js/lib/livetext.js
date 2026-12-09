@@ -23,3 +23,17 @@ export function itDetail(s) {
   if (/^(Start|Warm|In Progress)/i.test(t)) return 'In corso';
   return t;   // minuti ("63'", "90'+3'") e tutto il resto restano come sono
 }
+
+// Turni del tennis
+const ROUNDS = { 'Quarterfinal': 'Quarti di finale', 'Semifinal': 'Semifinale', 'Final': 'Finale', 'Group Stage': 'Fase a gironi',
+  'Qualifying Final': 'Ultimo turno di qualificazione', 'Bronze Medal Match': 'Finale per il bronzo', 'Gold Medal Match': 'Finale per l’oro' };
+export function itRound(r) {
+  const t = String(r || '').trim();
+  if (ROUNDS[t]) return ROUNDS[t];
+  let m = t.match(/^Round (\d+)$/i);
+  if (m) return `${m[1]}° turno`;
+  m = t.match(/^Qualifying (\d)(st|nd|rd|th) Round$/i);
+  if (m) return `Qualificazioni, ${m[1]}° turno`;
+  if (/^Round of 16$/i.test(t)) return 'Ottavi di finale';
+  return t;
+}
