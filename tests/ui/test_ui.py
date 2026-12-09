@@ -26,6 +26,8 @@ def serve():
 def page_with(browser, mock, mobile=True):
     ctx = browser.new_context(viewport={'width': 390, 'height': 844} if mobile else {'width': 1280, 'height': 900},
                               has_touch=mobile, is_mobile=mobile, service_workers='block')
+    # niente internet nei test: ogni richiesta esterna non simulata riceve un 404 (come una foto mancante)
+    ctx.route(lambda url: not url.startswith(BASE), lambda r: r.fulfill(status=404, body=''))
     ctx.route('**/vendor/firebase.js', lambda r: r.fulfill(path=MOCK, content_type='text/javascript'))
     ctx.add_init_script('window.__MOCK = ' + json.dumps(mock) + ';'
                         'if (window.__MOCK.user) Object.assign(window.__MOCK.user, {reload: async()=>{}, getIdToken: async()=>""});')
