@@ -61,6 +61,7 @@ def run(now, store, get, props_of, notify) -> dict:
             if injuries is None:
                 injuries = {k: v['status'] for k, v in P.parse_injuries(get(f'{SITE}/injuries') or {}).items() if v['status'] != 'Active'}
             old = store.get(f'{base}/injuries')[0] or {}
+            out['injured'] = len(injuries)
             if injuries and injuries != old.get('status'):
                 store.set_merge(f'{base}/injuries', {'status': injuries, 'at': now})
                 out['injuries'] = len(injuries)
