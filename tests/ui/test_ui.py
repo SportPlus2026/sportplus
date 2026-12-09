@@ -120,6 +120,8 @@ with sync_playwright() as pw:
     day = json.load(open(os.path.join(FX, 'board_day.json')))
     nba_docs = {'subscriptions/mario@gmail.com': {'email': 'mario@gmail.com', 'plan': 'mensile', 'status': 'active', 'startAt': START, 'expiresAt': FUT},
                 'sports/nba/days/2026-12-08': day,
+                'sports/nba/meta/players': {'players': [{'id': '3112335', 'name': 'Nikola Jokić', 'team': 'DEN', 'nbaId': None, 'gp': 20, 'min': 35.2,
+                    'pts': 29.1, 'reb': 12.4, 'ast': 10.2, 'tpm': 1.8, 'last': [['2026-12-07', 'GS', 31, 14, 11, 2]], 'next': None}]},
                 # dati live: una partita in corso
                 'sports/nba/days/2026-12-08/live/scores': {'games': {'401937079': {'state': 'in', 'statusName': 'STATUS_IN_PROGRESS', 'detail': 'Q3 5:12', 'completed': False, 'home': 70, 'away': 66}}}}
     for fn in ('board_game.json', 'board_game2.json'):
@@ -128,7 +130,14 @@ with sync_playwright() as pw:
         nba_docs[f'sports/nba/days/2026-12-08/games/{gid}'] = {'game': g['game'], 'pace': g['pace']}
         for side in ('home', 'away'):
             tid = g['game'][side]['id']
-            nba_docs[f'sports/nba/days/2026-12-08/games/{gid}/teams/{tid}'] = {'players': [x for x in g['players'] if x['teamId'] == tid]}
+            pls = [x for x in g['players'] if x['teamId'] == tid]
+            doc_t = {'players': pls}
+            cas = next((x for x in pls if x['name'] == 'Stephon Castle'), None)
+            if cas:   # con / senza: 10 partite della stagione, un compagno "Fuori stasera" presente solo nelle prime 5
+                cas['ev'] = [f'e{i}' if i < 10 else None for i in range(len(cas['log']))]
+                doc_t['presence'] = {'games': [f'e{i}' for i in range(10)],
+                                     'mates': [{'id': 'm1', 'name': 'Compagno Prova', 'min': 30, 'games': 5, 'status': 'Out', 'ev': [f'e{i}' for i in range(5)]}]}
+            nba_docs[f'sports/nba/days/2026-12-08/games/{gid}/teams/{tid}'] = doc_t
     # mercati di squadra: prezzi reali del tabellone dell'8 dicembre (stesso calcolo del server)
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'pipeline'))
     from sportplus import parse as PP, team as TT
@@ -241,6 +250,9 @@ with sync_playwright() as pw:
     p.wait_for_selector('.ak-sheet', state='detached')
     p.wait_for_selector('text=Stephon Castle')
     check('chiedi: tocco sul risultato apre la scheda del giocatore', p.is_visible('text=Stephon Castle'))
+    p.wait_for_selector('text=Con e senza i compagni')
+    ww = p.inner_text('.ww-row >> nth=1')
+    check('con/senza: compagno fuori stasera, 5 partite con e 5 senza', 'Compagno Prova' in ww and 'Fuori stasera' in ww and ww.count('/5') == 2, ww)
     p.tap('button[aria-label=Indietro]')
     # Verifica (dati di esempio con esiti)
     p.evaluate("""window.__MOCK.docs['sports/nba/meta/verification'] = {'30': {total: {n: 4, won: 3, rate: 0.75}, byMarket: {pts: {n: 3, won: 2, rate: 0.6667}, pra: {n: 1, won: 1, rate: 1}}},
@@ -284,6 +296,13 @@ with sync_playwright() as pw:
     p.tap('.vw-game >> nth=1 >> .vw-game-head')
     p.wait_for_selector('.vw-prop')
     check('partite → props filtrato sulla partita', p.locator('.vw-prop').count() >= 10)
+    p.fill('input[type=search]', 'jokic')
+    p.wait_for_selector('.lg-card')
+    check('ricerca: giocatore di tutta la lega (anche senza accenti)', 'Nikola Jokić' in p.inner_text('.lg-card') and '29,1' in p.inner_text('.lg-card'))
+    p.fill('input[type=search]', 'cast')
+    p.wait_for_timeout(200)
+    check('ricerca: chi gioca stanotte resta nel tabellone, non nella lega', p.locator('.lg-card').count() == 0 and p.locator('.vw-prop').count() >= 1)
+    p.fill('input[type=search]', '')
     first = p.inner_text('.vw-prop >> nth=0')
     p.tap('.vw-prop >> nth=0 >> button[aria-label="Linea più mezzo punto"]')
     check('props: linea modificabile con ricalcolo', p.inner_text('.vw-prop >> nth=0') != first)

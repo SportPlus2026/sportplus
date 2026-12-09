@@ -78,3 +78,25 @@ export function evaluate(player, market, line, { overOdds = null, filter = 'all'
   return { p, pModel, pMarket: fin.pMarket ?? null, minOdds: minOdds(p), ev: odds ? ev(p, odds) : null, odds,
     under, minOddsUnder: minOdds(under), rates, h2hGames: h2hVals.length, values: shown, fails, star: fails.length === 0 };
 }
+
+// Con / senza un compagno (stagione in corso): media e Over sulla linea scelta,
+// separando le partite della squadra in cui il compagno ha giocato da quelle in cui mancava.
+export function withWithout(player, market, line, presence, max = 8) {
+  if (!presence?.mates?.length || !Array.isArray(player.ev)) return [];
+  const teamGames = new Set(presence.games || []);
+  const rows = [];
+  player.log.forEach((r, i) => {
+    const ev = player.ev[i];
+    if (!ev || !teamGames.has(ev) || !((r[COL.min] || 0) > 0)) return;
+    const v = value(r, market);
+    if (v != null) rows.push([v, ev]);
+  });
+  const split = (vals) => ({ n: vals.length, avg: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null,
+    over: vals.filter((v) => v > line).length });
+  return presence.mates.filter((m) => m.id !== player.id).slice(0, max).map((m) => {
+    const on = new Set(m.ev);
+    return { id: m.id, name: m.name, min: m.min, status: m.status,
+      with: split(rows.filter(([, ev]) => on.has(ev)).map(([v]) => v)),
+      without: split(rows.filter(([, ev]) => !on.has(ev)).map(([v]) => v)) };
+  });
+}

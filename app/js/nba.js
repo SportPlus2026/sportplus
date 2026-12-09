@@ -51,7 +51,8 @@ const baseGame = (date, gameId) => cached(`game:${date}:${gameId}`, BASE_TTL, as
     getDocs(collection(db, 'sports', 'nba', 'days', date, 'games', gameId, 'teams'))
   ]);
   if (!g.exists()) return null;
-  return { ...g.data(), players: teams.docs.flatMap((t) => t.data().players || []) };
+  return { ...g.data(), players: teams.docs.flatMap((t) => t.data().players || []),
+    presence: Object.fromEntries(teams.docs.map((t) => [t.id, t.data().presence || null])) };
 });
 
 // Tutti i giocatori di una partita (due documenti, uno per squadra) con i dati live.
@@ -71,6 +72,12 @@ export async function loadAllGames(date, day) {
   const games = await Promise.all((day?.games || []).map((g) => loadGame(date, g.id)));
   return games.filter(Boolean);
 }
+
+// Tutti i giocatori della lega (per la ricerca): medie stagionali, ultime partite, prossima partita
+export const loadIndex = () => cached('index', BASE_TTL, async () => {
+  const snap = await getDoc(doc(db, 'sports', 'nba', 'meta', 'players'));
+  return snap.exists() ? snap.data().players || [] : [];
+});
 
 export async function loadVerification() {
   const snap = await getDoc(doc(db, 'sports', 'nba', 'meta', 'verification'));

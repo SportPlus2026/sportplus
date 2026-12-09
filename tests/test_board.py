@@ -129,3 +129,31 @@ class TestDifesaNellaProiezione(unittest.TestCase):
         f = 28.0 / ((435 + 28) / 30)
         self.assertAlmostEqual(b['markets']['pts']['projection'], 25 * (1 + ((0.5 + 0.5 * f) - 1) / 2), places=2)
         self.assertEqual(b['markets']['pts']['dvp']['rank'], 29)  # 28 è il 2° valore più alto su 30
+
+
+class TestPresence(unittest.TestCase):
+    def test_teammates_presence(self):
+        mk = lambda gid, date, rows: {'id': gid, 'date': date, 'teams': {'T': {}, 'O': {}},
+                                      'players': [{'id': i, 'name': i.upper(), 'team': 'T', 'min': m} for i, m in rows]}
+        arch = [mk('g1', '2026-11-01', [('a', 34), ('b', 20), ('c', 5)]), mk('g2', '2026-11-03', [('a', 36), ('b', 22), ('c', 6)]),
+                mk('g3', '2026-11-05', [('b', 25), ('c', 8)]), mk('g4', '2026-11-07', [('a', 30), ('b', 18)])]
+        p = B.teammates_presence(arch, 'T', {'a': {'status': 'Out'}})
+        self.assertEqual(p['games'], ['g1', 'g2', 'g3', 'g4'])
+        self.assertEqual([m['id'] for m in p['mates']], ['a', 'b'])        # c: pochi minuti
+        a = p['mates'][0]
+        self.assertEqual((a['ev'], a['games'], a['status'], a['min']), (['g1', 'g2', 'g4'], 3, 'Out', 33.3))
+        self.assertEqual(B.teammates_presence(arch, 'X'), {'games': [], 'mates': []})
+
+
+class TestLeagueIndex(unittest.TestCase):
+    def test_index(self):
+        g = lambda gid, date, rows: {'id': gid, 'date': date, 'teams': {'T': {'opp': 'O'}, 'O': {'opp': 'T'}},
+                                     'players': [{'id': i, 'name': n, 'team': t, 'min': m, 'pts': pts, 'reb': 4, 'ast': 2, 'tpm': 1} for i, n, t, m, pts in rows]}
+        arch = [g('g2', '2026-11-03', [('a', 'Al', 'T', 30, 20), ('b', 'Bo', 'O', 20, 8)]),
+                g('g1', '2026-11-01', [('a', 'Al', 'T', 34, 30)])]
+        idx = B.league_index(arch, {'T': 'TTT', 'O': 'OOO'}, {'a': '99'}, [{'date': '2026-12-08', 'gameId': 'x', 'players': ['a'], 'opp': {'a': 'OOO'}}])
+        a = idx[0]
+        self.assertEqual((a['id'], a['team'], a['gp'], a['min'], a['pts'], a['nbaId']), ('a', 'TTT', 2, 32.0, 25.0, '99'))
+        self.assertEqual(a['last'], [['2026-11-03', 'OOO', 20, 4, 2, 1], ['2026-11-01', 'OOO', 30, 4, 2, 1]])   # più recente prima
+        self.assertEqual(a['next'], {'date': '2026-12-08', 'gameId': 'x', 'opp': 'OOO'})
+        self.assertIsNone(idx[1]['next']); self.assertEqual(idx[1]['team'], 'OOO')

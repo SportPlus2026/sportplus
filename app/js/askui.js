@@ -1,7 +1,7 @@
 // Finestra dell'assistente "Chiedi".
 import { h, fill } from './lib/dom.js';
 import { answer, EXAMPLES } from './lib/ask.js';
-import { loadDay, loadAllGames, loadVerification, dayLabel } from './nba.js';
+import { loadDay, loadAllGames, loadVerification, loadIndex, dayLabel } from './nba.js';
 
 const history = []; // resta finché l'app è aperta
 let histDate = null;
@@ -27,15 +27,15 @@ export function openAsk(ctx) {
   const clearBtn = box.querySelector('.ak-clear');
 
   let data = null;
-  const ready = Promise.all([loadDay(date), loadVerification().catch(() => null)])
-    .then(async ([day, verification]) => { data = { date, day, games: day ? await loadAllGames(date, day) : [], verification }; })
+  const ready = Promise.all([loadDay(date), loadVerification().catch(() => null), loadIndex().catch(() => [])])
+    .then(async ([day, verification, index]) => { data = { date, day, games: day ? await loadAllGames(date, day) : [], verification, index }; })
     .catch(() => { data = null; });
 
   const bubble = (who, content) => fill(h('div', { class: `ak-msg ${who}` }), content);
   function render(r) {
     return [r.text.map((t) => h('p', {}, t)),
       r.items.length ? h('div', { class: 'ak-items' }, r.items.map((it) => it.player
-        ? h('button', { class: 'ak-item', onclick: () => { close(); ctx.openPlayer(it.player.gameId, it.player.playerId, it.player.market); } },
+        ? h('button', { class: 'ak-item', onclick: () => { close(); if (it.player.date && it.player.date !== ctx.state.date) ctx.openPlayerOn(it.player.date, it.player.gameId, it.player.playerId, it.player.market); else ctx.openPlayer(it.player.gameId, it.player.playerId, it.player.market); } },
           h('b', {}, it.label), it.sub ? h('small', {}, it.sub) : null)
         : h('div', { class: 'ak-item' }, h('b', {}, it.label), it.sub ? h('small', {}, it.sub) : null))) : null];
   }

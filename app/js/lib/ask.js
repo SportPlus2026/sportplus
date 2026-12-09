@@ -128,6 +128,11 @@ export function answer(question, data) {
       chips: [] };
   }
   if (players.length >= 1) return playerAnswer(q, players[0], data);
+  // giocatore che non gioca in questa giornata: dati stagionali dall'elenco di tutta la lega
+  if (data.index?.length && !has(q, EXPLAIN_ASK)) {
+    const lp = findPlayers(q, [{ game: {}, players: data.index }]);
+    if (lp.length === 1 || (lp.length > 1 && lp.every((x) => x.p.id === lp[0].p.id))) return leagueAnswer(lp[0].p);
+  }
 
   const teams = findTeams(q, games, question);
   const market = findMarket(q);
@@ -138,6 +143,13 @@ export function answer(question, data) {
   if (has(q, GAMES_ASK)) return gamesList(day);
   const gl = glossary(q); if (gl) return gl;
   return { text: ['Non ho capito la domanda. Prova a scrivere il nome di un giocatore con mercato e linea (es. "Mitchell over 24,5 punti"), oppure tocca un esempio.'], items: [], chips: EXAMPLES };
+}
+
+function leagueAnswer(x) {
+  const text = [`${x.name} (${x.team}) non gioca in questa giornata. Stagione: ${x.gp} partite, ${n1(x.min)} minuti, ${n1(x.pts)} punti, ${n1(x.reb)} rimbalzi, ${n1(x.ast)} assist, ${n1(x.tpm)} triple a partita.`];
+  if (x.last?.length) text.push('Ultime: ' + x.last.slice(0, 3).map((r) => `${r[2]} pt contro ${r[1]}`).join(', ') + '.');
+  return { text, items: x.next ? [{ label: `Prossima partita contro ${x.next.opp}`, sub: 'Apri la scheda', player: { gameId: x.next.gameId, playerId: x.id, market: 'pts', date: x.next.date } }] : [],
+    chips: [] };
 }
 
 function help() {

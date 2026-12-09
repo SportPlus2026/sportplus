@@ -1,8 +1,8 @@
 // Schermate NBA con i dati reali: Home, Partite, Props, scheda giocatore.
 import { h, clear, fill, toast } from './lib/dom.js';
-import { MARKETS, GROUPS, SHORT, evaluate, value, rowsFor, COL } from './lib/calc.js';
+import { withWithout, MARKETS, GROUPS, SHORT, evaluate, value, rowsFor, COL } from './lib/calc.js';
 import { logoUrl } from './lib/teams.js';
-import { loadDay, loadGame, loadAllGames, currentSlate, shiftDay, dayLabel, dateLabel, tipTime, tipDay, statusIt } from './nba.js';
+import { loadIndex, loadDay, loadGame, loadAllGames, currentSlate, shiftDay, dayLabel, dateLabel, tipTime, tipDay, statusIt } from './nba.js';
 import { getLine, saveLine, resetLine } from './lines.js';
 
 const pct = (x) => (x == null ? '—' : Math.round(x * 100) + '%');
@@ -116,6 +116,36 @@ export function renderGames(box, ctx) {
   });
 }
 
+const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+// Giocatore trovato in tutta la lega: medie della stagione, ultime partite, prossima partita
+function leagueCard(x, ctx) {
+  const n1 = (v) => num(v);
+  return h('div', { class: 'sp-card lg-card' },
+    h('div', { class: 'lg-top' }, avatar(x.name, null, 46, x.nbaId),
+      h('div', { style: { flex: '1', minWidth: '0' } }, h('div', { class: 'nm' }, x.name),
+        h('div', { class: 'sub' }, `${x.team} · ${x.gp} partite · ${n1(x.min)} min`)),
+      teamLogo(x.team, null, 30)),
+    h('div', { class: 'lg-avg' }, [['Punti', x.pts], ['Rimbalzi', x.reb], ['Assist', x.ast], ['Triple', x.tpm]].map(([l, v]) => h('div', {}, h('b', {}, n1(v)), h('small', {}, l)))),
+    x.last?.length ? h('div', { class: 'lg-last' }, h('small', {}, 'Ultime partite'),
+      x.last.map((r) => h('span', {}, `${dateLabel(r[0]).replace(/^\S+ /, '')} vs ${r[1]}: ${r[2]} pt · ${r[3]} rb · ${r[4]} as`))) : null,
+    x.next ? h('button', { class: 'sp-btn block', onclick: () => ctx.openPlayerOn(x.next.date, x.next.gameId, x.id, 'pts') },
+      `Gioca ${dayLabel(x.next.date)} contro ${x.next.opp} · apri la scheda`) : h('div', { class: 'pl-fails' }, 'Nessuna partita nelle giornate già preparate.'));
+}
+
+// Con e senza i compagni (stagione in corso)
+function mateSection(g, p, mk, line) {
+  const rows = withWithout(p, mk, line, g.presence?.[p.teamId]).filter((r) => r.without.n > 0 && r.with.n > 0);
+  if (!rows.length) return null;
+  const cell = (x) => h('div', { class: 'ww-c' }, h('b', {}, num(x.avg)), h('small', {}, `Over ${x.over}/${x.n}`));
+  const tag = (st) => (st === 'Out' ? h('span', { class: 'vw-tag out' }, 'Fuori stasera') : st && st !== 'Active' ? h('span', { class: 'vw-tag doubt' }, 'In dubbio') : null);
+  return h('section', { class: 'sp-card pl-sec' },
+    h('h2', {}, 'Con e senza i compagni'),
+    h('div', { class: 'ww-row ww-head' }, h('span', {}), h('small', {}, 'Senza'), h('small', {}, 'Con')),
+    rows.map((r) => h('div', { class: 'ww-row' }, h('span', { class: 'nm' }, r.name, ' ', tag(r.status)), cell(r.without), cell(r.with))),
+    h('div', { class: 'pl-fails' }, `${MARKETS[mk][1]} di ${p.name} nelle partite di questa stagione in cui il compagno mancava o giocava; Over sulla linea ${num(line)}. Con poche partite è solo un indizio.`));
+}
+
 // Mercati di squadra della partita (solo prima dell'inizio): probabilità del mercato senza margine
 function teamMarkets(g, ctx) {
   const b = g.team;
@@ -145,21 +175,27 @@ export function renderProps(box, ctx) {
     const games = await loadAllGames(ctx.state.date, day);
     const colors = teamColors(day);
     const draw = () => {
-      const q = f.search.trim().toLowerCase();
+      const q = fold(f.search.trim());
       let rows = [];
       for (const g of games) {
         if (f.game !== 'all' && g.game.id !== f.game) continue;
         for (const p of g.players) {
           if (!p.markets[f.market]) continue;
-          if (q && !p.name.toLowerCase().includes(q)) continue;
+          if (q && !fold(p.name).includes(q)) continue;
           rows.push({ g, p, m: p.markets[f.market] });
         }
       }
       if (f.onlyStar) rows = rows.filter((r) => r.p.bestStar === f.market);
       rows.sort((a, b) => (b.m.lineSource === 'dk') - (a.m.lineSource === 'dk') || (b.p.min || 0) - (a.p.min || 0));
+      // ricerca in tutta la lega: chi non gioca in questa giornata
+      const here = new Set(games.flatMap((g) => g.players.map((p) => p.id)));
+      const league = q.length >= 3 && index ? index.filter((x) => !here.has(x.id) && fold(x.name).includes(q)).slice(0, 8) : [];
       fill(list, rows.length ? rows.slice(0, 120).map((r) => propRow(r, ctx, colors)) :
-        h('div', { class: 'sp-card vw-msg' }, f.onlyStar ? 'Nessun Over suggerito su questo mercato.' : 'Nessun giocatore per questi filtri.'));
+        h('div', { class: 'sp-card vw-msg' }, f.onlyStar ? 'Nessun Over suggerito su questo mercato.' : q.length >= 3 ? 'Nessun giocatore con questo nome in questa giornata.' : 'Nessun giocatore per questi filtri.'),
+        league.length ? [h('div', { class: 'vw-h2' }, h('h2', {}, 'In tutta la lega'), h('span', {}, 'non giocano in questa giornata')), league.map((x) => leagueCard(x, ctx))] : null);
     };
+    let index = null;
+    loadIndex().then((x) => { index = x; if (f.search.trim().length >= 3) draw(); }).catch(() => {});
     const list = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } });
     const groupMarkets = Object.keys(MARKETS).filter((k) => MARKETS[k][0] === f.group);
     fill(box, 
@@ -342,6 +378,8 @@ function drawPlayer(box, ctx, g, p, color) {
             h('b', { style: { width: '34px', textAlign: 'right', color: c } }, d.rank + 'ª'));
         }),
         h('div', { class: 'pl-fails' }, '30ª = la difesa che concede di più a quel ruolo (favorevole all’Over).')) : null,
+
+      mateSection(g, p, mk, ui.line),
 
       h('section', { class: 'sp-card pl-sec' },
         h('h2', {}, 'Perché'),

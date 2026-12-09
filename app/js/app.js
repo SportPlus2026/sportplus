@@ -177,6 +177,7 @@ function renderApp(acc) {
     state, rerender,
     setDate: (d) => { state.date = d; rerender(); },
     openPlayer: (gameId, playerId, market) => { state.player = { gameId, playerId, market }; state.view = 'player'; window.scrollTo(0, 0); rerender(); },
+    openPlayerOn: (date, gameId, playerId, market) => { state.date = date; ctx.openPlayer(gameId, playerId, market); },
     openProps: (gameId) => { state.props.game = gameId; state.tab = 'props'; state.view = 'tabs'; window.scrollTo(0, 0); rerender(); },
     openBetSheet: (sel) => openBetSheet(ctx, sel),
     openTeamBet: (g, market, side) => openTeamBet(ctx, g, market, side)

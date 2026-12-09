@@ -132,3 +132,50 @@ def _avg(xs):
 
 def _r(x, n=4):
     return round(x, n) if x is not None else None
+
+
+def teammates_presence(season_archive: list[dict], team_id: str, injuries: dict | None = None,
+                       min_games: int = 3, min_minutes: float = 15.0) -> dict:
+    """Per il filtro "con / senza" un compagno: partite della squadra nella stagione in corso
+    e, per i compagni importanti (almeno 3 partite e 15 minuti di media), le partite giocate."""
+    games = sorted([g for g in season_archive if team_id in g['teams']], key=lambda g: g['date'])
+    played: dict[str, dict] = {}
+    for g in games:
+        for p in g['players']:
+            if p['team'] == team_id:
+                x = played.setdefault(p['id'], {'name': p['name'], 'ev': [], 'min': 0.0})
+                x['ev'].append(g['id']); x['min'] += p['min']
+    mates = []
+    for pid, x in played.items():
+        n = len(x['ev'])
+        if n >= min_games and x['min'] / n >= min_minutes:
+            st = ((injuries or {}).get(pid) or {}).get('status') or 'Active'
+            mates.append({'id': pid, 'name': x['name'], 'min': round(x['min'] / n, 1), 'games': n, 'status': st, 'ev': x['ev']})
+    mates.sort(key=lambda m: -m['min'])
+    return {'games': [g['id'] for g in games], 'mates': mates}
+
+
+def league_index(season_archive: list[dict], team_abbr: dict, photos: dict, upcoming: list[dict]) -> list[dict]:
+    """Elenco di tutti i giocatori della stagione per la ricerca nell'app: squadra attuale,
+    medie stagionali, ultime 5 partite e, se c'è, la prossima partita già preparata."""
+    rows: dict[str, dict] = {}
+    for g in sorted(season_archive, key=lambda g: (g['date'], g['id'])):
+        for p in g['players']:
+            x = rows.setdefault(p['id'], {'id': p['id'], 'name': p['name'], 'g': []})
+            x['name'] = p['name']; x['team'] = p['team']
+            opp = g['teams'].get(p['team'], {}).get('opp')
+            x['g'].append([g['date'], team_abbr.get(opp, ''), p['min'], p['pts'], p['reb'], p['ast'], p['tpm']])
+    nxt = {}
+    for u in upcoming:   # {'date', 'gameId', 'players': [ids], 'opp': {pid: abbr}}
+        for pid in u['players']:
+            nxt.setdefault(pid, {'date': u['date'], 'gameId': u['gameId'], 'opp': u['opp'].get(pid, '')})
+    out = []
+    for pid, x in rows.items():
+        gs = x['g']
+        n = len(gs)
+        avg = lambda i: round(sum(r[i] for r in gs) / n, 1)
+        out.append({'id': pid, 'name': x['name'], 'team': team_abbr.get(x['team'], ''), 'nbaId': photos.get(str(pid)),
+                    'gp': n, 'min': avg(2), 'pts': avg(3), 'reb': avg(4), 'ast': avg(5), 'tpm': avg(6),
+                    'last': [r[:2] + r[3:] for r in gs[-5:]][::-1], 'next': nxt.get(pid)})
+    out.sort(key=lambda r: (-r['min'], r['name']))
+    return out

@@ -136,3 +136,14 @@ test('verifica', () => {
   const v = { '30': { total: { n: 10, won: 7, rate: 0.7 } }, tutto: { total: { n: 12, won: 8, rate: 0.6667 } } };
   assert.match(answer('com\u2019è andata la verifica?', { ...data, verification: v }).text[0], /7 Over ★ riusciti su 10 \(70%\).*8 su 12 \(67%\)/);
 });
+
+test('giocatore che non gioca stanotte: risposta dall’elenco della lega', () => {
+  const index = [{ id: '3112335', name: 'Nikola Jokić', team: 'DEN', nbaId: '203999', gp: 20, min: 35.2, pts: 29.1, reb: 12.4, ast: 10.2, tpm: 1.8,
+    last: [['2026-12-07', 'GS', 31, 14, 11, 2]], next: { date: '2026-12-10', gameId: '999', opp: 'GS' } }];
+  const r = answer('jokic punti', { ...data, index });
+  assert.match(r.text[0], /Nikola Jokić \(DEN\) non gioca in questa giornata/);
+  assert.match(r.text[0], /29,1 punti/);
+  assert.deepEqual(r.items[0].player, { gameId: '999', playerId: '3112335', market: 'pts', date: '2026-12-10' });
+  // chi gioca stanotte ha la precedenza sull'elenco
+  assert.match(answer('castle punti', { ...data, index }).text[0], /Castle Over/);
+});

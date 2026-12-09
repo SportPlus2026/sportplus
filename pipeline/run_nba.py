@@ -213,6 +213,7 @@ def build_day(store: Store, day: dt.date, archive: list[dict], playing_yesterday
         props = all_props(gm['id'])
         pace = S.pace_factor(tables, gm['home']['id'], gm['away']['id'])
         players_out = []
+        presence = {}
         for side, other in (('home', 'away'), ('away', 'home')):
             team = gm[side]; opp = gm[other]
             roster = get(f'{SITE}/teams/{team["id"]}/roster') or {}
@@ -244,16 +245,19 @@ def build_day(store: Store, day: dt.date, archive: list[dict], playing_yesterday
                 b['injury'] = injuries.get(a['id'])
                 cur_ids = {r['eventId'] for r in cur}
                 b['log'] = compact_rows(recent[:82], q1.get(a['id'], {}), cur_ids)
+                # partita di ogni riga (solo stagione in corso): serve al filtro con/senza un compagno
+                b['ev'] = [r['eventId'] if r['eventId'] in cur_ids else None for r in recent[:82]]
                 b['h2hLog'] = compact_rows(vs_opp, q1.get(a['id'], {}), cur_ids)
                 b['seasons'] = sorted(lg.keys(), reverse=True)
                 b['nbaId'] = photos.get(str(b['id']))
                 players_out.append(b)
             gm[side]['b2b'] = b2b
+            presence[team['id']] = B.teammates_presence(archive, team['id'], injuries)
         players_out.sort(key=lambda b: -(b['min'] or 0))
         from sportplus import team as T
         gm['team'] = T.team_board(ratings, gm['home']['id'], gm['away']['id'], gm.get('odds'),
                                   bool(gm['home'].get('b2b')), bool(gm['away'].get('b2b')))
-        out_games.append({'game': gm, 'players': players_out, 'pace': round(pace, 4)})
+        out_games.append({'game': gm, 'players': players_out, 'pace': round(pace, 4), 'presence': presence})
         print(f"{gm['away']['abbr']} @ {gm['home']['abbr']}: {len(players_out)} giocatori ({sum(1 for p in players_out if p.get('nbaId'))} con foto), "
               f"{sum(1 for p in players_out if p['bestStar'])} stelle, linee DK per {len(props)}", flush=True)
     # infortuni importanti per la Home: giocatori fuori o in dubbio delle squadre di oggi
@@ -366,7 +370,8 @@ def write_firestore(day_doc, out_games, verification):
                   'updatedAt': day_doc['updatedAt']})
         for tid in (og['game']['home']['id'], og['game']['away']['id']):
             # un documento per squadra: sempre lontano dal limite di 1 MB
-            gref.collection('teams').document(tid).set({'players': [p for p in og['players'] if p['teamId'] == tid]})
+            gref.collection('teams').document(tid).set({'players': [p for p in og['players'] if p['teamId'] == tid],
+                                                        'presence': (og.get('presence') or {}).get(tid)})
     base.set(day_doc)
     nba.collection('meta').document('verification').set(verification)
 
@@ -403,6 +408,31 @@ def add_photos(store, day, dry=False):
             if n and not dry:
                 t.reference.update({'players': players})
     print(f'foto aggiunte a {total} giocatori ({day})', flush=True)
+
+def build_index(store, archive, days):
+    """Ricerca giocatori in tutta la lega (medie stagionali, ultime partite, prossima partita)."""
+    teams = (get(f'{SITE}/teams') or {}).get('sports', [{}])[0].get('leagues', [{}])[0].get('teams', [])
+    abbr = {t['team']['id']: t['team']['abbreviation'] for t in teams if t.get('team')}
+    for _, games in days:
+        for og in games:
+            for s_ in ('home', 'away'):
+                abbr.setdefault(og['game'][s_]['id'], og['game'][s_]['abbr'])
+    upcoming = []
+    for d, games in days:
+        for og in games:
+            upcoming.append({'date': d.isoformat(), 'gameId': og['game']['id'], 'players': [p['id'] for p in og['players']],
+                             'opp': {p['id']: p['opp'] for p in og['players']}})
+    idx = B.league_index(archive, abbr, photo_map(store, ny_today()), upcoming)
+    print(f'ricerca: {len(idx)} giocatori nell\'indice', flush=True)
+    return idx
+
+def write_index(index):
+    import firebase_admin
+    from firebase_admin import credentials, firestore
+    if not firebase_admin._apps:
+        firebase_admin.initialize_app(credentials.ApplicationDefault())
+    db = firestore.client()
+    db.collection('sports').document('nba').collection('meta').document('players').set({'players': index, 'updatedAt': firestore.SERVER_TIMESTAMP})
 
 def settle_open_bets(archive):
     """Chiude le giocate aperte di tutti gli utenti con i risultati dell'archivio."""
@@ -530,6 +560,7 @@ def main():
         nxt_games, nxt_inj = build_day(store, day + dt.timedelta(days=1), archive, playing_yesterday=teams_today)
         nxt = (summarize(day + dt.timedelta(days=1), nxt_games, nxt_inj, archive), nxt_games)
     verification = verify_suggestions(store, archive)
+    index = build_index(store, archive, [(day, out_games)] + ([(day + dt.timedelta(days=1), nxt[1])] if nxt else []))
     if a.dry_run:
         store.write(day_doc, 'out', 'day.json')
         store.write(verification, 'out', 'verification.json')
@@ -537,10 +568,12 @@ def main():
             store.write(og, 'out', 'game_' + og['game']['id'] + '.json')
         if nxt:
             store.write(nxt[0], 'out', 'day_next.json')
+        store.write(index, 'out', 'index.json')
     else:
         write_firestore(day_doc, out_games, verification)
         if nxt:
             write_firestore(nxt[0], nxt[1], verification)
+        write_index(index)
         settled = []
         try:
             settled = settle_open_bets(archive)
