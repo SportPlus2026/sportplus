@@ -279,7 +279,6 @@ with sync_playwright() as pw:
     # mercati di squadra: solo per la partita non ancora iniziata
     p.screenshot(path='/tmp/ui-games.png', full_page=True)
     check('squadre: mercati solo prima dell\'inizio', p.locator('.vw-tm-box').count() == 1)
-    p.evaluate("1")
     g80 = TM['401937080']
     check('squadre: probabilità del vincente come il server', f"{round(g80['ml']['p'][0] * 100)}%" in p.inner_text('.vw-tm-box'))
     p.tap('.vw-tm-row >> nth=1 >> .vw-tm >> nth=1')   # handicap della squadra di casa
