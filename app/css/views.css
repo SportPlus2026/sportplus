@@ -143,6 +143,7 @@ button.ak-item { cursor: pointer; } button.ak-item:active { border-color: rgba(0
 .vw-av.ph { overflow: hidden; align-items: flex-end; }
 .vw-av.ph img { width: 128%; height: auto; display: block; margin-bottom: -6%; flex-shrink: 0; }
 .vw-av.tl { font-weight: 700; letter-spacing: -0.02em; }
-.vw-av.tl.lg { background: rgba(255,255,255,0.92) !important; border-color: rgba(255,255,255,0.25); padding: 12%; }
-.vw-av.tl.lg img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.vw-av.tl.lg { background: rgba(255,255,255,0.94) !important; border-color: rgba(255,255,255,0.25); padding: 0; }
+/* il logo riempie il cerchio (con un filo di margine per non toccare il bordo) */
+.vw-av.tl.lg img { flex: none; width: 94%; height: 94%; max-width: none; object-fit: contain; display: block; }
 .pl-vs { display: flex; align-items: center; gap: 6px; }

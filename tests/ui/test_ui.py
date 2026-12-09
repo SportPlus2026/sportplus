@@ -144,6 +144,8 @@ with sync_playwright() as pw:
     names = [p.locator('.vw-pick .nm').nth(i).inner_text() for i in range(av.count())]
     ci = next(i for i, n in enumerate(names) if 'Champagnie' in n); hi = next(i for i, n in enumerate(names) if 'Harper' in n)
     check('foto: giocatore con codice NBA mostra la foto', av.nth(ci).locator('img').count() == 1)
+    pw = p.evaluate("(() => { const b = document.querySelector('.vw-pick .vw-av.ph'), i = b.querySelector('img'); return i.getBoundingClientRect().width / b.getBoundingClientRect().width; })()")
+    check('foto: la foto riempie il cerchio', pw >= 0.9, pw)
     check('foto: foto non trovata → restano le iniziali', av.nth(hi).inner_text() == 'DH' and av.nth(hi).locator('img').count() == 0)
     check('foto: senza codice → iniziali', all(av.nth(i).locator('img').count() == 0 for i in range(av.count()) if i not in (ci,)))
     check('home: Over consigliati reali (4)', p.locator('.vw-pick').count() == 4, p.locator('.vw-pick').count())
@@ -249,6 +251,8 @@ with sync_playwright() as pw:
     check('partite: 2 partite del giorno', p.locator('.vw-game').count() == 2)
     p.wait_for_selector('.vw-av.tl.lg img')
     check('loghi: logo della squadra (Memphis) al posto della sigla', p.locator('.vw-av.tl.lg').count() == 1)
+    ratio = p.evaluate("(() => { const b = document.querySelector('.vw-av.tl.lg'), i = b.querySelector('img'); return i.getBoundingClientRect().width / b.getBoundingClientRect().width; })()")
+    check('loghi: il logo riempie il cerchio (bug del logo minuscolo)', ratio >= 0.8, ratio)
     check('loghi: logo non disponibile → restano sigla e colore', p.locator('.vw-av.tl:not(.lg)').count() == 3)
     check('partite: punteggio live della partita in corso', p.is_visible('text=66 – 70') and p.is_visible('text=IN CORSO · Q3 5:12'))
     p.tap('.vw-game >> nth=1')
