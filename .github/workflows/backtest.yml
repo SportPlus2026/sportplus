@@ -3,15 +3,16 @@ on:
   workflow_dispatch:
     inputs:
       script: { description: 'Script (es. backtest_team.py)', required: true, default: 'backtest_team.py' }
+      args: { description: 'Opzioni in più', required: false, default: '' }
 permissions:
   contents: read
 jobs:
   backtest:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - run: git clone --depth 1 --branch data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" data
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: python pipeline/${{ inputs.script }} --data data
+      - run: python pipeline/${{ inputs.script }} --data data ${{ inputs.args }}
