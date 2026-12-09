@@ -142,3 +142,7 @@ button.ak-item { cursor: pointer; } button.ak-item:active { border-color: rgba(0
 .ak-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; } .ak-form .sp-input { height: 46px; } .ak-form .sp-btn { height: 46px; padding: 0 16px; }
 .vw-av.ph { overflow: hidden; align-items: flex-end; }
 .vw-av.ph img { width: 128%; height: auto; display: block; margin-bottom: -6%; flex-shrink: 0; }
+.vw-av.tl { font-weight: 700; letter-spacing: -0.02em; }
+.vw-av.tl.lg { background: rgba(255,255,255,0.92) !important; border-color: rgba(255,255,255,0.25); padding: 12%; }
+.vw-av.tl.lg img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.pl-vs { display: flex; align-items: center; gap: 6px; }

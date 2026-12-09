@@ -1,6 +1,7 @@
 // Schermate NBA con i dati reali: Home, Partite, Props, scheda giocatore.
 import { h, clear, fill, toast } from './lib/dom.js';
 import { MARKETS, GROUPS, SHORT, evaluate, value, rowsFor, COL } from './lib/calc.js';
+import { logoUrl } from './lib/teams.js';
 import { loadDay, loadGame, loadAllGames, currentSlate, shiftDay, dayLabel, dateLabel, tipTime, tipDay, statusIt } from './nba.js';
 import { getLine, saveLine, resetLine } from './lines.js';
 
@@ -18,6 +19,18 @@ function avatar(name, color, size = 40, nbaId = null) {
     const img = h('img', { alt: '', decoding: 'async', referrerpolicy: 'no-referrer',
       src: `https://cdn.nba.com/headshots/nba/latest/260x190/${nbaId}.png` });
     img.addEventListener('load', () => { box.textContent = ''; box.append(img); box.classList.add('ph'); });
+    img.addEventListener('error', () => img.remove());
+  }
+  return box;
+}
+
+// Logo della squadra (NBA.com); se non si carica restano sigla e colore.
+function teamLogo(abbr, color, size = 36) {
+  const box = h('div', { class: 'vw-av tl', 'aria-hidden': 'true', style: { width: size + 'px', height: size + 'px', background: color || '#1F2A37', fontSize: Math.round(size / 3.2) + 'px' } }, abbr || '?');
+  const url = logoUrl(abbr);
+  if (url) {
+    const img = h('img', { alt: '', decoding: 'async', referrerpolicy: 'no-referrer', src: url });
+    img.addEventListener('load', () => { box.textContent = ''; box.append(img); box.classList.add('lg'); });
     img.addEventListener('error', () => img.remove());
   }
   return box;
@@ -90,9 +103,9 @@ export function renderGames(box, ctx) {
       const sub = live ? 'IN CORSO · ' + (g.detail || '') : done ? 'Finale' : tipDay(g.date);
       return h('button', { class: 'sp-card vw-game', onclick: () => ctx.openProps(g.id) },
         h('div', { class: 'vw-teams' },
-          h('div', { class: 'vw-team' }, avatar(g.away.abbr, g.away.color, 36), g.away.short || g.away.abbr),
+          h('div', { class: 'vw-team' }, teamLogo(g.away.abbr, g.away.color, 38), g.away.short || g.away.abbr),
           h('div', { class: 'vw-score' }, h('b', {}, mid), h('span', { class: live ? 'live' : '' }, sub)),
-          h('div', { class: 'vw-team r' }, g.home.short || g.home.abbr, avatar(g.home.abbr, g.home.color, 36))),
+          h('div', { class: 'vw-team r' }, g.home.short || g.home.abbr, teamLogo(g.home.abbr, g.home.color, 38))),
         h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
           g.away.b2b ? h('span', { class: 'vw-tag b2b' }, `${g.away.abbr} 2ª sera di fila`) : null,
           g.home.b2b ? h('span', { class: 'vw-tag b2b' }, `${g.home.abbr} 2ª sera di fila`) : null,
@@ -325,7 +338,9 @@ function drawPlayer(box, ctx, g, p, color) {
       avatar(p.name, color, 84, p.nbaId),
       h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '0' } },
         h('h1', {}, p.name),
-        h('span', { class: 'sub' }, `${roleName(p.role, true)} · ${p.team} ${p.home ? 'vs' : '@'} ${p.opp} · ${tipDay(g.game.date)} ${tipTime(g.game.date)}`),
+        h('span', { class: 'sub pl-vs' }, teamLogo(p.team, (p.home ? g.game.home : g.game.away).color, 22), `${p.team} ${p.home ? 'vs' : '@'} ${p.opp}`,
+          teamLogo(p.opp, (p.home ? g.game.away : g.game.home).color, 22)),
+        h('span', { class: 'sub' }, `${roleName(p.role, true)} · ${tipDay(g.game.date)} ${tipTime(g.game.date)}`),
         h('span', { class: 'sub' }, `${num(p.min)} min · media ${num(m.seasonAvg)} ${SHORT[mk].toLowerCase()}`,
           status ? h('span', { class: `vw-tag ${status.cls}`, style: { marginLeft: '6px' } }, status.label) : null))),
     h('div', { class: 'vw-row' }, GROUPS.map((gr) => h('button', { class: 'vw-chip', 'aria-pressed': String(group === gr),

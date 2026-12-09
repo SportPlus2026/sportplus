@@ -1,0 +1,22 @@
+name: Prova loghi (temporaneo)
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - <<'PY'
+          import urllib.request, re
+          src = open('app/js/lib/teams.js').read()
+          for ab, tid in re.findall(r'(\w+): (\d{10})', src):
+              u = f'https://cdn.nba.com/logos/nba/{tid}/global/L/logo.svg'
+              try:
+                  b = urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'Mozilla/5.0'}), timeout=20).read().decode('utf8', 'replace')
+                  t = re.findall(r'<title>([^<]*)</title>|id="([A-Za-z_ -]{3,40})"', b)[:3]
+                  print('OK', ab, tid, len(b), t)
+              except Exception as e:
+                  print('ERR', ab, tid, str(e)[:80])
+          PY
