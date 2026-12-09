@@ -21,7 +21,7 @@ jobs:
       - name: Test dei lettori di dati ESPN (campione reale)
         run: python -m unittest tests/test_parse.py tests/test_model.py tests/test_season.py tests/test_board.py tests/test_run_smoke.py tests/test_verify.py tests/test_bets.py tests/test_notify.py tests/test_live.py tests/test_photos.py
       - name: Confronto modello server / telefono (stessi numeri)
-        run: node --test tests/parity.test.mjs tests/calc.test.mjs tests/betstats.test.mjs tests/ask.test.mjs tests/dates.test.mjs tests/livemerge.test.mjs tests/live.test.mjs
+        run: node --test tests/parity.test.mjs tests/calc.test.mjs tests/betstats.test.mjs tests/ask.test.mjs tests/dates.test.mjs tests/teams.test.mjs tests/livemerge.test.mjs tests/live.test.mjs
       - name: Test dell'interfaccia (browser vero)
         run: |
           pip install playwright

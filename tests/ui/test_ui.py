@@ -133,6 +133,8 @@ with sync_playwright() as pw:
     day['picks'] = [dict(x, nbaId='1630577' if x['name'] == 'Julian Champagnie' else '999999' if x['name'] == 'Dylan Harper' else None) for x in day['picks']]
     p = page_with(b, {'user': U, 'docs': nba_docs})
     PNG = open(os.path.join(os.path.dirname(__file__), '..', '..', 'app', 'icons', 'icon-192.png'), 'rb').read()
+    SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="red"/></svg>'
+    p.route('https://cdn.nba.com/logos/**', lambda r: r.fulfill(status=200, content_type='image/svg+xml', body=SVG) if '1610612763' in r.request.url else r.fulfill(status=404, body=''))
     p.route('https://cdn.nba.com/headshots/**', lambda r: r.fulfill(status=200, content_type='image/png', body=PNG) if '1630577' in r.request.url else r.fulfill(status=404, body=''))
     p.clock.set_fixed_time('2026-12-08T22:00:00Z')  # sera dell'8 dicembre a New York
     p.goto(BASE + '/app/')
@@ -245,6 +247,9 @@ with sync_playwright() as pw:
     p.tap('nav.ap-tabs >> text=Partite')
     p.wait_for_selector('.vw-game')
     check('partite: 2 partite del giorno', p.locator('.vw-game').count() == 2)
+    p.wait_for_selector('.vw-av.tl.lg img')
+    check('loghi: logo della squadra (Memphis) al posto della sigla', p.locator('.vw-av.tl.lg').count() == 1)
+    check('loghi: logo non disponibile → restano sigla e colore', p.locator('.vw-av.tl:not(.lg)').count() == 3)
     check('partite: punteggio live della partita in corso', p.is_visible('text=66 – 70') and p.is_visible('text=IN CORSO · Q3 5:12'))
     p.tap('.vw-game >> nth=1')
     p.wait_for_selector('.vw-prop')
