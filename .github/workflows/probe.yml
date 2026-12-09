@@ -7,4 +7,5 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          for t in 1610612738 1610612737 1610612759 1610612763; do curl -s https://cdn.nba.com/logos/nba/$t/global/L/logo.svg | head -c 400; echo; echo ----; done
+          for t in 1610612737 1610612763; do curl -s https://cdn.nba.com/logos/nba/$t/global/L/logo.svg -o $t.svg; done
+          tar czf l.tgz *.svg; echo BEGIN64; base64 -w 76 l.tgz; echo END64
