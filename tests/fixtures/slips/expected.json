@@ -7,20 +7,20 @@
    "matchId": "401937080",
    "start": "2026-12-09T18:00Z",
    "match": "SA @ MEM",
-   "label": "Keldon Johnson Over 5,5 R+A",
-   "p": 0.5788,
-   "odds": 1.813,
-   "book": "DraftKings",
+   "label": "Devin Vassell Over 0,5 Rimb. 1Q",
+   "p": 0.6767,
+   "odds": null,
+   "book": null,
    "star": true,
-   "player": "4395723",
+   "player": "4395630",
    "leg": {
     "gameId": "401937080",
-    "playerId": "4395723",
-    "name": "Keldon Johnson",
+    "playerId": "4395630",
+    "name": "Devin Vassell",
     "team": "SA",
     "opp": "MEM",
-    "market": "ra",
-    "line": 5.5,
+    "market": "q1reb",
+    "line": 0.5,
     "side": "over",
     "gameLabel": "SA @ MEM"
    }
@@ -32,20 +32,20 @@
    "matchId": "401937080",
    "start": "2026-12-09T18:00Z",
    "match": "SA @ MEM",
-   "label": "Julian Champagnie Over 13,5 PRA",
-   "p": 0.5578,
-   "odds": 1.9174,
-   "book": "DraftKings",
+   "label": "Dylan Harper Over 0,5 Rimb. 1Q",
+   "p": 0.6692,
+   "odds": null,
+   "book": null,
    "star": true,
-   "player": "4592479",
+   "player": "5037871",
    "leg": {
     "gameId": "401937080",
-    "playerId": "4592479",
-    "name": "Julian Champagnie",
+    "playerId": "5037871",
+    "name": "Dylan Harper",
     "team": "SA",
     "opp": "MEM",
-    "market": "pra",
-    "line": 13.5,
+    "market": "q1reb",
+    "line": 0.5,
     "side": "over",
     "gameLabel": "SA @ MEM"
    }
@@ -107,11 +107,11 @@
    "matchId": "X1",
    "start": "2026-12-09T22:00Z",
    "match": "SA @ MEM",
-   "label": "Stephon Castle Under 1,5 Rubate",
-   "p": 0.6548,
-   "odds": 1.4292,
-   "book": "DraftKings",
-   "star": false,
+   "label": "Stephon Castle Over 16,5 Punti",
+   "p": 0.7,
+   "odds": null,
+   "book": null,
+   "star": true,
    "player": "4845367",
    "leg": {
     "gameId": "X1",
@@ -119,9 +119,9 @@
     "name": "Stephon Castle",
     "team": "SA",
     "opp": "MEM",
-    "market": "stl",
-    "line": 1.5,
-    "side": "under",
+    "market": "pts",
+    "line": 16.5,
+    "side": "over",
     "gameLabel": "SA @ MEM"
    }
   },
@@ -243,11 +243,11 @@
      "calcio|401875007|Tiri in porta partita Under 7,5",
      "calcio|401874761|Cartellini gialli partita Under 5,5",
      "calcio|401875028|Cartellini gialli partita Under 5,5",
-     "nba|401937080|Keldon Johnson Over 5,5 R+A",
-     "nba|X1|Stephon Castle Under 1,5 Rubate"
+     "nba|401937080|Devin Vassell Over 0,5 Rimb. 1Q",
+     "nba|X1|Stephon Castle Over 16,5 Punti"
     ],
-    "p": 0.12450322835089997,
-    "minOdds": 8.03,
+    "p": 0.15561004778686519,
+    "minOdds": 6.43,
     "bookOdds": null
    }
   ],
@@ -288,95 +288,84 @@
     "legs": [
      "tennis|186552|T. Fritz +3,5 giochi",
      "calcio|401875007|Tiri in porta partita Under 7,5",
-     "nba|X1|Cedric Coward Over 0,5 Rubate"
+     "nba|401937080|Dylan Harper Over 0,5 Rimb. 1Q"
     ],
-    "p": 0.32126459341900004,
-    "minOdds": 3.11,
-    "bookOdds": null
-   },
-   {
-    "legs": [
-     "calcio|401874761|Tiri partita Under 29,5",
-     "nba|401937079|Payton Pritchard Under 0,5 Stoppate",
-     "nba|X1|Stephon Castle Under 1,5 Rubate"
-    ],
-    "p": 0.32732505159200004,
-    "minOdds": 3.06,
+    "p": 0.332956893164,
+    "minOdds": 3,
     "bookOdds": null
    },
    {
     "legs": [
      "calcio|401875007|Cartellini gialli partita Over 2,5",
-     "calcio|401874761|Tiri in porta partita Under 11,5",
+     "nba|401937080|Devin Vassell Over 0,5 Rimb. 1Q",
+     "nba|X1|Cedric Coward Over 0,5 Rubate"
+    ],
+    "p": 0.327490419905,
+    "minOdds": 3.05,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "calcio|401875007|Hamed Traoré almeno 1 tiro",
+     "calcio|401874761|Tiri partita Under 29,5",
      "calcio|401875028|Tiri partita Under 29,5"
     ],
-    "p": 0.32510718229,
-    "minOdds": 3.08,
+    "p": 0.33130801057200004,
+    "minOdds": 3.02,
     "bookOdds": null
    }
   ],
   [
    {
     "legs": [
-     "tennis|186547|T. Fritz +3,5 giochi",
-     "calcio|401874761|Tiri partita Under 29,5",
-     "calcio|401875028|Tiri partita Under 29,5",
-     "nba|X1|Cedric Coward Over 0,5 Rubate"
-    ],
-    "p": 0.196605294250486,
-    "minOdds": 5.09,
-    "bookOdds": null
-   },
-   {
-    "legs": [
-     "tennis|186547|Over 18,5 giochi",
+     "tennis|186546|Over 19,5 giochi",
      "calcio|401875007|Tiri in porta partita Under 7,5",
-     "nba|401937080|Keldon Johnson Over 5,5 R+A",
-     "nba|X1|Stephon Castle Under 1,5 Rubate"
+     "calcio|401874761|Tiri partita Under 29,5",
+     "nba|401937080|Dylan Harper Over 0,5 Rimb. 1Q"
     ],
-    "p": 0.19867359103539842,
-    "minOdds": 5.03,
+    "p": 0.19824019374716487,
+    "minOdds": 5.04,
     "bookOdds": null
    },
    {
     "legs": [
-     "tennis|186546|Over 19,5 giochi",
      "calcio|401874761|Tiri in porta partita Under 11,5",
-     "calcio|401875028|Tiri in porta partita Under 11,5",
-     "nba|401937080|Julian Champagnie Over 13,5 PRA"
+     "calcio|401875028|Tiri partita Under 29,5",
+     "nba|401937080|Devin Vassell Over 0,5 Rimb. 1Q",
+     "nba|X1|Cedric Coward Over 0,5 Rubate"
     ],
-    "p": 0.1937494431090952,
-    "minOdds": 5.16,
+    "p": 0.1895317138573298,
+    "minOdds": 5.28,
     "bookOdds": null
    }
   ],
   [
    {
     "legs": [
-     "tennis|186552|T. Fritz +3,5 giochi",
+     "tennis|186546|Over 19,5 giochi",
+     "nba|401937080|Dylan Harper Over 0,5 Rimb. 1Q"
+    ],
+    "p": 0.47887952,
+    "minOdds": 2.09,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186546|A. Tabilo +4,5 giochi",
      "nba|X1|Cedric Coward Over 0,5 Rubate"
     ],
-    "p": 0.48317731,
-    "minOdds": 2.07,
+    "p": 0.49182969000000004,
+    "minOdds": 2.03,
     "bookOdds": null
    },
    {
     "legs": [
-     "tennis|186546|Over 19,5 giochi",
-     "nba|X1|Stephon Castle Under 1,5 Rubate"
+     "nba|401937080|Devin Vassell Over 0,5 Rimb. 1Q",
+     "nba|X1|Stephon Castle Over 16,5 Punti"
     ],
-    "p": 0.46857488,
-    "minOdds": 2.13,
+    "p": 0.47368999999999994,
+    "minOdds": 2.11,
     "bookOdds": null
-   },
-   {
-    "legs": [
-     "nba|401937080|Keldon Johnson Over 5,5 R+A",
-     "nba|401937079|Payton Pritchard Under 0,5 Stoppate"
-    ],
-    "p": 0.46471851999999997,
-    "minOdds": 2.15,
-    "bookOdds": 2.11
    }
   ],
   [

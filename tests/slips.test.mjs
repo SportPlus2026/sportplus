@@ -66,10 +66,11 @@ test('NBA: selezioni dalle linee di riferimento vere, al massimo 2 per partita, 
   const p = nbaPool(day, games);
   assert.ok(p.length > 0 && p.length <= 4);
   for (const x of p) {
-    assert.equal(x.sport, 'nba'); assert.ok(x.odds > 1); assert.equal(x.book, 'DraftKings');
-    assert.ok((x.p >= 0.56 && x.p <= 0.88) || x.star);
+    assert.equal(x.sport, 'nba'); assert.ok((x.p >= 0.56 && x.p <= 0.88) || x.star);
     const g = games.find((gg) => gg.game.id === x.matchId); const pl = g.players.find((q) => q.id === x.leg.playerId); const m = pl.markets[x.leg.market];
-    assert.equal(x.leg.line, m.dk.line); assert.equal(x.p, Math.round((x.leg.side === 'over' ? m.p : 1 - m.p) * 1e4) / 1e4);
+    if (m.dk && m.dk.line === m.line) { assert.ok(x.odds > 1); assert.equal(x.book, 'DraftKings'); assert.equal(x.leg.line, m.dk.line); }
+    else { assert.ok(x.star); assert.equal(x.leg.side, 'over'); assert.equal(x.odds, null); assert.equal(x.leg.line, m.line); }   // ★ su linea stimata
+    assert.equal(x.p, Math.round((x.leg.side === 'over' ? m.p : 1 - m.p) * 1e4) / 1e4);
   }
   for (const id of new Set(p.map((x) => x.matchId))) assert.ok(p.filter((x) => x.matchId === id).length <= 2);
   const star = day.picks.find((s) => games.some((g) => g.game.id === s.gameId));

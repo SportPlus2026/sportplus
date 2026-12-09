@@ -28,9 +28,11 @@ export function nbaPool(day, games) {
     for (const p of g.players || []) {
       if (['out', 'doubtful'].includes(String(p.status || '').toLowerCase())) continue;
       for (const [mk, m] of Object.entries(p.markets || {})) {
-        if (!m.dk || m.p == null || m.dk.line !== m.line) continue;
+        if (m.p == null) continue;
         const star = stars.has(`${gm.id}|${p.id}|${mk}`);
-        for (const [side, prob, odds] of [['over', m.p, m.dk.over], ['under', 1 - m.p, m.dk.under]]) {
+        const ref = m.dk && m.dk.line === m.line;
+        if (!ref && !star) continue;   // senza linea di riferimento solo gli Over ★ (linea stimata, già verificati)
+        for (const [side, prob, odds] of ref ? [['over', m.p, m.dk.over], ['under', 1 - m.p, m.dk.under]] : [['over', m.p, null]]) {
           if (!(prob >= NBA_BAND[0] && prob <= NBA_BAND[1]) && !(star && side === 'over')) continue;
           const label = `${p.name} ${side === 'over' ? 'Over' : 'Under'} ${num1(m.line)} ${SHORT_NBA[mk] || mk}`;
           cands.push({ sport: 'nba', group: 'nba', groupName: 'NBA', matchId: gm.id, start: gm.date, match, label, p: Math.round(prob * 1e4) / 1e4,

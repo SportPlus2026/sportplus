@@ -54,10 +54,14 @@ def nba_pool(day, games):
             if str(p.get('status') or '').lower() in ('out', 'doubtful'):
                 continue
             for mk, m in (p.get('markets') or {}).items():
-                if not m.get('dk') or m.get('p') is None or m['dk'].get('line') != m.get('line'):
+                if m.get('p') is None:
                     continue
                 star = f"{gm['id']}|{p['id']}|{mk}" in stars
-                for side, prob, odds in (('over', m['p'], m['dk'].get('over')), ('under', 1 - m['p'], m['dk'].get('under'))):
+                ref = bool(m.get('dk')) and m['dk'].get('line') == m.get('line')
+                if not ref and not star:
+                    continue          # senza linea di riferimento solo gli Over ★ (linea stimata, già verificati)
+                sides = (('over', m['p'], m['dk'].get('over')), ('under', 1 - m['p'], m['dk'].get('under'))) if ref else (('over', m['p'], None),)
+                for side, prob, odds in sides:
                     if not (NBA_BAND[0] <= prob <= NBA_BAND[1]) and not (star and side == 'over'):
                         continue
                     label = f"{p['name']} {'Over' if side == 'over' else 'Under'} {num1(m['line'])} {SHORT_NBA.get(mk, mk)}"
