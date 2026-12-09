@@ -1,12 +1,12 @@
 // Notifiche push sul telefono (Firebase Cloud Messaging, gratis).
 // Il token del telefono si salva in users/{uid}/pushTokens/{token};
-// le preferenze in users/{uid}.notify = { picks, bets, expiry }.
+// le preferenze in users/{uid}.notify = { picks, picksSoccer, picksTennis, bets, expiry }.
 import { getMessaging, getToken, deleteToken, isSupported, doc, setDoc, deleteDoc, serverTimestamp } from '../vendor/firebase.js';
 import { app, auth, db, isStandalone } from './fb.js';
 import { VAPID_KEY } from '../firebase-config.js';
 
 const KEY = 'sp-push-token';
-export const KINDS = [['picks', 'Over consigliati del giorno'], ['bets', 'Giocata chiusa (vinta, persa, rimborsata)'], ['expiry', 'Abbonamento in scadenza']];
+export const KINDS = [['picks', 'Consigliati NBA (Over ★)'], ['picksSoccer', 'Consigliati calcio'], ['picksTennis', 'Consigliati tennis'], ['bets', 'Giocata chiusa (vinta, persa, rimborsata)'], ['expiry', 'Abbonamento in scadenza']];
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 // Stato: 'on' | 'off' | 'denied' | 'ios-home' (serve l'app sulla Home) | 'unsupported'

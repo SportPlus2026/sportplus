@@ -1,8 +1,8 @@
 """Notifiche push: testi e destinatari (funzioni pure, provate nei test).
 
-Tre tipi: Over consigliati del giorno, giocata chiusa, abbonamento in scadenza.
-Ogni utente sceglie quali ricevere (users/{uid}.notify: picks / bets / expiry,
-assente = sì). Le ricevono solo abbonati attivi e amministratori.
+Tipi: consigliati del giorno (NBA, calcio, tennis), giocata chiusa, abbonamento in scadenza.
+Ogni utente sceglie quali ricevere (users/{uid}.notify: picks / picksSoccer / picksTennis /
+bets / expiry, assente = sì). Le ricevono solo abbonati attivi e amministratori.
 """
 import datetime as dt
 from zoneinfo import ZoneInfo
@@ -53,6 +53,24 @@ def picks_message(day_doc):
     return {'title': f"★ {n} Over consigliat{'o' if n == 1 else 'i'} per stasera",
             'body': f'{names}{more}. Gioca solo se la quota è almeno la quota minima.',
             'url': '/app/', 'tag': f"picks-{day_doc['date']}"}
+
+
+def sport_picks_message(sport, index):
+    """Consigliati del giorno di calcio o tennis (indice del giorno: date, picks[label, p, home/away o a/b])."""
+    picks = sorted(index.get('picks') or [], key=lambda x: -x['p'])
+    if not picks:
+        return None
+    n = len(picks)
+    vs = (lambda x: f"{x['home']}-{x['away']}") if sport == 'soccer' else (lambda x: f"{x['a']}-{x['b']}")
+    names = '; '.join(f"{x['label']} ({vs(x)})" for x in picks[:2])
+    more = f' e altri {n - 2}' if n > 2 else ''
+    icon, word = ('⚽', 'calcio') if sport == 'soccer' else ('🎾', 'tennis')
+    return {'title': f"{icon} {n} consigliat{'o' if n == 1 else 'i'} di {word} per oggi",
+            'body': f'{names}{more}. Gioca solo se la quota è almeno la quota minima.',
+            'url': '/app/', 'tag': f"picks-{sport}-{index['date']}"}
+
+
+PICK_KIND = {'soccer': 'picksSoccer', 'tennis': 'picksTennis'}
 
 
 def bet_message(bet, upd):

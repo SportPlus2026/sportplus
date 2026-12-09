@@ -272,6 +272,11 @@ def main():
             R.notify_all({'date': '', 'picks': []}, settled)   # solo notifiche delle giocate chiuse
         except Exception as e:
             print('ATTENZIONE notifiche calcio:', str(e)[:200], flush=True)
+        try:
+            first = min(days_out)                                  # oggi
+            R.notify_sport_picks('soccer', days_out[first][0])
+        except Exception as e:
+            print('ATTENZIONE notifiche consigliati calcio:', str(e)[:200], flush=True)
     print(f'fatto in {time.time() - t0:.0f}s, richieste {R.STATS["requests"]}, errori {R.STATS["errors"]}', flush=True)
 
 

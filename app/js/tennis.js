@@ -34,7 +34,7 @@ const loadMatch = (date, id) => cached(`tm:${date}:${id}`, 5 * 60e3, async () =>
   const s = await getDoc(doc(db, 'sports', 'tennis', 'days', date, 'matches', id));
   return s.exists() ? s.data() : null;
 });
-const loadVerification = () => cached('tv', 10 * 60e3, async () => {
+export const loadTennisVerification = () => cached('tv', 10 * 60e3, async () => {
   const s = await getDoc(doc(db, 'sports', 'tennis', 'meta', 'verification'));
   return s.exists() ? s.data() : null;
 });
@@ -248,7 +248,7 @@ export function renderTennisPlayers(box, ctx) {
 // ── Verifica dei consigliati ──
 export function renderTennisVerify(box, ctx) {
   loading(box);
-  loadVerification().then((v) => {
+  loadTennisVerification().then((v) => {
     const per = ctx.state.verifyPeriod || '30';
     if (!v || !v[per]?.total?.n) return message(box, 'Ancora nessun consigliato verificato: si controllano a partita finita. Sulle partite passate (luglio 2024 – dicembre 2026) la regola dei consigliati è riuscita il 75% delle volte, con il 74% previsto.');
     const t = v[per].total;

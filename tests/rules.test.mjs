@@ -125,5 +125,6 @@ test('notifiche: token solo del proprietario, formato fisso; preferenze valide',
   await assertFails(setDoc(doc(as('u-scaduto', 'scaduto@email.it'), 'users/u-scaduto/pushTokens/tok-5'), { token: 'tok-5', platform: 'web' }));
   await assertSucceeds(deleteDoc(doc(a, 'users/u-attivo/pushTokens/tok-1')));
   await assertSucceeds(setDoc(doc(a, 'users/u-attivo'), { notify: { picks: false, bets: true, expiry: true } }, { merge: true }));
+  await assertSucceeds(setDoc(doc(a, 'users/u-attivo'), { notify: { picks: true, picksSoccer: false, picksTennis: true, bets: true, expiry: true } }, { merge: true }));
   await assertFails(setDoc(doc(a, 'users/u-attivo'), { notify: { picks: false, admin: true } }, { merge: true }));
 });

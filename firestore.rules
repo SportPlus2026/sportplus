@@ -139,7 +139,7 @@ service cloud.firestore {
             || (request.resource.data.sites is list && request.resource.data.sites.size() <= 12))
         && (!('notify' in request.resource.data)
             || (request.resource.data.notify is map
-                && request.resource.data.notify.keys().hasOnly(['picks', 'bets', 'expiry'])));
+                && request.resource.data.notify.keys().hasOnly(['picks', 'picksSoccer', 'picksTennis', 'bets', 'expiry'])));
       allow delete: if false;
 
       // Token per le notifiche push di questo utente.

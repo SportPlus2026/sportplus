@@ -36,6 +36,20 @@ class TestNotify(unittest.TestCase):
         self.assertTrue(one['title'].startswith('★ 1 Over consigliato '))
         self.assertNotIn('altri', one['body'])
 
+    def test_sport_picks_message(self):
+        idx = {'date': '2026-12-12', 'picks': [
+            {'label': 'Lautaro almeno 1 tiro in porta', 'home': 'Inter', 'away': 'Genoa', 'p': 0.71},
+            {'label': 'Over 8,5 angoli', 'home': 'Roma', 'away': 'Lazio', 'p': 0.66},
+            {'label': 'Under 2,5', 'home': 'A', 'away': 'B', 'p': 0.8}]}
+        m = NT.sport_picks_message('soccer', idx)
+        self.assertEqual(m['title'], '⚽ 3 consigliati di calcio per oggi')
+        self.assertTrue(m['body'].startswith('Under 2,5 (A-B); Lautaro almeno 1 tiro in porta (Inter-Genoa) e altri 1.'))
+        self.assertEqual(m['tag'], 'picks-soccer-2026-12-12')
+        t = NT.sport_picks_message('tennis', {'date': 'x', 'picks': [{'label': 'Sinner vince', 'a': 'J. Sinner', 'b': 'C. Alcaraz', 'p': 0.6}]})
+        self.assertEqual(t['title'], '🎾 1 consigliato di tennis per oggi'); self.assertIn('Sinner vince (J. Sinner-C. Alcaraz)', t['body'])
+        self.assertIsNone(NT.sport_picks_message('tennis', {'date': 'x', 'picks': []}))
+        self.assertTrue(NT.wants({}, 'picksSoccer')); self.assertFalse(NT.wants({'notify': {'picksTennis': False}}, 'picksTennis'))
+
     def test_bet_message(self):
         b = {'stake': 10, 'desc': 'Castle Over 16,5 Punti', '_id': 'abc'}
         self.assertEqual(NT.bet_message(b, {'status': 'won', 'payout': 19.2})['title'], '✅ Vinta: +9,20 €')

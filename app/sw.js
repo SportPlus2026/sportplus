@@ -1,10 +1,10 @@
 // Service worker di Sport+: l'app si apre anche con rete assente o lenta.
 // Tutto si chiede prima alla rete (sempre aggiornato); se manca la rete
 // si usa la copia salvata.
-const VERSION = 'sp-v18';
+const VERSION = 'sp-v19';
 const SHELL = [
   '/app/', '/css/sp.css', '/css/app.css', '/js/app.js', '/js/fb.js', '/js/session.js',
-  '/js/lib/dom.js', '/js/lib/calc.js', '/js/lib/props.js', '/js/nba.js', '/js/screens.js', '/js/lines.js', '/js/betsui.js', '/js/askui.js', '/js/lib/ask.js', '/js/push.js', '/js/lib/live.js', '/js/lib/dates.js', '/js/lib/teams.js', '/js/lib/teammk.js', '/js/soccer.js', '/js/lib/soccercalc.js', '/js/lib/soccerlive.js', '/js/tennis.js', '/js/lib/tennislive.js', '/js/lib/betstats.js', '/css/views.css', '/js/lib/access.js', '/js/lib/subscription.js', '/firebase-config.js',
+  '/js/lib/dom.js', '/js/lib/calc.js', '/js/lib/props.js', '/js/nba.js', '/js/screens.js', '/js/lines.js', '/js/betsui.js', '/js/askui.js', '/js/lib/ask.js', '/js/push.js', '/js/lib/live.js', '/js/lib/dates.js', '/js/lib/teams.js', '/js/lib/teammk.js', '/js/soccer.js', '/js/lib/soccercalc.js', '/js/lib/soccerlive.js', '/js/tennis.js', '/js/lib/tennislive.js', '/js/lib/asksport.js', '/js/lib/betstats.js', '/css/views.css', '/js/lib/access.js', '/js/lib/subscription.js', '/firebase-config.js',
   '/vendor/firebase.js', '/manifest.webmanifest', '/icons/icon-192.png',
   '/fonts/inter-latin-400-normal.woff2', '/fonts/inter-latin-600-normal.woff2', '/fonts/space-grotesk-latin-700-normal.woff2'
 ];

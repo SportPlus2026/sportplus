@@ -534,6 +534,24 @@ def notify_all(day_doc, settled):
         flags_ref.set({'expiry': today}, merge=True)
     print(f"notifiche: {len(aud)} telefoni registrati, inviate consigliati {sent['picks']}, giocate {sent['bets']}, scadenze {sent['expiry']}", flush=True)
 
+def notify_sport_picks(sport, index):
+    """Consigliati di calcio o tennis: una volta al giorno, a chi li vuole (preferenza picksSoccer / picksTennis)."""
+    from sportplus import notify as NT
+    msg = NT.sport_picks_message(sport, index)
+    if not msg:
+        return 0
+    db = _db()
+    kind = NT.PICK_KIND[sport]
+    flags_ref = db.collection('config').document('notify')
+    if (flags_ref.get().to_dict() or {}).get(kind) == index['date']:
+        return 0
+    aud, _ = push_audience(db, dt.datetime.now(dt.timezone.utc))
+    sent = sum(push_send(db, uid, u['tokens'], msg) for uid, u in aud.items() if NT.wants(u, kind))
+    flags_ref.set({kind: index['date']}, merge=True)
+    print(f'notifiche consigliati {sport}: {sent}', flush=True)
+    return sent
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', required=True)

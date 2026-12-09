@@ -269,6 +269,11 @@ def main():
             R.notify_all({'date': '', 'picks': []}, settled)
         except Exception as e:
             print('ATTENZIONE notifiche tennis:', str(e)[:200], flush=True)
+        try:
+            first = min(days_out)                                  # oggi
+            R.notify_sport_picks('tennis', days_out[first][0])
+        except Exception as e:
+            print('ATTENZIONE notifiche consigliati tennis:', str(e)[:200], flush=True)
     print(f'archivio {len(archive)} partite, giocatori con Elo {len(elo.n)}; fatto in {time.time() - t0:.0f}s, '
           f'richieste {R.STATS["requests"]}, errori {R.STATS["errors"]}', flush=True)
 
