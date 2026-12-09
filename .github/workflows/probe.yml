@@ -1,0 +1,24 @@
+name: Prova sorgenti (temporaneo)
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          python3 - <<'PY'
+          import urllib.request, json
+          H={'User-Agent':'Mozilla/5.0','Referer':'https://www.nba.com/','Origin':'https://www.nba.com','Accept':'application/json'}
+          urls=['https://cdn.nba.com/static/json/staticData/playerIndex.json',
+                'https://stats.nba.com/stats/playerindex?LeagueID=00&Season=2026-27',
+                'https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json',
+                'https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json',
+                'https://cdn.nba.com/headshots/nba/latest/260x190/1628960.png',
+                'https://www.nba.com/players']
+          for u in urls:
+              try:
+                  r=urllib.request.urlopen(urllib.request.Request(u,headers=H),timeout=20); b=r.read()
+                  print(r.status, len(b), u, b[:150])
+              except Exception as e: print('ERR', u, str(e)[:120])
+          PY
