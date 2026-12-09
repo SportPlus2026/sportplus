@@ -72,7 +72,7 @@ test('giro dell’orologio: legge il database e avvia GitHub solo se serve', asy
     throw new Error(url);
   };
   const env = { SA_JSON: JSON.stringify({ project_id: 'sp', client_email: 'x', private_key: '' }), GH_TOKEN: 'G' };
-  assert.deepEqual(await check(env, at('2026-12-08T20:00:00Z'), { fetchFn }), { reasons: [], started: false });
+  assert.deepEqual(await check(env, at('2026-12-08T20:00:00Z'), { fetchFn }), { reasons: [], started: false, soccer: 0 });
   assert.ok(!calls.some(([u]) => u.includes('api.github.com')));
   const r = await check(env, at('2026-12-08T23:00:00Z'), { fetchFn });
   assert.equal(r.started, true);
@@ -83,7 +83,7 @@ test('giro dell’orologio: legge il database e avvia GitHub solo se serve', asy
   // calcio: partita da chiudere anche senza NBA
   calls.length = 0; soccer = { fixtures: { 401875017: { t: '2026-12-08T14:00Z', lg: 'ita.1' } } };
   const r2 = await check(env, at('2026-12-08T16:00:00Z'), { fetchFn });
-  assert.deepEqual(r2, { reasons: ['calcio 401875017 da chiudere'], started: true });
+  assert.deepEqual(r2, { reasons: ['calcio 401875017 da chiudere'], started: true, soccer: 1 });
 });
 
 test('calcio: si chiude da 105 minuti dopo l’inizio, una volta sola', () => {

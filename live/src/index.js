@@ -57,10 +57,12 @@ export async function check(env, now = new Date(), { dispatch = true, fetchFn = 
     days.push({ day, scores: (await db.get(`sports/nba/days/${date}/live/scores`))?.data || null });
   }
   const reasons = needLive(days, now);
+  let soccer = 'non letto';
   try {
     const live = (await db.get('sports/soccer/meta/live'))?.data;
+    soccer = Object.keys(live?.fixtures || {}).length;
     if (live) reasons.push(...needSoccer(live, (await db.get('sports/soccer/meta/livestate'))?.data || null, now));
-  } catch (e) { console.log('calcio', e.message); }
+  } catch (e) { console.log('calcio', e.message); soccer = 'errore: ' + e.message; }
   let started = false;
   if (reasons.length && dispatch) {
     const r = await fetchFn(`https://api.github.com/repos/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
@@ -70,7 +72,7 @@ export async function check(env, now = new Date(), { dispatch = true, fetchFn = 
     if (r.status !== 204) throw new Error('GitHub ' + r.status + ' ' + (await r.text()).slice(0, 200));
     started = true;
   }
-  return { reasons, started };
+  return { reasons, started, soccer };
 }
 
 export default {
