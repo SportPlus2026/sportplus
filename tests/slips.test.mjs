@@ -73,8 +73,11 @@ test('NBA: selezioni dalle linee di riferimento vere, al massimo 2 per partita, 
     assert.equal(x.p, Math.round((x.leg.side === 'over' ? m.p : 1 - m.p) * 1e4) / 1e4);
   }
   for (const id of new Set(p.map((x) => x.matchId))) assert.ok(p.filter((x) => x.matchId === id).length <= 2);
-  const star = day.picks.find((s) => games.some((g) => g.game.id === s.gameId));
-  if (star) assert.ok(p.some((x) => x.star && x.leg.playerId === star.playerId));
+  // in ogni partita le ★ vengono prima (le più probabili, al massimo 2)
+  for (const g of games) {
+    const st = day.picks.filter((s) => s.gameId === g.game.id).sort((a, b) => b.p - a.p).slice(0, 2);
+    assert.deepEqual(p.filter((x) => x.matchId === g.game.id && x.star).map((x) => x.leg.playerId), st.map((s) => s.playerId));
+  }
 });
 
 test('stessi risultati del server (dati condivisi in tests/fixtures/slips)', async () => {
