@@ -73,15 +73,35 @@ def parse_scoreboard(sb):
     return matches, tours
 
 
-def is_valid_result(m):
-    """Partita finita regolarmente, con il punteggio completo (niente ritiri né walkover)."""
-    if m.get('st') != DONE_OK or m.get('w') not in (1, 2) or not m.get('s'):
-        return False
+def set_ok(ga, gb):
+    """Set normale: 6-0…6-4, 7-5, 7-6 (oppure set lungo senza tie-break, es. 8-6)."""
+    hi, lo = max(ga, gb), min(ga, gb)
+    return (hi == 6 and lo <= 4) or (hi == 7 and lo in (5, 6)) or (hi > 7 and hi - lo == 2 and lo >= 6)
+
+
+def sets_won(m):
     won = [0, 0]
-    for ga, gb, *_ in m['s']:
+    for ga, gb, *_ in m.get('s') or []:
         if ga > gb:
             won[0] += 1
         elif gb > ga:
             won[1] += 1
-    need = 3 if m['bo'] == 5 else 2
-    return max(won) == need and won[m['w'] - 1] == need
+    return won
+
+
+def best_of(m):
+    """3 o 5 set, ricavato dal punteggio (il formato ESPN non è affidabile)."""
+    return 5 if max(sets_won(m)) == 3 else 3
+
+
+def is_valid_result(m):
+    """Partita finita regolarmente (niente ritiri né walkover), con un vincitore coerente col punteggio."""
+    if m.get('st') != DONE_OK or m.get('w') not in (1, 2) or not m.get('s'):
+        return False
+    won = sets_won(m)
+    return max(won) in (2, 3) and won[m['w'] - 1] == max(won) and min(won) < max(won)
+
+
+def is_standard(m):
+    """Risultato valido e tutti i set normali (niente super tie-break al posto del 3° set, niente formati speciali)."""
+    return is_valid_result(m) and all(set_ok(ga, gb) for ga, gb, *_ in m['s'])
