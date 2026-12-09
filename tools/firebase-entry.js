@@ -11,3 +11,4 @@ export {
   doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, orderBy, limit,
   onSnapshot, getDocs, writeBatch, serverTimestamp, Timestamp
 } from 'firebase/firestore';
+export { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messaging';

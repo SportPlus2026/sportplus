@@ -43,3 +43,7 @@
 .ap-sheet { width: min(560px, 100%); border-radius: 28px 28px 0 0; padding: 18px 18px calc(24px + var(--safe-bottom));
   background: rgba(18,23,31,0.96); border-top: 1px solid var(--line-2); display: flex; flex-direction: column; gap: 10px; }
 .ap-sheet .who { font-size: 13px; color: var(--muted); }
+.nt-box { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); }
+.nt-title { display: flex; align-items: center; justify-content: space-between; font-weight: 600; color: var(--text-hi); }
+.nt-row { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--text-2); min-height: 32px; }
+.nt-row input { width: 20px; height: 20px; accent-color: var(--brand, #00E5FF); }

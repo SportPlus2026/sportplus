@@ -1,11 +1,14 @@
 // App Sport+: login, controllo abbonamento e guscio con le 5 schede.
-import { h, $, clear, toast, logoSvg } from './lib/dom.js';
+import { h, $, clear, toast, logoSvg, fill } from './lib/dom.js';
 import { BLOCK_MESSAGES, authErrorMessage, mailtoLink } from './lib/access.js';
 import { isValidEmail, normalizeEmail, formatDay, lastDayFromExpiresAt } from './lib/subscription.js';
 import { CONTACT_EMAIL } from '../firebase-config.js';
 import { renderHome, renderGames, renderProps, renderPlayer, renderVerify as renderVerification, dateBar } from './screens.js';
 import { nyToday } from './nba.js';
 import { syncLines } from './lines.js';
+import { pushState, enablePush, disablePush, refreshPush, KINDS } from './push.js';
+import { doc, getDoc, setDoc, serverTimestamp } from '../vendor/firebase.js';
+import { db, auth } from './fb.js';
 import { openAsk } from './askui.js';
 import { renderBets, openBetSheet, slipBar, setSlipListener } from './betsui.js';
 import {
@@ -148,7 +151,7 @@ const SPORTS = [['nba', 'NBA'], ['calcio', 'Calcio'], ['tennis', 'Tennis']];
 const svg = (d, s = 22) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 
 function renderApp(acc) {
-  if (!synced) { synced = true; syncLines(); }
+  if (!synced) { synced = true; syncLines(); refreshPush(); }
   const inPlayer = state.view === 'player' && state.player;
   const tab = TABS.find((t) => t.id === state.tab);
   const content = h('section', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } });
@@ -206,11 +209,49 @@ function renderApp(acc) {
 function openMenu(acc) {
   const close = () => overlay.remove();
   const scad = acc.role === 'user' && acc.expiresAt ? `Abbonamento valido fino al ${formatDay(lastDayFromExpiresAt(acc.expiresAt))}` : 'Amministratore';
+  const notif = h('div', { class: 'nt-box' });
   const overlay = h('div', { class: 'ap-menu', onclick: (e) => { if (e.target === overlay) close(); } },
     h('div', { class: 'ap-sheet', role: 'dialog', 'aria-label': 'Account' },
       h('div', { class: 'who' }, acc.user.email), h('div', { class: 'who' }, scad),
+      notif,
       acc.role === 'admin' ? h('a', { class: 'sp-btn primary block', href: '/admin/' }, 'Apri la dashboard admin') : null,
       h('button', { class: 'sp-btn block', onclick: async () => { close(); await logout(); } }, 'Esci'),
       h('button', { class: 'sp-btn block', onclick: close }, 'Chiudi')));
   document.body.append(overlay);
+  drawNotif(notif);
+}
+
+// Notifiche: attivazione sul telefono + scelta dei tipi (salvata sull'account)
+async function drawNotif(box) {
+  const userRef = doc(db, 'users', auth.currentUser.uid);
+  let prefs = {};
+  try { prefs = (await getDoc(userRef)).data()?.notify || {}; } catch { /* default: tutte */ }
+  const st = await pushState();
+  const MSG = {
+    'ios-home': 'Su iPhone le notifiche arrivano solo con l\u2019app aggiunta alla schermata Home: in Safari tocca Condividi → "Aggiungi a Home", poi apri Sport+ da lì.',
+    unsupported: 'Questo browser non riceve notifiche. Usa Chrome su Android o l\u2019app aggiunta alla Home su iPhone.',
+    denied: 'Le notifiche sono bloccate per Sport+. Riattivale dalle impostazioni del telefono (Notifiche → Sport+ o del browser), poi riapri l\u2019app.'
+  };
+  const toggle = h('button', { class: `sp-btn block ${st === 'on' ? '' : 'primary'}`, disabled: !(st === 'on' || st === 'off'),
+    onclick: async () => {
+      toggle.disabled = true;
+      try {
+        if (st === 'on') { await disablePush(); toast('Notifiche disattivate su questo telefono.'); }
+        else {
+          const r = await enablePush();
+          toast(r === 'on' ? 'Notifiche attive su questo telefono.' : r === 'denied' ? 'Permesso negato: riattivalo dalle impostazioni.' : 'Notifiche non attivate.');
+        }
+      } catch { toast('Non riesco ad attivare le notifiche: riprova tra poco.'); }
+      drawNotif(box);
+    } }, st === 'on' ? 'Disattiva le notifiche su questo telefono' : 'Attiva le notifiche');
+  fill(box,
+    h('div', { class: 'nt-title' }, 'Notifiche', h('span', { class: `sp-pill ${st === 'on' ? 'active' : 'none'}` }, st === 'on' ? 'Attive' : 'Spente')),
+    MSG[st] ? h('div', { class: 'who' }, MSG[st]) : null,
+    st === 'on' || st === 'off' ? toggle : null,
+    st === 'on' ? KINDS.map(([k, label]) => h('label', { class: 'nt-row' },
+      h('input', { type: 'checkbox', checked: prefs[k] !== false, onchange: async (e) => {
+        prefs[k] = e.target.checked;
+        try { await setDoc(userRef, { notify: Object.fromEntries(KINDS.map(([x]) => [x, prefs[x] !== false])), updatedAt: serverTimestamp() }, { merge: true }); toast('Preferenze salvate.'); }
+        catch { e.target.checked = !e.target.checked; toast('Salvataggio non riuscito.'); }
+      } }), label)) : null);
 }

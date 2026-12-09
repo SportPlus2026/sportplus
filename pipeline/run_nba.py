@@ -338,6 +338,7 @@ def settle_open_bets(archive):
     db = firestore.client()
     by_id = {g['id']: g for g in archive}
     n_open = n_done = 0
+    settled = []
     batch = db.batch(); pending = 0
     for snap in db.collection_group('bets').where('status', '==', 'open').stream():
         n_open += 1
@@ -345,6 +346,7 @@ def settle_open_bets(archive):
         if not upd:
             continue
         if upd.get('status'):
+            settled.append((snap.reference.parent.parent.id, {**snap.to_dict(), '_id': snap.id}, dict(upd)))
             upd['settledAt'] = firestore.SERVER_TIMESTAMP; upd['settledBy'] = 'auto'; n_done += 1
         batch.update(snap.reference, upd); pending += 1
         if pending >= 400:
@@ -352,6 +354,76 @@ def settle_open_bets(archive):
     if pending:
         batch.commit()
     print(f'giocate: {n_open} aperte, {n_done} chiuse in automatico', flush=True)
+    return settled
+
+
+# ── Notifiche push ───────────────────────────────────────────
+def _db():
+    import firebase_admin
+    from firebase_admin import credentials, firestore
+    if not firebase_admin._apps:
+        firebase_admin.initialize_app(credentials.ApplicationDefault())
+    return firestore.client()
+
+
+def push_audience(db, now):
+    """uid → {email, notify, tokens[]} per chi può ricevere (abbonato attivo o admin) e ha un telefono registrato."""
+    from sportplus import notify as NT
+    admins = {d.id.lower() for d in db.collection('admins').stream()}
+    subs = {d.id.lower(): d.to_dict() for d in db.collection('subscriptions').stream()}
+    out = {}
+    for u in db.collection('users').stream():
+        user = u.to_dict() or {}
+        if not NT.can_receive(user.get('email'), admins, subs, now):
+            continue
+        toks = [t.to_dict().get('token') for t in u.reference.collection('pushTokens').stream()]
+        toks = [t for t in toks if t]
+        if toks:
+            out[u.id] = {**user, 'tokens': toks}
+    return out, subs
+
+
+def push_send(db, uid, tokens, msg):
+    from firebase_admin import messaging
+    msgs = [messaging.Message(token=t, data={k: str(v) for k, v in msg.items()},
+                              webpush=messaging.WebpushConfig(headers={'Urgency': 'high', 'TTL': '43200'}))
+            for t in tokens]
+    res = messaging.send_each(msgs)
+    for t, r in zip(tokens, res.responses):
+        if not r.success and isinstance(r.exception, (messaging.UnregisteredError, messaging.SenderIdMismatchError)):
+            db.collection('users').document(uid).collection('pushTokens').document(t).delete()
+    return res.success_count
+
+
+def notify_all(day_doc, settled):
+    """Invia le notifiche del giro: consigliati (una volta al giorno), giocate chiuse, scadenze (una volta al giorno)."""
+    from sportplus import notify as NT
+    db = _db()
+    now = dt.datetime.now(dt.timezone.utc)
+    flags_ref = db.collection('config').document('notify')
+    flags = (flags_ref.get().to_dict() or {})
+    aud, subs = push_audience(db, now)
+    sent = {'picks': 0, 'bets': 0, 'expiry': 0}
+    msg = NT.picks_message(day_doc)
+    if msg and flags.get('picks') != day_doc['date']:
+        for uid, u in aud.items():
+            if NT.wants(u, 'picks'):
+                sent['picks'] += push_send(db, uid, u['tokens'], msg)
+        flags_ref.set({'picks': day_doc['date']}, merge=True)
+    for uid, bet, upd in settled:
+        u = aud.get(uid)
+        m = NT.bet_message(bet, upd)
+        if u and m and NT.wants(u, 'bets'):
+            sent['bets'] += push_send(db, uid, u['tokens'], m)
+    today = now.astimezone(NT.ROME).date().isoformat()
+    if flags.get('expiry') != today:
+        by_email = {(u.get('email') or '').lower(): (uid, u) for uid, u in aud.items()}
+        for email, m in NT.expiry_targets(subs, now):
+            hit = by_email.get(email)
+            if hit and NT.wants(hit[1], 'expiry'):
+                sent['expiry'] += push_send(db, hit[0], hit[1]['tokens'], m)
+        flags_ref.set({'expiry': today}, merge=True)
+    print(f"notifiche: {len(aud)} telefoni registrati, inviate consigliati {sent['picks']}, giocate {sent['bets']}, scadenze {sent['expiry']}", flush=True)
 
 def main():
     ap = argparse.ArgumentParser()
@@ -375,10 +447,15 @@ def main():
             store.write(og, 'out', 'game_' + og['game']['id'] + '.json')
     else:
         write_firestore(day_doc, out_games, verification)
+        settled = []
         try:
-            settle_open_bets(archive)
+            settled = settle_open_bets(archive)
         except Exception as e:  # i dati del giorno sono già scritti: la chiusura riprova al giro dopo
             print(f'ATTENZIONE chiusura giocate non riuscita, riprovo al prossimo giro: {str(e)[:200]}', flush=True)
+        try:
+            notify_all(day_doc, settled)
+        except Exception as e:
+            print(f'ATTENZIONE notifiche non inviate: {str(e)[:200]}', flush=True)
     print(f"fatto in {time.time() - t0:.0f}s: {len(out_games)} partite, {len(day_doc['picks'])} stelle, "
           f"{STATS['requests']} richieste, {STATS['errors']} errori", flush=True)
 

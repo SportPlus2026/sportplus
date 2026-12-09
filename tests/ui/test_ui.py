@@ -93,6 +93,22 @@ with sync_playwright() as pw:
     p.tap('button[aria-label=Account]')
     check('app: menu account mostra la scadenza', p.is_visible('text=Abbonamento valido fino al'))
     check('app: utente normale NON vede la dashboard admin', not p.is_visible('text=Apri la dashboard admin'))
+    # Notifiche: il browser di prova finge permesso e service worker
+    p.evaluate("""() => { Object.defineProperty(navigator, 'serviceWorker', { value: { ready: Promise.resolve({}) }, configurable: true });
+      window.Notification = { permission: 'default', requestPermission: async () => (window.Notification.permission = 'granted') }; }""")
+    p.tap('text=Chiudi'); p.tap('button[aria-label=Account]')
+    p.wait_for_selector('.nt-box >> text=Spente')
+    p.tap('text=Attiva le notifiche')
+    p.wait_for_selector('.nt-box >> text=Attive')
+    tok = p.evaluate("window.__MOCK.docs['users/u1/pushTokens/tok-test-1']")
+    check('notifiche: attivate, token salvato sul conto', bool(tok) and tok.get('token') == 'tok-test-1' and tok.get('platform') in ('android', 'web', 'ios'))
+    check('notifiche: tre tipi, tutti attivi', p.locator('.nt-row input:checked').count() == 3)
+    p.locator('.nt-row input').nth(0).uncheck()
+    p.wait_for_function("(window.__MOCK.docs['users/u1'] || {}).notify && window.__MOCK.docs['users/u1'].notify.picks === false")
+    check('notifiche: preferenza salvata (niente consigliati)', p.evaluate("window.__MOCK.docs['users/u1'].notify.bets") is True)
+    p.tap('text=Disattiva le notifiche su questo telefono')
+    p.wait_for_selector('.nt-box >> text=Spente')
+    check('notifiche: disattivate, token tolto', p.evaluate("window.__MOCK.docs['users/u1/pushTokens/tok-test-1']") is None)
     # altro dispositivo prende la sessione → questo viene scollegato
     p.evaluate("(async () => { const m = await import('/vendor/firebase.js'); await m.setDoc(m.doc({}, 'users/u1'), { sessionId: 'altro' }, { merge: true }); })()")
     p.wait_for_selector('text=accesso da un altro dispositivo')

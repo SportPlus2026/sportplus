@@ -85,3 +85,8 @@ export function writeBatch() {
     commit: async () => { ops.forEach((o) => o()); notify(); }
   };
 }
+// Notifiche (finte): il test controlla solo l'interfaccia e il salvataggio del token.
+export const getMessaging = () => ({});
+export async function isSupported() { return !M.noPush; }
+export async function getToken() { M.calls = (M.calls || []).concat('push-token'); return 'tok-test-1'; }
+export async function deleteToken() { M.calls = (M.calls || []).concat('push-delete'); return true; }

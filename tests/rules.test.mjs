@@ -114,3 +114,16 @@ test('pagamenti: solo admin, importo valido, niente modifiche', async () => {
   await assertFails(getDoc(doc(as('u1', 'attivo@email.it'), 'payments', ref.id)));
   await assertSucceeds(deleteDoc(ref));
 });
+
+test('notifiche: token solo del proprietario, formato fisso; preferenze valide', async () => {
+  const a = as('u-attivo', 'attivo@email.it');
+  await assertSucceeds(setDoc(doc(a, 'users/u-attivo/pushTokens/tok-1'), { token: 'tok-1', platform: 'ios', updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(a, 'users/u-attivo/pushTokens/tok-2'), { token: 'altro', platform: 'ios', updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(a, 'users/u-attivo/pushTokens/tok-3'), { token: 'tok-3', platform: 'ios', admin: true }));
+  await assertFails(setDoc(doc(a, 'users/u-altro/pushTokens/tok-4'), { token: 'tok-4', platform: 'web' }));
+  await assertFails(getDoc(doc(as('u-altro', 'altro@email.it'), 'users/u-attivo/pushTokens/tok-1')));
+  await assertFails(setDoc(doc(as('u-scaduto', 'scaduto@email.it'), 'users/u-scaduto/pushTokens/tok-5'), { token: 'tok-5', platform: 'web' }));
+  await assertSucceeds(deleteDoc(doc(a, 'users/u-attivo/pushTokens/tok-1')));
+  await assertSucceeds(setDoc(doc(a, 'users/u-attivo'), { notify: { picks: false, bets: true, expiry: true } }, { merge: true }));
+  await assertFails(setDoc(doc(a, 'users/u-attivo'), { notify: { picks: false, admin: true } }, { merge: true }));
+});

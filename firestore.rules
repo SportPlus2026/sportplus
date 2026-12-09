@@ -136,13 +136,19 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['email', 'sites', 'lastSite', 'lastStake',
               'bankrollStart', 'sessionId', 'notify', 'updatedAt'])
         && (!('sites' in request.resource.data)
-            || (request.resource.data.sites is list && request.resource.data.sites.size() <= 12));
+            || (request.resource.data.sites is list && request.resource.data.sites.size() <= 12))
+        && (!('notify' in request.resource.data)
+            || (request.resource.data.notify is map
+                && request.resource.data.notify.keys().hasOnly(['picks', 'bets', 'expiry'])));
       allow delete: if false;
 
       // Token per le notifiche push di questo utente.
       match /pushTokens/{token} {
         allow read, delete: if isOwner(uid);
-        allow create, update: if isOwner(uid) && canUseApp();
+        allow create, update: if isOwner(uid) && canUseApp()
+          && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
+          && request.resource.data.token == token && token.size() < 600
+          && request.resource.data.platform in ['ios', 'android', 'web'];
       }
 
       // Giocate, selezioni, linee e quote personali.
