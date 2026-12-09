@@ -1,0 +1,22 @@
+name: Notifica di prova
+on:
+  workflow_dispatch:
+    inputs:
+      email: { description: 'Email dell’utente', required: true }
+permissions:
+  contents: read
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install firebase-admin==6.*
+      - name: Invio
+        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}", EMAIL: "${{ inputs.email }}" }
+        run: |
+          echo "$SA" > "$RUNNER_TEMP/sa.json"; export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          python pipeline/push_test.py "$EMAIL"
+          rm -f "$RUNNER_TEMP/sa.json"
