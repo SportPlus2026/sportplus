@@ -62,6 +62,19 @@ def parse_imageinfo(data) -> dict:
     return out
 
 
+def imageinfo_all(fetch, max_pages=60) -> dict:
+    """Commons risponde a pezzi (i dati di licenza sono "costosi"): si continua con 'continue' finché ha dato tutto.
+    fetch(parametri in più) → risposta JSON."""
+    out, extra = {}, {}
+    for _ in range(max_pages):
+        data = fetch(extra)
+        out.update(parse_imageinfo(data))
+        if not data.get('continue'):
+            break
+        extra = data['continue']
+    return out
+
+
 def needs_refresh(cached, today: dt.date) -> bool:
     if not cached or not cached.get('map'):
         return True

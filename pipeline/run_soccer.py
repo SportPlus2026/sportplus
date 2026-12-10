@@ -160,21 +160,21 @@ def player_photos(store, today, pids, cap=600):
         except Exception as e:
             print(f'foto calcio: Wikidata non raggiungibile ({str(e)[:80]}), uso l\'ultimo elenco', flush=True)
     mp = (cached or {}).get('map', {})
-    info = store.read('soccer', 'photos', 'info.json', default={}) or {}
+    info = store.read('soccer', 'photos', 'info2.json', default={}) or {}
     want = sorted({mp[p] for p in pids if p in mp and mp[p] not in info})[:cap]
     for i in range(0, len(want), 50):
         chunk = want[i:i + 50]
         try:
-            q = urllib.parse.urlencode({'action': 'query', 'format': 'json', 'prop': 'imageinfo', 'iiprop': 'url|extmetadata', 'iiurlwidth': 120,
-                                        'iiextmetadatafilter': 'Artist|LicenseShortName', 'titles': '|'.join('File:' + f for f in chunk)})
-            got = PH.parse_imageinfo(http_json(f'{PH.COMMONS}?{q}'))
+            base = {'action': 'query', 'format': 'json', 'prop': 'imageinfo', 'iiprop': 'url|extmetadata', 'iiurlwidth': 120,
+                    'iiextmetadatafilter': 'Artist|LicenseShortName', 'titles': '|'.join('File:' + f for f in chunk)}
+            got = PH.imageinfo_all(lambda extra: http_json(f'{PH.COMMONS}?{urllib.parse.urlencode({**base, **extra})}'))
         except Exception as e:
             print(f'foto calcio: Commons non raggiungibile ({str(e)[:80]})', flush=True)
             break
         for f in chunk:
             info[f] = got.get(f) or {}    # vuoto = nessuna foto utilizzabile (non si richiede di nuovo)
     if want:
-        store.write(info, 'soccer', 'photos', 'info.json')
+        store.write(info, 'soccer', 'photos', 'info2.json')
     out = {p: info[mp[p]] for p in pids if p in mp and info.get(mp[p])}
     print(f'foto calcio: {len(out)} giocatori su {len(set(pids))} con foto libera', flush=True)
     return out

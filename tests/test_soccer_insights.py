@@ -144,6 +144,16 @@ FD = [{'utcDate': '2026-12-13T19:45:00Z', 'status': 'TIMED', 'homeTeam': {'name'
        'awayTeam': {'name': 'SSC Napoli', 'shortName': 'Napoli', 'tla': 'NAP'}, 'referees': []}]
 
 
+class TestPhotosContinue(unittest.TestCase):
+    def test_follows_continue(self):
+        page = lambda t: {'title': 'File:' + t, 'imageinfo': [{'thumburl': f'https://upload.wikimedia.org/{t}', 'extmetadata': {'LicenseShortName': {'value': 'CC0'}}}]}
+        replies = [{'continue': {'iistart': 'x', 'continue': '||'}, 'query': {'pages': {'1': page('A.jpg'), '2': {'title': 'File:B.jpg'}}}},
+                   {'query': {'pages': {'2': page('B.jpg')}}}]
+        asked = []
+        got = PH.imageinfo_all(lambda extra: (asked.append(extra), replies[len(asked) - 1])[1])
+        self.assertEqual(sorted(got), ['A.jpg', 'B.jpg']); self.assertEqual(asked, [{}, {'iistart': 'x', 'continue': '||'}])
+
+
 class TestReferees(unittest.TestCase):
     def test_names(self):
         self.assertEqual(RF.norm('FC Bayern München'), 'bayern munchen')
