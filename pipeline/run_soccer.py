@@ -394,6 +394,9 @@ def main():
     by_team = ensure_lineups(store, allm, {f[s]['id'] for f in shown for s in ('home', 'away')})
     fd = fd_matches(store, os.environ.get('FOOTBALL_DATA_KEY', '').strip())
     ref_stats = RF.referee_stats(by_lg, fd) if fd else {}
+    if fd:
+        done = sum(1 for v in fd.values() for x in v if x.get('status') == 'FINISHED' and RF.referee_of(x))
+        print(f'arbitri: {len(ref_stats)} arbitri con medie, {sum(x["n"] for x in ref_stats.values())} partite abbinate all\'archivio su {done} finite', flush=True)
     days_out = {}
     extras = []
     picks_store = store.read('soccer', 'picks.json', default={}) or {}
@@ -424,6 +427,10 @@ def main():
               f'{sum(1 for f in fx if (f.get("odds") or {}).get("home"))} con quote', flush=True)
     # dettagli delle schede (dopo i consigliati: non cambiano nulla di quello che c'era)
     enrich_boards(extras, allm, by_lg, by_team, tl, now_iso, lambda pids: player_photos(store, today, pids), fd, ref_stats)
+    cov = [b for _, bs in extras for b in bs.values() if b.get('refCovered')]
+    got = [b for b in cov if b.get('ref')]
+    print(f'arbitri nelle schede: {len(got)} partite su {len(cov)} delle competizioni coperte'
+          + ''.join(f"\n  {b['fixture']['home']['name']} - {b['fixture']['away']['name']}: {b['ref']['name']} ({b['ref']['n']} partite, falli {b['ref']['fo']}, gialli {b['ref']['yc']})" for b in got[:8]), flush=True)
     store.write(picks_store, 'soccer', 'picks.json')
     picks_store, settled = settle_and_verify(store, by_lg, a.dry_run)
     verif = verification(picks_store)
