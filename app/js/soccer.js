@@ -439,7 +439,7 @@ function giocatori(ctx, f, b, pre = true) {
           p.form?.last?.length ? h('details', { class: 'sc-plast' }, h('summary', {}, p.form.last.length === 1 ? 'Ultima partita' : `Ultime ${p.form.last.length} partite`),
             h('div', { class: 'sc-plast-t' }, h('span', {}, ''), ...['Min', 'Tiri', 'Porta', 'F.fatti', 'F.subiti'].map((x) => h('small', {}, x)),
               p.form.last.map((r) => [h('span', {}, `${shortDate(r[0])} ${r[2] ? 'vs' : '@'} ${r[1]}${r[8] ? ' ⚽'.repeat(Math.min(r[8], 3)) : ''}`),
-                ...[r[3], r[4], r[5], r[6], r[7]].map((x) => h('b', {}, num(x, 0)))]))) : null,
+                ...[r[3], r[4], r[5], r[6], r[7]].map((x) => h('b', {}, num(x, 0)))]).flat())) : null,
           pre ? h('div', { class: 'sc-pm' }, PLAYER_MARKETS.map(([s, n, label]) => {
             const pr = p.p?.[`${s}_${n}`] ?? playerProb(p.exp[s], s, n);
             return betCell(ctx, f, { kind: 'player', key: s, side: 'over', line: n, playerId: p.id, p: pr, label: `${p.name}: ${label.toLowerCase()}` }, label);
