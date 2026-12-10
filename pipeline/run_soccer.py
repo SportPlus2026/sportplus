@@ -396,6 +396,8 @@ def main():
     ref_stats = RF.referee_stats(by_lg, fd) if fd else {}
     if fd:
         done = sum(1 for v in fd.values() for x in v if x.get('status') == 'FINISHED' and RF.referee_of(x))
+        nxt = [(lg, x) for lg, v in fd.items() for x in v if x.get('status') != 'FINISHED' and RF.referee_of(x)]
+        print(f'arbitri già designati per partite da giocare: {len(nxt)}' + ''.join(f"\n  {lg} {x['utcDate']} {x['homeTeam'].get('name')} - {x['awayTeam'].get('name')}: {RF.referee_of(x)['name']}" for lg, x in nxt[:10]), flush=True)
         print(f'arbitri: {len(ref_stats)} arbitri con medie, {sum(x["n"] for x in ref_stats.values())} partite abbinate all\'archivio su {done} finite', flush=True)
     days_out = {}
     extras = []
