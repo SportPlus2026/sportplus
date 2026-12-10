@@ -57,7 +57,7 @@ class TestTeamProfile(unittest.TestCase):
         self.assertEqual(p['all']['for']['g'], round(5 / 3, 2)); self.assertEqual(p['all']['against']['g'], round(1 / 3, 2))
         self.assertEqual(p['home']['n'], 2); self.assertEqual(p['away']['n'], 1)
         self.assertEqual(p['away']['for']['cor'], 3); self.assertEqual(p['away']['against']['cor'], 5)
-        self.assertEqual(p['last'][0][:5], ['2026-12-15', 'DDD', 1, 3, 0])
+        self.assertEqual(p['last'][0][:5], ['2026-12-15', 'DDD', 1, 3, 0]); self.assertEqual(p['last'][0][11], 'ddd')
 
     def test_neutral_and_missing_stats(self):
         ms = self.ms[:3] + [dict(fake('5', '2026-12-18T19:00Z', 'aaa', 'fff', 1, 0, S(10, 5, 5, 10, 1), S(10, 5, 5, 10, 1)), neutral=True),
@@ -79,7 +79,7 @@ class TestPlayerForm(unittest.TestCase):
         I = IN.I
         self.assertEqual(f['all']['n'], 1); self.assertEqual(f['all']['sh'], row[I['sh']] or 0); self.assertEqual(f['all']['fs'], row[I['fs']] or 0)
         self.assertEqual(f['home']['n'], 1); self.assertEqual(f['away']['n'], 0)
-        self.assertEqual(f['last'][0][:3], [M1['date'][:10], M1['away']['abbr'], 1])
+        self.assertEqual(f['last'][0][:3], [M1['date'][:10], M1['away']['abbr'], 1]); self.assertEqual(f['last'][0][9], M1['away']['name'])   # nome intero dell'avversario
         self.assertEqual(IN.player_form([], NOW)['all'], {'n': 0})
 
     def test_per90(self):

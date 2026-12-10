@@ -65,7 +65,7 @@ def team_profile(team_id, matches, now_iso, n=10, max_days=400):
         out[k] = {'n': len(items), 'for': _avg([x[3][0] for x in items], TEAM_KEYS), 'against': _avg([x[3][1] for x in items], TEAM_KEYS)}
     out['last'] = [[x[0]['date'][:10], x[2].get('abbr') or (x[2].get('name') or '')[:3].upper(), 1 if x[1] == 'home' else 0,
                     x[3][0].get('g'), x[3][1].get('g'), x[3][0].get('sh'), x[3][1].get('sh'), x[3][0].get('cor'), x[3][1].get('cor'),
-                    x[3][0].get('fo'), x[3][1].get('fo')] for x in rows['all'][:5]]
+                    x[3][0].get('fo'), x[3][1].get('fo'), x[2].get('name') or ''] for x in rows['all'][:5]]
     return out
 
 
@@ -117,7 +117,8 @@ def player_form(apps, now_iso, n=10, max_days=400):
     for m, p in recent[:5]:
         opp = m['away' if side_of(p) == 'home' else 'home']
         last.append([m['date'][:10], opp.get('abbr') or (opp.get('name') or '')[:3].upper(), 1 if side_of(p) == 'home' else 0,
-                     (p[I['min_out']] or 0) - (p[I['min_in']] or 0), p[I['sh']] or 0, p[I['sot']] or 0, p[I['fo']] or 0, p[I['fs']] or 0, p[I['g']] or 0])
+                     (p[I['min_out']] or 0) - (p[I['min_in']] or 0), p[I['sh']] or 0, p[I['sot']] or 0, p[I['fo']] or 0, p[I['fs']] or 0, p[I['g']] or 0,
+                     opp.get('name') or ''])
     return {'all': block(recent[:n]), 'home': block(home), 'away': block(away), 'last': last}
 
 

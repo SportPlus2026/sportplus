@@ -299,7 +299,7 @@ function teamProfileCard(ctx, f, b, side) {
         note(`${d.n === 1 ? 'Dati dell’ultima partita' : `Media a partita nelle ultime ${d.n} partite`}${v === 'home' ? ' in casa' : v === 'away' ? ' in trasferta' : ''} (tutte le competizioni). ▲▼ = oltre il 10% sopra o sotto la media del campionato.`),
         v === 'all' && P.last?.length ? h('div', { class: 'vs-last sc-last' }, h('small', { class: 'sc-cap' }, 'Ultime partite (fatti – concessi)'),
           P.last.map((r) => h('div', { class: 'vs-row' },
-            h('span', {}, `${shortDate(r[0])} · ${r[2] ? 'casa' : 'fuori'} · ${r[1]}`),
+            h('span', { class: 'opp' }, h('b', {}, `${r[2] ? 'vs' : '@'} ${r[11] || r[1]}`), h('small', {}, ` · ${shortDate(r[0])} · ${r[2] ? 'in casa' : 'fuori'}`)),
             h('span', { class: 'm' }, `tiri ${num(r[5], 0)}–${num(r[6], 0)} · angoli ${num(r[7], 0)}–${num(r[8], 0)} · falli ${num(r[9], 0)}–${num(r[10], 0)}`),
             h('b', { class: r[3] > r[4] ? 'w' : r[3] < r[4] ? 'l' : '' }, `${num(r[3], 0)}–${num(r[4], 0)}`)))) : null]
         : note('Nessuna partita con statistiche in questo gruppo.'));
@@ -438,7 +438,7 @@ function giocatori(ctx, f, b, pre = true) {
           fo?.n ? note(`${fo.n === 1 ? '1 presenza' : fo.n + ' presenze'} · ${num(fo.min, 0)}' di media`) : null,
           p.form?.last?.length ? h('details', { class: 'sc-plast' }, h('summary', {}, p.form.last.length === 1 ? 'Ultima partita' : `Ultime ${p.form.last.length} partite`),
             h('div', { class: 'sc-plast-t' }, h('span', {}, ''), ...['Min', 'Tiri', 'Porta', 'F.fatti', 'F.subiti'].map((x) => h('small', {}, x)),
-              p.form.last.map((r) => [h('span', {}, `${shortDate(r[0])} ${r[2] ? 'vs' : '@'} ${r[1]}${r[8] ? ' ⚽'.repeat(Math.min(r[8], 3)) : ''}`),
+              p.form.last.map((r) => [h('span', { class: 'opp' }, h('b', {}, r[9] || r[1]), h('small', {}, `${shortDate(r[0])} · ${r[2] ? 'in casa' : 'fuori'}${r[8] ? ' · ' + '⚽'.repeat(Math.min(r[8], 3)) : ''}`)),
                 ...[r[3], r[4], r[5], r[6], r[7]].map((x) => h('b', {}, num(x, 0)))]).flat())) : null,
           pre ? h('div', { class: 'sc-pm' }, PLAYER_MARKETS.map(([s, n, label]) => {
             const pr = p.p?.[`${s}_${n}`] ?? playerProb(p.exp[s], s, n);
