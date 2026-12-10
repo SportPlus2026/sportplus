@@ -315,7 +315,7 @@ function squadre(ctx, f, b) {
 }
 
 // ── Formazioni: campetto con modulo, maglie e volti ──
-const PHOTO_OK = /^https:\/\/upload\.wikimedia\.org\//;
+const PHOTO_OK = /^https:\/\/(upload|thumb)\.wikimedia\.org\//;
 const surname = (n) => { const p = String(n || '').trim().split(/\s+/); return p.length > 1 ? p.slice(1).join(' ') : p[0] || ''; };
 
 function shirt(fillc, textc, no) {

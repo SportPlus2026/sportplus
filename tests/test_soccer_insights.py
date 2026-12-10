@@ -127,10 +127,12 @@ class TestPhotos(unittest.TestCase):
             '1': {'title': 'File:A b.jpg', 'imageinfo': [{'thumburl': 'https://upload.wikimedia.org/t/A_b.jpg', 'descriptionurl': 'https://commons.wikimedia.org/wiki/File:A_b.jpg',
                                                          'extmetadata': {'Artist': {'value': '<a href="x">Mario &amp; Co</a>'}, 'LicenseShortName': {'value': 'CC BY-SA 4.0'}}}]},
             '2': {'title': 'File:Senza.jpg', 'imageinfo': [{'thumburl': 'https://upload.wikimedia.org/t/S.jpg', 'extmetadata': {}}]},
+            '4': {'title': 'File:Nuovo.jpg', 'imageinfo': [{'thumburl': 'https://thumb.wikimedia.org/w/120px-N.jpg?utm_source=x', 'extmetadata': {'LicenseShortName': {'value': 'CC BY 2.0'}}}]},
             '3': {'title': 'File:Altro.jpg', 'imageinfo': [{'thumburl': 'https://altrove.com/x.jpg', 'extmetadata': {'LicenseShortName': {'value': 'CC0'}}}]}}}}
         got = PH.parse_imageinfo(d)
         self.assertEqual(got['A b.jpg']['a'], 'Mario & Co'); self.assertEqual(got['A b.jpg']['l'], 'CC BY-SA 4.0')
         self.assertIn('A_b.jpg', got)                 # anche con il nome come era stato chiesto
+        self.assertEqual(got['Nuovo.jpg']['u'], 'https://thumb.wikimedia.org/w/120px-N.jpg')   # nuovo indirizzo delle miniature, senza tracciamento
         self.assertNotIn('Senza.jpg', got)            # senza licenza: non si usa
         self.assertNotIn('Altro.jpg', got)            # miniatura fuori da Commons: non si usa
 

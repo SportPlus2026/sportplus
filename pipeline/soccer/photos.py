@@ -15,7 +15,7 @@ QUERY = 'SELECT ?e ?img WHERE { ?p wdt:P3681 ?e ; wdt:P18 ?img . }'
 COMMONS = 'https://commons.wikimedia.org/w/api.php'
 UA = 'SportPlus/1.0 (sportplus.appweb.2026@gmail.com)'
 REFRESH_DAYS = 7
-THUMB_OK = re.compile(r'^https://upload\.wikimedia\.org/')
+THUMB_OK = re.compile(r'^https://(upload|thumb)\.wikimedia\.org/')
 
 
 def file_name(img_url: str) -> str | None:
@@ -48,7 +48,7 @@ def parse_imageinfo(data) -> dict:
     for page in ((data or {}).get('query', {}).get('pages') or {}).values():
         title = page.get('title') or ''
         ii = (page.get('imageinfo') or [{}])[0]
-        thumb = ii.get('thumburl') or ''
+        thumb = (ii.get('thumburl') or '').split('?', 1)[0]     # senza i parametri di tracciamento
         if not THUMB_OK.match(thumb):
             continue
         meta = ii.get('extmetadata') or {}

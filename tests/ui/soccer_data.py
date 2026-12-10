@@ -7,7 +7,7 @@ from soccer.leagues import LEAGUES, AREA
 
 F = os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'soccer')
 load = lambda n: json.load(open(os.path.join(F, n)))
-PHOTO = {'u': 'https://upload.wikimedia.org/wikipedia/commons/thumb/t/test.png/120px-test.png', 'a': 'Mario Rossi', 'l': 'CC BY-SA 4.0',
+PHOTO = {'u': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/t/test.png/120px-test.png', 'a': 'Mario Rossi', 'l': 'CC BY-SA 4.0',
          'p': 'https://commons.wikimedia.org/wiki/File:Test.png'}
 
 

@@ -372,6 +372,7 @@ with sync_playwright() as pw:
     # ── Calcio ──
     espn = []
     p.route('https://upload.wikimedia.org/**', lambda r: r.fulfill(status=200, content_type='image/png', body=PNG))
+    p.route('https://thumb.wikimedia.org/**', lambda r: r.fulfill(status=200, content_type='image/png', body=PNG))
     p.route('https://site.api.espn.com/**', lambda r: (espn.append(r.request.url), r.fulfill(status=200, content_type='application/json',
             headers={'access-control-allow-origin': '*'}, body=json.dumps(slive))))
     p.tap('nav.ap-tabs >> text=Home')
