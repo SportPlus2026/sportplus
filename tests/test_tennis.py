@@ -215,7 +215,8 @@ class Daily(unittest.TestCase):
                 RT.main()
             finally:
                 R.get = old
-            day = (now + dt.timedelta(days=1)).astimezone(RT.ROME).date().isoformat()
+            # giorno (italiano) delle partite spostate: non 'domani' rispetto a ora, che vicino a mezzanotte è un altro giorno
+            day = dt.datetime.fromisoformat(tom.replace('Z', '+00:00')).astimezone(RT.ROME).date().isoformat()
             idx = load(f'tennis_{day}.json', os.path.join(tmp, 'out'))
             t = idx['tournaments'][0]
             self.assertEqual((t['name'], t['surface'], t['tour']), ('Bybit Stockholm Open', 'hard', 'ATP'))

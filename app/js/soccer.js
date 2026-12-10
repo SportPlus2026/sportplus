@@ -336,9 +336,12 @@ function shirt(fillc, textc, no) {
 export function playerFace(p, colors, size = 40) {
   const wrap = h('div', { class: 'sc-face', style: { width: size + 'px', height: size + 'px' } }, shirt(colors.body, colors.text, p.no));
   const ph = p.ph;
-  if (ph && PHOTO_OK.test(ph.u || '')) {
-    const img = h('img', { alt: '', decoding: 'async', referrerpolicy: 'no-referrer', src: ph.u, title: `Foto: ${ph.a} · ${ph.l} · Wikimedia Commons` });
-    img.addEventListener('load', () => { wrap.textContent = ''; wrap.classList.add('ph'); wrap.style.borderColor = colors.body; wrap.append(img, p.no ? h('span', { class: 'no', style: { background: colors.body, color: colors.text } }, p.no) : ''); });
+  // prima la foto libera (Commons), altrimenti quella di ESPN se c'è (se manca resta la maglia)
+  const src = ph && PHOTO_OK.test(ph.u || '') ? ph.u : /^\d+$/.test(String(p.id || '')) ? `https://a.espncdn.com/i/headshots/soccer/players/full/${p.id}.png` : null;
+  if (src) {
+    const espn = src !== ph?.u;
+    const img = h('img', { alt: '', decoding: 'async', referrerpolicy: 'no-referrer', src, title: espn ? 'Foto: ESPN' : `Foto: ${ph.a} · ${ph.l} · Wikimedia Commons` });
+    img.addEventListener('load', () => { wrap.textContent = ''; wrap.classList.add('ph'); if (espn) wrap.classList.add('espn'); wrap.style.borderColor = colors.body; wrap.append(img, p.no ? h('span', { class: 'no', style: { background: colors.body, color: colors.text } }, p.no) : ''); });
     img.addEventListener('error', () => img.remove());
   }
   return wrap;

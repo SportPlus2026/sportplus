@@ -342,3 +342,4 @@ button.ak-item { cursor: pointer; } button.ak-item:active { border-color: rgba(0
 .sc-prof-r i.up { color: var(--warn, #FFB86B); } .sc-prof-r i.dn { color: var(--brand-hi); }
 .sc-ref .vs-tile span.up { color: var(--warn, #FFB86B); } .sc-ref .vs-tile span.dn { color: var(--brand-hi); }
 .sc-refwrap { display: flex; flex-direction: column; gap: 12px; }
+.sc-face.ph.espn img { object-fit: cover; object-position: 50% 8%; background: linear-gradient(180deg, #2a3644, #121a23); }

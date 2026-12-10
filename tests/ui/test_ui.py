@@ -373,6 +373,8 @@ with sync_playwright() as pw:
     espn = []
     p.route('https://upload.wikimedia.org/**', lambda r: r.fulfill(status=200, content_type='image/png', body=PNG))
     p.route('https://thumb.wikimedia.org/**', lambda r: r.fulfill(status=200, content_type='image/png', body=PNG))
+    espn_faces = []
+    p.route('https://a.espncdn.com/i/headshots/soccer/**', lambda r: (espn_faces.append(r.request.url), r.fulfill(status=200, content_type='image/png', body=PNG) if '/257058.png' in r.request.url else r.fulfill(status=404, body=''))[1])
     p.route('https://site.api.espn.com/**', lambda r: (espn.append(r.request.url), r.fulfill(status=200, content_type='application/json',
             headers={'access-control-allow-origin': '*'}, body=json.dumps(slive))))
     p.tap('nav.ap-tabs >> text=Home')
@@ -442,8 +444,9 @@ with sync_playwright() as pw:
     p.tap('.sc-tabs [data-k=form]'); p.wait_for_selector('.sc-pitch')
     check('calcio formazioni: due campetti da 11 con il modulo', p.locator('.sc-pitch').count() == 2 and p.locator('.sc-pitch >> nth=0 >> .sc-pl').count() == 11
           and '3-4-2-1' in p.inner_text('.sc-body') and '3-5-2' in p.inner_text('.sc-body'))
-    p.wait_for_function("document.querySelectorAll('.sc-pitch .sc-face.ph img').length >= 2")
-    check('calcio formazioni: volto (foto libera) e maglie con numero', p.locator('.sc-pitch .sc-face.ph').count() == 2 and p.locator('.sc-pitch .sc-shirt').count() == 20
+    p.wait_for_function("document.querySelectorAll('.sc-pitch .sc-face.ph img').length >= 3")
+    check('calcio formazioni: volti (foto libere, poi ESPN) e maglie con numero', p.locator('.sc-pitch .sc-face.ph').count() == 3 and p.locator('.sc-pitch .sc-face.espn').count() == 1
+          and p.locator('.sc-pitch .sc-shirt').count() == 19 and not any('/205653.png' in u for u in espn_faces)
           and p.is_visible('text=Foto: Wikimedia Commons'), p.locator('.sc-pitch .sc-face.ph').count())
     p.screenshot(path='/tmp/sc-pitch.png', full_page=True)
     # Arbitro
