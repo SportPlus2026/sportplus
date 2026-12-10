@@ -377,6 +377,10 @@ function drawPlayer(box, ctx, g, p, color) {
     const vals = chartRows.map((x) => ({ v: value(x, mk), d: x[COL.date], o: x[COL.opp] })).filter((x) => x.v != null).reverse();
     const vmax = Math.max(ui.line * 1.4, ...vals.map((x) => x.v), 1);
     const above = vals.filter((x) => x.v > ui.line).length;
+    // ridisegnare svuota la scheda per un attimo: senza questo la pagina torna in cima a ogni scelta
+    const y = window.scrollY;
+    const focusId = document.activeElement && live.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
+    live.style.minHeight = live.offsetHeight + 'px';
     fill(live, 
       h('section', { class: 'sp-card pl-sec' },
         h('h2', {}, 'La giocata', p.bestStar === mk && (ui.line === m.line || r.star) ? h('small', { style: { color: 'var(--over)' } }, '★ Over suggerito') : null),
@@ -459,6 +463,9 @@ function drawPlayer(box, ctx, g, p, color) {
         why('Compagni assenti', m.factors.absence > 1 ? pctDiff(m.factors.absence) : 'nessun effetto'),
         why('Seconda partita in due sere', m.factors.b2b ? 'Sì (−3%)' : 'No'),
         why('Peso del bookmaker nella stima', m.dk ? '65% (linea DraftKings)' : 'nessuno: linea DraftKings assente')));
+    live.style.minHeight = '';
+    window.scrollTo(0, y);
+    if (focusId) live.querySelector(`[aria-label="${CSS.escape(focusId)}"]`)?.focus({ preventScroll: true });
   }
 
   out.append(
