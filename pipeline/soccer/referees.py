@@ -137,3 +137,11 @@ def referee_view(fixture: dict, fd_matches: list[dict], stats: dict, league_avg:
     s = stats.get(str(ref['id'])) or {}
     return {'name': ref['name'], 'nat': ref.get('nat'), 'n': s.get('n', 0), 'fo': s.get('fo'), 'yc': s.get('yc'), 'rc': s.get('rc'),
             'lgAvg': league_avg}
+
+
+def league_referees(stats: dict, league: str, min_n=3) -> list[dict]:
+    """Arbitri che hanno diretto partite di questa competizione, con le medie (per sceglierlo a mano quando
+    la designazione non è ancora arrivata dalla fonte). In ordine di nome."""
+    out = [{'name': x['name'], 'n': x['n'], 'fo': x['fo'], 'yc': x['yc'], 'rc': x['rc']}
+           for x in stats.values() if x.get('lg', {}).get(league) and x['n'] >= min_n]
+    return sorted(out, key=lambda x: x['name'])

@@ -333,7 +333,7 @@ def write_firestore(days_out, verif, live=None):
 def enrich_boards(extras, allm, by_lg, by_team, tl, now_iso, photos_fn, fd, ref_stats):
     """Aggiunge a ogni scheda partita: medie di squadra fatte/concesse (totale, casa, trasferta), medie dei giocatori,
     ultima formazione con i volti, le 3 giocate della partita, arbitro e sue medie."""
-    lg_avg, ref_avg, lus = {}, {}, {}
+    lg_avg, ref_avg, lus, ref_lists = {}, {}, {}, {}
     for fx, boards in extras:
         for f in fx:
             for s in ('home', 'away'):
@@ -363,6 +363,11 @@ def enrich_boards(extras, allm, by_lg, by_team, tl, now_iso, photos_fn, fd, ref_
             b['top'] = IN.top_picks(SB.candidate_picks(f, b)) if f['state'] == 'pre' else []
             b['ref'] = RF.referee_view(f, fd.get(f['league'], []), ref_stats, ref_avg.get(f['league']) or ref_avg.get(lg)) if fd.get(f['league']) else None
             b['refCovered'] = f['league'] in RF.COMPS
+            if b['refCovered'] and not b['ref']:
+                if f['league'] not in ref_lists:
+                    ref_lists[f['league']] = RF.league_referees(ref_stats, f['league'])
+                b['refList'] = ref_lists[f['league']]
+                b['refAvg'] = ref_avg.get(f['league'])
 
 
 def main():

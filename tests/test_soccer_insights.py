@@ -180,6 +180,12 @@ class TestReferees(unittest.TestCase):
         self.assertEqual(v['name'], 'Daniele Chiffi'); self.assertEqual(v['n'], 1); self.assertEqual(v['lgAvg']['fo'], 20.0)
         self.assertIsNone(RF.referee_view(dict(fx, home={'name': 'Juventus', 'abbr': 'JUV'}, away={'name': 'Napoli', 'abbr': 'NAP'}, date='2026-12-07T17:00Z'), FD, stats, None))
 
+    def test_league_referees(self):
+        st = {'1': {'name': 'Zeta', 'n': 5, 'fo': 20, 'yc': 3, 'rc': 0, 'lg': {'ita.1': 5}}, '2': {'name': 'Alfa', 'n': 9, 'fo': 25, 'yc': 4, 'rc': 0.1, 'lg': {'ita.1': 2, 'uefa.champions': 7}},
+              '3': {'name': 'Poche', 'n': 2, 'fo': 1, 'yc': 1, 'rc': 0, 'lg': {'ita.1': 2}}, '4': {'name': 'Inglese', 'n': 30, 'fo': 1, 'yc': 1, 'rc': 0, 'lg': {'eng.1': 30}}}
+        self.assertEqual([x['name'] for x in RF.league_referees(st, 'ita.1')], ['Alfa', 'Zeta'])
+        self.assertNotIn('lg', RF.league_referees(st, 'ita.1')[0])
+
     def test_league_average(self):
         a = RF.league_ref_average([M1, M2], NOW)
         self.assertEqual(a['n'], 2)

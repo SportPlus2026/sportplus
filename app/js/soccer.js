@@ -177,7 +177,7 @@ export function renderSoccerMatch(box, ctx) {
         b.modelScope && b.goals.src === 'modello' ? h('span', { class: 'vw-tag', style: { color: 'var(--muted)', background: 'rgba(255,255,255,0.06)' } }, `stime: ${b.modelScope === 'tutte le competizioni' ? 'tutte le competizioni' : 'campionato'}`) : null));
     const pre = f.state === 'pre';
     const closed = () => h('div', { class: 'sp-card vw-msg' }, f.state === 'in' ? 'Partita in corso: i mercati pre-partita non sono più giocabili.' : 'Partita finita.');
-    const section = (k) => (k === 'squadre' ? squadre(ctx, f, b) : k === 'form' ? formazioni(ctx, f, b) : k === 'arbitro' ? arbitro(f, b)
+    const section = (k) => (k === 'squadre' ? squadre(ctx, f, b) : k === 'form' ? formazioni(ctx, f, b) : k === 'arbitro' ? arbitro(f, b, ctx)
       : k === 'gioc' ? giocatori(ctx, f, b, pre) : !pre ? closed()
       : k === 'esito' ? esito(ctx, f, b) : k === 'gol' ? gol(ctx, f, b) : statistiche(ctx, f, b));
     const bodyEl = h('div', { class: 'sc-body' }, section(sec));
@@ -371,13 +371,38 @@ function formazioni(ctx, f, b) {
 }
 
 // ── Arbitro ──
-function arbitro(f, b) {
+function arbitro(f, b, ctx) {
+  if (!b.ref && b.refCovered !== false && (b.refList || []).length) return refPicker(f, b, ctx);
   const r = b.ref;
   if (!r) {
     return unavailable(b.refCovered === false
       ? 'Per questa competizione l’arbitro non è disponibile: la fonte gratuita copre le 12 competizioni principali (Serie A, Premier League, Liga, Bundesliga, Ligue 1, Champions League e altre).'
-      : 'Arbitro non ancora designato o non ancora disponibile: di solito arriva 2–3 giorni prima della partita.');
+      : 'Arbitro non ancora comunicato dalla fonte: compare appena viene pubblicato.');
   }
+  return refCard(f, b, r, 'Designazione da football-data.org.');
+}
+
+// Designazione non ancora arrivata: si sceglie l'arbitro (designato dall'AIA/federazione, letto sui giornali) dall'elenco
+function refPicker(f, b, ctx) {
+  const st = (ctx.state.sref ||= {});
+  const wrap = h('div', { class: 'sc-refwrap' });
+  const draw = () => keepScroll(wrap, () => {
+    const pick = (b.refList || []).find((x) => x.name === st[f.id]);
+    fill(wrap,
+      h('section', { class: 'sp-card pl-sec' },
+        h('h2', {}, 'Arbitro', h('small', {}, 'non ancora comunicato dalla fonte')),
+        h('label', { class: 'wo-pick' }, h('span', {}, 'Se conosci la designazione, sceglilo per vedere le sue medie'),
+          h('select', { class: 'sp-input vw-sel', 'aria-label': 'Scegli l’arbitro', onchange: (e) => { st[f.id] = e.target.value; draw(); } },
+            h('option', { value: '' }, 'Scegli l’arbitro…'),
+            b.refList.map((x) => h('option', { value: x.name, selected: x.name === st[f.id] }, `${x.name} (${x.n} partite)`)))),
+        note(`${b.refList.length} arbitri che hanno diretto partite di questa competizione. La designazione ufficiale compare qui da sola appena la fonte la pubblica.`)),
+      pick ? refCard(f, b, { ...pick, lgAvg: b.refAvg }, 'Arbitro scelto da te.') : null);
+  });
+  draw();
+  return wrap;
+}
+
+function refCard(f, b, r, source) {
   const lg = r.lgAvg || {};
   const tile = (label, v, avg, d = 1) => h('div', { class: 'vs-tile' }, h('small', {}, label), h('b', {}, v == null ? '—' : num(v, d)),
     avg != null && v != null ? h('span', { class: v > avg * 1.1 ? 'up' : v < avg * 0.9 ? 'dn' : '' }, `campionato ${num(avg, d)}`) : null);
@@ -388,7 +413,7 @@ function arbitro(f, b) {
     r.n && r.n < 5 ? note('Poche partite: medie indicative.') : null,
     t.home && t.away ? note(`Falli commessi a partita: ${f.home.short || f.home.name} ${num(t.home.all?.for?.fo)}, ${f.away.short || f.away.name} ${num(t.away.all?.for?.fo)}. `
       + `Gialli: ${num(t.home.all?.for?.yc)} e ${num(t.away.all?.for?.yc)}.`) : null,
-    note('Medie (somma delle due squadre) delle partite dirette da questo arbitro nelle stagioni in archivio. Designazione da football-data.org.'));
+    note(`Medie (somma delle due squadre) delle partite dirette da questo arbitro nelle stagioni in archivio. ${source}`));
 }
 
 const PLAYER_MARKETS = [['sot', 1, 'In porta'], ['sh', 2, '2+ tiri'], ['g', 1, 'Gol'], ['a', 1, 'Assist'], ['fo', 1, 'Fallo'], ['yc', 1, 'Cartellino']];
