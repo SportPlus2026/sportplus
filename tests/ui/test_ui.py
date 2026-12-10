@@ -145,6 +145,11 @@ with sync_playwright() as pw:
                 cas['ev'] = [f'e{i}' if i < 10 else None for i in range(len(cas['log']))]
                 doc_t['presence'] = {'games': [f'e{i}' for i in range(10)],
                                      'mates': [{'id': 'm1', 'name': 'Compagno Prova', 'min': 30, 'games': 5, 'status': 'Out', 'ev': [f'e{i}' for i in range(5)]}]}
+            # stesso ruolo contro l'avversario: due con linea (un Over, un Under) e uno senza linea, per ogni ruolo
+            rr = lambda d, pts: [d, 'OPP', 0, 32, pts, 6, 3, 1, 0, 14, 6, 5, 2, 3, 2, 5, 1, 1, 1]
+            doc_t['vsRole'] = {r: [{'n': 'Giannis Antetokounmpo', 'id': 'x1', 't': 'MIL', 'r': rr('2026-12-01', 35), 'l': {'pts': 27.5, 'pra': 37.5}},
+                                   {'n': 'Naz Reid', 'id': 'x2', 't': 'MIN', 'r': rr('2026-11-25', 12), 'l': {'pts': 15.5, 'pra': 25.5}},
+                                   {'n': 'Senza Linea', 'id': 'x3', 't': 'BOS', 'r': rr('2026-11-20', 20), 'l': {}}] for r in ('G', 'F', 'C')}
             nba_docs[f'sports/nba/days/2026-12-08/games/{gid}/teams/{tid}'] = doc_t
     # mercati di squadra: prezzi reali del tabellone dell'8 dicembre (stesso calcolo del server)
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'pipeline'))
@@ -205,7 +210,14 @@ with sync_playwright() as pw:
     p.tap('button[aria-label="Più mezzo punto"]')
     after = p.inner_text('.pl-ou >> nth=0')
     check('scheda: cambiare la linea ricalcola subito', before != after and p.is_visible('text=Fonte: mia'))
-    p.tap('text=Casa')
+    vs = p.inner_text('.vs-sec')
+    check('scheda: contro l’avversario (medie, linea, ultimi incontri)', vs.startswith('Contro ') and p.locator('.vs-tile').count() == 6
+          and 'partite in carriera' in vs and ' su ' in vs and p.locator('.vs-row').count() >= 1 and 'rispetto alla' in vs, vs[:300])
+    rv = p.inner_text('.rv-sec') if p.locator('.rv-sec').count() else ''
+    check('scheda: stesso ruolo contro l’avversario (linea, fatto, Over/Under)', 'Giannis Antetokounmpo' in rv and 'linea 37,5 · fatto 44' in rv
+          and 'OVER' in rv and 'UNDER' in rv and 'linea non disponibile' in rv and 'Over sulla loro linea\n1 su 2' in rv and 'MIL' in rv, rv[:400])
+    check('scheda: nomi delle squadre non tradotti', 'Milwaukee' not in rv and p.locator('.rv-row').count() == 3)
+    p.tap('.vw-chip.sq >> text=Casa')
     check('scheda: filtro casa/trasferta', p.get_attribute('.vw-chip.sq >> text=Casa', 'aria-pressed') == 'true')
     p.tap('text=Ripristina')
     check('scheda: ripristina la linea DraftKings', p.is_visible('text=Fonte: DraftKings'))
@@ -273,6 +285,16 @@ with sync_playwright() as pw:
     p.wait_for_selector('.ak-sheet', state='detached')
     p.wait_for_selector('text=Stephon Castle')
     check('chiedi: tocco sul risultato apre la scheda del giocatore', p.is_visible('text=Stephon Castle'))
+    # senza un compagno: il grafico usa solo le partite in cui mancava
+    bars0 = p.locator('.pl-chart .bar, .pl-chart rect').count()
+    p.select_option('.wo-pick select', 'm1')
+    p.wait_for_selector('.wo-sum')
+    ws = p.inner_text('.wo-sum')
+    bars1 = p.locator('.pl-chart .bar, .pl-chart rect').count()
+    check('scheda: senza il compagno (5 partite, grafico ridotto)', ws.startswith('Senza Compagno Prova: 5 partite') and ' su 5' in ws and bars1 < bars0, (ws, bars0, bars1))
+    p.screenshot(path='/tmp/ui-player-without.png', full_page=True)
+    p.select_option('.wo-pick select', '')
+    check('scheda: senza il compagno → di nuovo tutte le partite', p.locator('.wo-sum').count() == 0 and p.locator('.pl-chart .bar, .pl-chart rect').count() == bars0)
     p.wait_for_selector('text=Con e senza i compagni')
     ww = p.inner_text('.ww-row >> nth=1')
     check('con/senza: compagno fuori stasera, 5 partite con e 5 senza', 'Compagno Prova' in ww and 'Fuori stasera' in ww and ww.count('/5') == 2, ww)
@@ -329,6 +351,7 @@ with sync_playwright() as pw:
     first = p.inner_text('.vw-prop >> nth=0')
     p.tap('.vw-prop >> nth=0 >> button[aria-label="Linea più mezzo punto"]')
     check('props: linea modificabile con ricalcolo', p.inner_text('.vw-prop >> nth=0') != first)
+    check('props: percentuale contro l’avversario per ogni giocatore', p.locator('.vw-prop').count() == p.locator('.vw-prop .vw-rate:has-text("vs ")').count())
     p.tap('text=Combo'); p.tap('.vw-chip.sq >> text=PRA')
     p.tap('text=Solo suggeriti')
     stars = p.locator('.vw-prop').count()

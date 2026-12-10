@@ -1,7 +1,7 @@
 // Schermate NBA con i dati reali: Home, Partite, Props, scheda giocatore.
 import { h, clear, fill, toast } from './lib/dom.js';
 import { itDetail } from './lib/livetext.js';
-import { withWithout, MARKETS, GROUPS, SHORT, evaluate, value, rowsFor, COL } from './lib/calc.js';
+import { withWithout, MARKETS, GROUPS, SHORT, evaluate, value, rowsFor, COL, vsOpponent, VS_STATS, logWithout, roleVsOpp, series } from './lib/calc.js';
 import { logoUrl } from './lib/teams.js';
 import { loadIndex, loadDay, loadGame, loadAllGames, currentSlate, shiftDay, dayLabel, dateLabel, tipTime, tipDay, statusIt } from './nba.js';
 import { getLine, saveLine, resetLine } from './lines.js';
@@ -250,13 +250,63 @@ function propRow({ g, p, m }, ctx, colors) {
           h('button', { 'aria-label': 'Linea più mezzo punto', onclick: () => { line += 0.5; store(); } }, '+')),
         h('div', { class: 'vw-dk' }, m.dk ? [`DK ${num(m.dk.line)}`, h('br'), `O ${odds(m.dk.over)} · U ${odds(m.dk.under)}`] : 'Linea stimata')),
       h('div', { class: 'vw-chips' },
-        chip('L5', r.rates.L5), chip('L10', r.rates.L10), chip('Stag', r.rates.season),
+        chip('L5', r.rates.L5), chip('L10', r.rates.L10), chip('Stag', r.rates.season), chip(`vs ${p.opp} (${r.h2hGames})`, r.rates.h2h),
         h('div', { class: `vw-rate ${m.dvp ? (m.dvp.rank >= 18 ? 'r-g' : m.dvp.rank <= 12 ? 'r-r' : 'r-n') : 'r-n'}` }, h('small', {}, 'DvP'), m.dvp ? m.dvp.rank + 'ª' : '—')));
   };
   const store = () => { saveLine(ctx.state.date, p.id, mk, { line }); paint(); };
   paint();
   card.append(body);
   return card;
+}
+
+// Contro l'avversario di stasera: medie in carriera contro quella squadra, confronto con la stagione, linea, ultimi incontri
+function vsSection(p, mk, line) {
+  const v = vsOpponent(p, mk, line);
+  const head = h('h2', {}, `Contro ${p.opp}`, h('small', {}, v.n ? `${v.n} partite in carriera${v.thisSeason ? ` · ${v.thisSeason} in questa stagione` : ''}` : ''));
+  if (!v.n) return h('section', { class: 'sp-card pl-sec vs-sec' }, head, h('div', { class: 'pl-fails' }, `${p.name} non ha mai giocato contro ${p.opp} nelle stagioni in archivio (dal 2021).`));
+  const diff = (a, b) => (a == null || b == null ? null : a - b);
+  const sign = (d) => (d == null ? '' : `${d >= 0 ? '+' : '−'}${num(Math.abs(d))}`);
+  const col = (d) => (d == null || Math.abs(d) < 0.05 ? 'var(--text-2)' : d > 0 ? 'var(--over)' : 'var(--under)');
+  const mkd = diff(v.market.avg, v.market.seasonAvg);
+  const rate = v.market.rate;
+  return h('section', { class: 'sp-card pl-sec vs-sec' }, head,
+    h('div', { class: 'vs-main' },
+      h('div', {}, h('small', {}, `${MARKETS[mk][1]} contro ${p.opp}`), h('b', {}, num(v.market.avg)),
+        h('span', { style: { color: col(mkd) } }, mkd == null ? '' : `${sign(mkd)} rispetto alla ${v.seasonLabel} (${num(v.market.seasonAvg)})`)),
+      h('div', {}, h('small', {}, `Over ${num(line)}`), h('b', { style: { color: rate == null ? 'var(--text-2)' : rate >= 0.6 ? 'var(--over)' : rate <= 0.4 ? 'var(--under)' : 'var(--text-hi)' } },
+        rate == null ? '—' : `${v.market.over} su ${v.market.n}`), h('span', {}, rate == null ? 'dato non disponibile' : `${pct(rate)} delle volte`))),
+    h('div', { class: 'vs-grid' }, VS_STATS.map(([k, label]) => {
+      const d = diff(v.avg[k], v.season[k]);
+      return h('div', { class: 'vs-tile' }, h('small', {}, label), h('b', {}, num(v.avg[k])), h('span', { style: { color: col(d) } }, d == null ? '—' : `${sign(d)} vs ${v.seasonLabel}`));
+    })),
+    h('div', { class: 'vs-last' }, h('small', {}, 'Ultimi incontri'),
+      v.last.map((x) => h('div', { class: 'vs-row' },
+        h('span', {}, `${dateLabel(x.date)} · ${x.home ? 'in casa' : 'fuori'} · ${num(x.min, 0)} min`),
+        h('span', { class: 'm' }, `${x.pts} pt · ${x.reb} rb · ${x.ast} as · ${x.tpm} tr`),
+        h('b', { style: { color: x.v == null ? 'var(--muted)' : x.over ? 'var(--over)' : 'var(--under)' } }, x.v == null ? '—' : `${num(x.v)} ${x.over ? '✓' : '✗'}`)))),
+    v.n < 5 ? h('div', { class: 'pl-fails' }, 'Poche partite contro questa squadra: è solo un indizio, la probabilità si basa su tutte le partite.') : null);
+}
+
+// Stesso ruolo contro l'avversario: cosa hanno fatto contro questa squadra i giocatori del suo ruolo, con la loro linea
+function roleSection(g, p, mk, line) {
+  const rows = g.vsRole?.[p.teamId]?.[p.role];
+  if (!rows) return null;
+  const r = roleVsOpp(rows, mk, line, p.id);
+  const who = roleName(p.role);
+  const head = h('h2', {}, `${who[0].toUpperCase()}${who.slice(1)} contro ${p.opp}`, h('small', {}, 'ultime 15 partite di ' + p.opp));
+  if (!r.n) return h('section', { class: 'sp-card pl-sec rv-sec' }, head, h('div', { class: 'pl-fails' }, `Nessun dato su questo mercato per le ${who} che hanno affrontato ${p.opp}.`));
+  return h('section', { class: 'sp-card pl-sec rv-sec' }, head,
+    h('div', { class: 'vs-main' },
+      h('div', {}, h('small', {}, 'Over sulla loro linea'), h('b', {}, r.withLine ? `${r.overTheirs} su ${r.withLine}` : '—'),
+        h('span', {}, r.withLine ? `${pct(r.overTheirs / r.withLine)} delle volte` : 'linee non disponibili')),
+      h('div', {}, h('small', {}, `Sulla linea ${num(line)} di ${p.name.split(' ').slice(-1)[0]}`), h('b', {}, `${r.overMine} su ${r.n}`),
+        h('span', {}, `media ${num(r.avg)} ${MARKETS[mk][1].toLowerCase()}`))),
+    h('div', { class: 'vs-last' },
+      r.rows.map((x) => h('div', { class: 'vs-row rv-row' },
+        h('span', {}, h('b', { class: 'nm' }, x.name), ` ${x.team} · ${dateLabel(x.date)}`),
+        h('span', { class: 'm' }, x.line == null ? `fatto ${num(x.v)} · linea non disponibile` : `linea ${num(x.line)} · fatto ${num(x.v)}`),
+        h('b', { class: `rv-res ${x.result || ''}` }, x.result === 'over' ? 'OVER' : x.result === 'under' ? 'UNDER' : x.result === 'push' ? 'PARI' : '—')))),
+    h('div', { class: 'pl-fails' }, `${MARKETS[mk][1]}: ${who} avversarie (con almeno 10 minuti) nelle ultime partite di ${p.opp} in questa stagione. Linea = linea di riferimento DraftKings di quella partita. Ruoli come li indica ESPN: guardie, ali, centri.`));
 }
 
 function chip(label, v) {
@@ -281,7 +331,7 @@ function drawPlayer(box, ctx, g, p, color) {
   const mk = st.market;
   const m = p.markets[mk];
   const saved = getLine(ctx.state.date, p.id, mk) || {};
-  const ui = { line: saved.line ?? m.line, over: saved.over ?? null, under: saved.under ?? null, filter: st.filter || 'all', sample: st.sample || 'L10' };
+  const ui = { line: saved.line ?? m.line, over: saved.over ?? null, under: saved.under ?? null, filter: st.filter || 'all', sample: st.sample || 'L10', without: st.without || '' };
   const status = statusIt(p.status);
   const group = MARKETS[mk][0];
   const out = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' } });
@@ -316,7 +366,13 @@ function drawPlayer(box, ctx, g, p, color) {
     const evU = underOdds ? (1 - r.p) * underOdds - 1 : null;
     const bestOver = r.p >= 0.5;
     const samples = { L5: 5, L10: 10, L20: 20, L30: 30, L50: 50 };
-    const rows = rowsFor(ui.filter === 'all' ? p.log : p.log.filter((x) => x[COL.home] === (ui.filter === 'home' ? 1 : 0)), mk);
+    const pres = g.presence?.[p.teamId];
+    const mates = (pres?.mates || []).filter((x) => x.id !== p.id);
+    const woLog = ui.without ? logWithout(p, pres, ui.without) : null;
+    const baseLog = woLog || p.log;
+    const rows = rowsFor(ui.filter === 'all' ? baseLog : baseLog.filter((x) => x[COL.home] === (ui.filter === 'home' ? 1 : 0)), mk);
+    const woMate = mates.find((x) => x.id === ui.without);
+    const woVals = woLog ? series(rowsFor(woLog, mk), mk) : null;
     const chartRows = ui.sample === 'H2H' ? rowsFor(p.h2hLog, mk) : rows.slice(0, samples[ui.sample]);
     const vals = chartRows.map((x) => ({ v: value(x, mk), d: x[COL.date], o: x[COL.opp] })).filter((x) => x.v != null).reverse();
     const vmax = Math.max(ui.line * 1.4, ...vals.map((x) => x.v), 1);
@@ -349,12 +405,22 @@ function drawPlayer(box, ctx, g, p, color) {
         r.fails.length ? h('div', { class: 'pl-fails' }, 'Non è un Over suggerito: ' + r.fails.join(', ') + '.')
           : p.bestStar !== mk ? h('div', { class: 'pl-fails' }, `Supera i controlli, ma per ${p.name} il suggerimento è su ${SHORT[p.bestStar] || 'un altro mercato'} (al massimo uno per giocatore).`) : null),
 
+      vsSection(p, mk, ui.line),
+      roleSection(g, p, mk, ui.line),
+
       h('section', { class: 'sp-card pl-sec' },
         h('h2', {}, 'Ultime partite', h('small', {}, `${above}/${vals.length} sopra ${num(ui.line)}`)),
         h('div', { class: 'vw-row' }, [['all', 'Tutte'], ['home', 'Casa'], ['away', 'Trasferta']].map(([k, l]) =>
           h('button', { class: 'vw-chip sq', 'aria-pressed': String(ui.filter === k), onclick: () => { ui.filter = st.filter = k; paint(); } }, l))),
         h('div', { class: 'vw-row' }, ['L5', 'L10', 'L20', 'L30', 'L50', 'H2H'].map((k) =>
           h('button', { class: 'vw-chip sq', 'aria-pressed': String(ui.sample === k), onclick: () => { ui.sample = st.sample = k; paint(); } }, k))),
+        mates.length ? h('label', { class: 'wo-pick' }, h('span', {}, 'Senza il compagno'),
+          h('select', { class: 'sp-input vw-sel', 'aria-label': 'Partite senza il compagno', onchange: (e) => { ui.without = st.without = e.target.value; paint(); } },
+            h('option', { value: '' }, 'Nessuno (tutte le partite)'),
+            mates.map((x) => h('option', { value: x.id, selected: ui.without === x.id }, `${x.name}${x.status === 'Out' ? ' · fuori stasera' : x.status && x.status !== 'Active' ? ' · in dubbio' : ''}`)))) : null,
+        woMate ? h('div', { class: 'wo-sum' }, woVals.length
+          ? `Senza ${woMate.name}: ${woVals.length} partite in questa stagione, media ${num(woVals.reduce((a, b) => a + b, 0) / woVals.length)}, Over ${num(ui.line)} in ${woVals.filter((v) => v > ui.line).length} su ${woVals.length}.${ui.sample === 'H2H' ? ' (Il grafico H2H mostra le partite contro l’avversario, senza questo filtro.)' : ''}`
+          : `In questa stagione ${p.name} non ha mai giocato senza ${woMate.name}.`) : null,
         vals.length ? h('div', { class: 'pl-chart', role: 'img', 'aria-label': `Grafico: ${above} partite su ${vals.length} sopra la linea` },
           h('div', { class: 'lineh', style: { bottom: (ui.line / vmax * 150) + 'px' } }),
           h('span', { class: 'linel', style: { bottom: (ui.line / vmax * 150 + 4) + 'px' } }, num(ui.line)),

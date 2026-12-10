@@ -179,3 +179,25 @@ def league_index(season_archive: list[dict], team_abbr: dict, photos: dict, upco
                     'last': [r[:2] + r[3:] for r in gs[-5:]][::-1], 'next': nxt.get(pid)})
     out.sort(key=lambda r: (-r['min'], r['name']))
     return out
+
+
+# ── Stesso ruolo contro l'avversario ─────────────────────────
+ROLES = ('G', 'F', 'C')
+
+
+def role_vs_opp(season_archive: list[dict], lines: dict, opp_id: str, team_abbr: dict, max_games: int = 15, min_minutes: float = 10.0) -> dict:
+    """Per ogni ruolo (G, F, C): i giocatori avversari che hanno affrontato questa squadra nelle sue ultime partite
+    della stagione, con le statistiche (stesse colonne del registro del giocatore) e le linee di riferimento
+    di quella partita, se c'erano. {ruolo: [{'n': nome, 't': squadra, 'r': riga, 'l': {mercato: linea}}]}."""
+    games = sorted([g for g in season_archive if opp_id in (g.get('teams') or {})], key=lambda g: (g['date'], g['id']), reverse=True)[:max_games]
+    out = {r: [] for r in ROLES}
+    for g in games:
+        gl = lines.get(g['id']) or {}
+        for p in g['players']:
+            if p['team'] == opp_id or p.get('role') not in out or (p.get('min') or 0) < min_minutes:
+                continue
+            row = [g['date'], team_abbr.get(opp_id, ''), 1 if g.get('home') == p['team'] else 0] + \
+                  [p.get(k) for k in ('min', 'pts', 'reb', 'ast', 'stl', 'blk', 'fga', 'fgm', 'tpa', 'tpm', 'fta', 'ftm', 'q1pts', 'q1reb', 'q1ast')] + [1]
+            out[p['role']].append({'n': p['name'], 'id': p['id'], 't': team_abbr.get(p['team'], ''), 'r': row,
+                                   'l': {k: v for k, v in (gl.get(p['id']) or {}).items()}})
+    return out

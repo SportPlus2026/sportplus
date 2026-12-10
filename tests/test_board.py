@@ -157,3 +157,27 @@ class TestLeagueIndex(unittest.TestCase):
         self.assertEqual(a['last'], [['2026-11-03', 'OOO', 20, 4, 2, 1], ['2026-11-01', 'OOO', 30, 4, 2, 1]])   # più recente prima
         self.assertEqual(a['next'], {'date': '2026-12-08', 'gameId': 'x', 'opp': 'OOO'})
         self.assertIsNone(idx[1]['next']); self.assertEqual(idx[1]['team'], 'OOO')
+
+
+class TestRoleVsOpp(unittest.TestCase):
+    """Stesso ruolo contro l'avversario: chi ha giocato contro la squadra, con le linee di quella partita."""
+    def test_rows(self):
+        P_ = lambda pid, name, team, role, mins, pts: {'id': pid, 'name': name, 'team': team, 'role': role, 'min': mins, 'pts': pts, 'reb': 5.0,
+                                                       'ast': 2.0, 'stl': 1.0, 'blk': 0.0, 'fga': 10.0, 'fgm': 5.0, 'tpa': 3.0, 'tpm': 1.0,
+                                                       'fta': 2.0, 'ftm': 2.0, 'q1pts': 4.0, 'q1reb': 1.0, 'q1ast': 0.0}
+        arch = [
+            {'id': 'g1', 'date': '2026-11-01', 'home': 'TOR', 'teams': {'TOR': {}, 'MIL': {}},
+             'players': [P_('1', 'Giannis', 'MIL', 'F', 34, 35.0), P_('2', 'Barnes', 'TOR', 'F', 36, 20.0), P_('3', 'Lillard', 'MIL', 'G', 35, 25.0),
+                         P_('4', 'Panchina', 'MIL', 'F', 6, 2.0)]},
+            {'id': 'g2', 'date': '2026-11-05', 'home': 'NYK', 'teams': {'TOR': {}, 'NYK': {}},
+             'players': [P_('5', 'Randle', 'NYK', 'F', 30, 23.0)]},
+            {'id': 'g3', 'date': '2026-11-07', 'home': 'BOS', 'teams': {'BOS': {}, 'MIA': {}}, 'players': [P_('6', 'Tatum', 'BOS', 'F', 36, 30.0)]}]
+        lines = {'g1': {'1': {'pts': 27.5, 'reb': 11.5}}, 'g2': {'5': {'pts': 15.5}}}
+        r = B.role_vs_opp(arch, lines, 'TOR', {'TOR': 'TOR', 'MIL': 'MIL', 'NYK': 'NYK'})
+        self.assertEqual([x['n'] for x in r['F']], ['Randle', 'Giannis'])        # più recente prima; niente Barnes (è di Toronto) né chi ha giocato 6 minuti
+        self.assertEqual(r['F'][1]['l'], {'pts': 27.5, 'reb': 11.5}); self.assertEqual(r['F'][1]['t'], 'MIL')
+        row = r['F'][1]['r']
+        self.assertEqual(row[:5], ['2026-11-01', 'TOR', 0, 34, 35.0]); self.assertEqual(len(row), 19)
+        self.assertEqual([x['n'] for x in r['G']], ['Lillard']); self.assertEqual(r['G'][0]['l'], {})
+        self.assertEqual(r['C'], [])
+        self.assertEqual(B.role_vs_opp(arch, lines, 'TOR', {}, max_games=1)['F'][0]['n'], 'Randle')

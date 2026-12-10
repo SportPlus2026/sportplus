@@ -259,3 +259,21 @@ button.ak-item { cursor: pointer; } button.ak-item:active { border-color: rgba(0
 @keyframes sl-glow { 0%, 100% { text-shadow: 0 0 6px rgba(255,214,90,0.9), 0 0 16px rgba(255,214,90,0.7), 0 0 32px rgba(255,170,40,0.45); }
   50% { text-shadow: 0 0 10px rgba(255,214,90,1), 0 0 26px rgba(255,214,90,0.85), 0 0 48px rgba(255,170,40,0.6); } }
 @media (prefers-reduced-motion: reduce) { .sl-head b.sl-glow { animation: none; } }
+
+/* Contro l'avversario */
+.vs-sec { border-color: rgba(124,196,255,0.35); }
+.vs-main { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.vs-main > div { display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 14px; background: rgba(124,196,255,0.08); border: 1px solid rgba(124,196,255,0.18); }
+.vs-main small { font-size: 11.5px; color: var(--muted); } .vs-main b { font-family: var(--display); font-size: 26px; color: var(--text-hi); line-height: 1.1; }
+.vs-main span { font-size: 12px; color: var(--text-2); font-weight: 600; }
+.vs-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.vs-tile { display: flex; flex-direction: column; gap: 1px; padding: 9px 10px; border-radius: 12px; background: rgba(255,255,255,0.04); }
+.vs-tile small { font-size: 11px; color: var(--muted); } .vs-tile b { font-size: 17px; color: var(--text-hi); } .vs-tile span { font-size: 11px; font-weight: 600; }
+.vs-last { display: flex; flex-direction: column; gap: 6px; } .vs-last > small { font-size: 11px; color: var(--muted-2); text-transform: uppercase; letter-spacing: 0.5px; }
+.vs-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "d v" "m v"; gap: 1px 10px; padding: 7px 0; border-top: 1px solid rgba(255,255,255,0.06); font-size: 12.5px; color: var(--text-2); }
+.vs-row > span:first-child { grid-area: d; } .vs-row .m { grid-area: m; font-size: 11.5px; color: var(--muted); } .vs-row b { grid-area: v; align-self: center; font-size: 15px; }
+.wo-pick { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); } .wo-pick select { height: 42px; }
+.wo-sum { font-size: 12.5px; color: var(--brand-hi); font-weight: 600; line-height: 1.45; }
+.rv-sec { border-color: rgba(255,184,107,0.35); }
+.rv-row .nm { font-weight: 700; color: var(--text-hi); } .rv-res { font-size: 13px; letter-spacing: 0.4px; }
+.rv-res.over { color: var(--over); } .rv-res.under { color: var(--under); } .rv-res.push { color: var(--muted); }

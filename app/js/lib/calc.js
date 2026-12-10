@@ -100,3 +100,55 @@ export function withWithout(player, market, line, presence, max = 8) {
       without: split(rows.filter(([, ev]) => !on.has(ev)).map(([v]) => v)) };
   });
 }
+
+// Contro l'avversario di stasera: medie in carriera contro quella squadra (archivio dal 2021), confronto con la stagione,
+// esito sulla linea scelta e ultimi incontri. player.h2hLog: partite contro l'avversario, dalla più recente.
+export const VS_STATS = [['pts', 'Punti'], ['reb', 'Rimbalzi'], ['ast', 'Assist'], ['tpm', 'Triple'], ['pra', 'P+R+A'], ['min', 'Minuti']];
+const avgOf = (rows, k) => {
+  const v = rows.map((r) => (k === 'min' ? r[COL.min] : value(r, k))).filter((x) => x != null);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+};
+export function vsOpponent(player, market, line) {
+  const h2h = rowsFor(player.h2hLog || [], 'pts');
+  const all = rowsFor(player.log || [], 'pts');
+  const cur = all.filter((r) => r[COL.season] === 1);
+  const base = cur.length ? cur : all;
+  const avg = {}, season = {};
+  for (const [k] of VS_STATS) { avg[k] = avgOf(h2h, k); season[k] = avgOf(base, k); }
+  const mRows = rowsFor(player.h2hLog || [], market);
+  const mv = series(mRows, market);
+  const over = mv.filter((v) => v > line).length;
+  return {
+    n: h2h.length, thisSeason: h2h.filter((r) => r[COL.season] === 1).length, avg, season, seasonLabel: cur.length ? 'stagione' : 'ultime stagioni',
+    market: { n: mv.length, avg: mv.length ? mv.reduce((a, b) => a + b, 0) / mv.length : null, seasonAvg: avgOf(rowsFor(base, market), market), over, rate: mv.length ? over / mv.length : null },
+    last: mRows.slice(0, 5).map((r) => ({ date: r[COL.date], home: r[COL.home] === 1, min: r[COL.min], v: value(r, market), over: value(r, market) > line,
+      pts: r[COL.pts], reb: r[COL.reb], ast: r[COL.ast], tpm: r[COL.tpm] }))
+  };
+}
+
+// Registro del giocatore senza un compagno: solo le partite della stagione in cui la squadra ha giocato e il compagno no
+export function logWithout(player, presence, mateId) {
+  const mate = presence?.mates?.find((m) => m.id === mateId);
+  if (!mate || !Array.isArray(player.ev)) return null;
+  const team = new Set(presence.games || []), on = new Set(mate.ev);
+  return player.log.filter((r, i) => player.ev[i] && team.has(player.ev[i]) && !on.has(player.ev[i]));
+}
+
+// Stesso ruolo contro l'avversario: chi ha affrontato quella squadra nel ruolo del giocatore, con la sua linea di
+// riferimento di quella partita (se c'era) e il risultato; e il confronto con la linea scelta ora.
+// rows: [{n, t, id, r (riga come il registro), l: {mercato: linea}}]
+export function roleVsOpp(rows, market, line, exceptId = null) {
+  const out = [];
+  for (const x of rows || []) {
+    if (x.id === exceptId) continue;
+    const v = value(x.r, market);
+    if (v == null || (x.r[COL.min] || 0) <= 0) continue;
+    const L = x.l?.[market] ?? null;
+    out.push({ date: x.r[COL.date], name: x.n, team: x.t, min: x.r[COL.min], v, line: L, result: L == null ? null : v > L ? 'over' : v < L ? 'under' : 'push',
+      overMine: v > line });
+  }
+  const withLine = out.filter((x) => x.line != null);
+  return { rows: out, n: out.length, avg: out.length ? out.reduce((a, x) => a + x.v, 0) / out.length : null,
+    withLine: withLine.length, overTheirs: withLine.filter((x) => x.result === 'over').length,
+    overMine: out.filter((x) => x.overMine).length };
+}

@@ -105,6 +105,28 @@ def update_archive(store: Store, until: dt.date, max_new=600):
     print(f'archivio: {len(archive)} partite (+{new} nuove)', flush=True)
     return archive
 
+def update_lines(store: Store, archive: list[dict], max_new=150) -> dict:
+    """Linee di riferimento (DraftKings) delle partite già giocate della stagione: una richiesta per partita, una volta sola.
+    nba/lines/{stagione}/{partita}.json = {giocatore: {mercato: linea}}. Restituisce tutte quelle in archivio."""
+    todo = [g['id'] for g in sorted(archive, key=lambda g: g['date'], reverse=True)
+            if store.read('nba', 'lines', str(SEASON), g['id'] + '.json') is None][:max_new]
+    def fetch(gid):
+        try:
+            return gid, {pid: {mk: v['line'] for mk, v in ms.items() if v.get('line') is not None} for pid, ms in all_props(gid).items()}
+        except Exception:
+            return gid, None
+    n = 0
+    for gid, ln in pmap(fetch, todo):
+        if ln is not None:
+            store.write(ln, 'nba', 'lines', str(SEASON), gid + '.json'); n += 1
+    out = {g['id']: store.read('nba', 'lines', str(SEASON), g['id'] + '.json') or {} for g in archive}
+    print(f'linee delle partite giocate: {sum(1 for v in out.values() if v)} partite con linee (+{n} nuove)', flush=True)
+    return out
+
+def team_abbrs():
+    teams = (get(f'{SITE}/teams') or {}).get('sports', [{}])[0].get('leagues', [{}])[0].get('teams', [])
+    return {t['team']['id']: t['team']['abbreviation'] for t in teams if t.get('team')}
+
 # ── 3. Storico giocatori ─────────────────────────────────────
 
 def player_logs(store: Store, pid: str):
@@ -190,7 +212,7 @@ def team_ratings(store: Store, archive: list[dict]):
         r.add(g)
     return r
 
-def build_day(store: Store, day: dt.date, archive: list[dict], playing_yesterday: set | None = None):
+def build_day(store: Store, day: dt.date, archive: list[dict], playing_yesterday: set | None = None, past_lines: dict | None = None, abbrs: dict | None = None):
     """playing_yesterday: squadre che giocano il giorno prima ma non ancora in archivio
     (quando si prepara in anticipo la giornata di domani), per la seconda partita in due giorni."""
     sb = get(f'{SITE}/scoreboard?dates={day.strftime("%Y%m%d")}')
@@ -206,6 +228,11 @@ def build_day(store: Store, day: dt.date, archive: list[dict], playing_yesterday
     for g in archive:
         for p in g['players']:
             q1.setdefault(p['id'], {})[g['id']] = p
+    abbrs = dict(abbrs or {})
+    for gm in games:
+        for s_ in ('home', 'away'):
+            if gm[s_]:
+                abbrs.setdefault(gm[s_]['id'], gm[s_]['abbr'])
     out_games = []
     for gm in games:
         if not gm['home'] or not gm['away']:
@@ -213,7 +240,7 @@ def build_day(store: Store, day: dt.date, archive: list[dict], playing_yesterday
         props = all_props(gm['id'])
         pace = S.pace_factor(tables, gm['home']['id'], gm['away']['id'])
         players_out = []
-        presence = {}
+        presence, vs_role = {}, {}
         for side, other in (('home', 'away'), ('away', 'home')):
             team = gm[side]; opp = gm[other]
             roster = get(f'{SITE}/teams/{team["id"]}/roster') or {}
@@ -253,11 +280,12 @@ def build_day(store: Store, day: dt.date, archive: list[dict], playing_yesterday
                 players_out.append(b)
             gm[side]['b2b'] = b2b
             presence[team['id']] = B.teammates_presence(archive, team['id'], injuries)
+            vs_role[team['id']] = B.role_vs_opp(archive, past_lines or {}, opp['id'], abbrs)
         players_out.sort(key=lambda b: -(b['min'] or 0))
         from sportplus import team as T
         gm['team'] = T.team_board(ratings, gm['home']['id'], gm['away']['id'], gm.get('odds'),
                                   bool(gm['home'].get('b2b')), bool(gm['away'].get('b2b')))
-        out_games.append({'game': gm, 'players': players_out, 'pace': round(pace, 4), 'presence': presence})
+        out_games.append({'game': gm, 'players': players_out, 'pace': round(pace, 4), 'presence': presence, 'vsRole': vs_role})
         print(f"{gm['away']['abbr']} @ {gm['home']['abbr']}: {len(players_out)} giocatori ({sum(1 for p in players_out if p.get('nbaId'))} con foto), "
               f"{sum(1 for p in players_out if p['bestStar'])} stelle, linee DK per {len(props)}", flush=True)
     # infortuni importanti per la Home: giocatori fuori o in dubbio delle squadre di oggi
@@ -371,7 +399,8 @@ def write_firestore(day_doc, out_games, verification):
         for tid in (og['game']['home']['id'], og['game']['away']['id']):
             # un documento per squadra: sempre lontano dal limite di 1 MB
             gref.collection('teams').document(tid).set({'players': [p for p in og['players'] if p['teamId'] == tid],
-                                                        'presence': (og.get('presence') or {}).get(tid)})
+                                                        'presence': (og.get('presence') or {}).get(tid),
+                                                        'vsRole': (og.get('vsRole') or {}).get(tid)})
     base.set(day_doc)
     nba.collection('meta').document('verification').set(verification)
 
@@ -566,7 +595,9 @@ def main():
         return add_photos(store, day, dry=a.dry_run)
     t0 = time.time()
     archive = update_archive(store, day - dt.timedelta(days=1))
-    out_games, injuries = build_day(store, day, archive)
+    past_lines = update_lines(store, archive)
+    abbrs = team_abbrs()
+    out_games, injuries = build_day(store, day, archive, past_lines=past_lines, abbrs=abbrs)
     day_doc = summarize(day, out_games, injuries, archive)
     if out_games:
         save_suggestions(store, day_doc)
@@ -575,7 +606,7 @@ def main():
     nxt = None
     if a.next or (not a.date and dt.datetime.now(dt.timezone.utc).hour in (15, 16, 17)):
         teams_today = {g['game'][s]['id'] for g in out_games for s in ('home', 'away')}
-        nxt_games, nxt_inj = build_day(store, day + dt.timedelta(days=1), archive, playing_yesterday=teams_today)
+        nxt_games, nxt_inj = build_day(store, day + dt.timedelta(days=1), archive, playing_yesterday=teams_today, past_lines=past_lines, abbrs=abbrs)
         nxt = (summarize(day + dt.timedelta(days=1), nxt_games, nxt_inj, archive), nxt_games)
     # selezioni per le schedine del giorno (stesso algoritmo dell'app)
     try:

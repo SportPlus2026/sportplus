@@ -52,7 +52,8 @@ const baseGame = (date, gameId) => cached(`game:${date}:${gameId}`, BASE_TTL, as
   ]);
   if (!g.exists()) return null;
   return { ...g.data(), players: teams.docs.flatMap((t) => t.data().players || []),
-    presence: Object.fromEntries(teams.docs.map((t) => [t.id, t.data().presence || null])) };
+    presence: Object.fromEntries(teams.docs.map((t) => [t.id, t.data().presence || null])),
+    vsRole: Object.fromEntries(teams.docs.map((t) => [t.id, t.data().vsRole || null])) };
 });
 
 // Tutti i giocatori di una partita (due documenti, uno per squadra) con i dati live.
