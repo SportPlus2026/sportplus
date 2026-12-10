@@ -53,6 +53,7 @@ def parse_scoreboard(sb: dict, league: str) -> list[dict]:
             tm = c.get('team') or {}
             t[c.get('homeAway')] = {'id': tm.get('id'), 'name': tm.get('displayName') or tm.get('name'), 'short': tm.get('shortDisplayName') or tm.get('name'),
                                     'abbr': tm.get('abbreviation'), 'logo': tm.get('logo'), 'color': ('#' + tm['color']) if tm.get('color') else None,
+                                    'alt': ('#' + tm['alternateColor']) if tm.get('alternateColor') else None,
                                     'score': num(c.get('score'))}
         st = (comp.get('status') or ev.get('status') or {}).get('type', {})
         odds = None
@@ -139,6 +140,7 @@ def compact_match(sm: dict, league: str) -> dict | None:
             for k in PLAYER_STATS.values():
                 row[k] = s.get(k)
             players.append([row[c] for c in PCOLS])
+    lu = lineups(sm, sides)
     goals = []
     for k in sm.get('keyEvents') or []:
         if not k.get('scoringPlay'):
@@ -155,7 +157,19 @@ def compact_match(sm: dict, league: str) -> dict | None:
     return clean({'id': (sm.get('header') or {}).get('id'), 'league': league, 'date': comp.get('date'), 'status': st.get('name'),
             'neutral': bool(comp.get('neutralSite')), 'home': teams['home'], 'away': teams['away'],
             'score': [score['home'], score['away']], 'ht': [ht.get('home'), ht.get('away')] if None not in (ht.get('home'), ht.get('away')) else None,
-            'stats': stats, 'players': players, 'goals': goals, 'odds': odds})
+            'stats': stats, 'players': players, 'goals': goals, 'odds': odds, **({'lu': lu} if lu else {})})
+
+
+def lineups(sm: dict, sides: dict | None = None) -> dict | None:
+    """Schieramenti titolari: {lato: {'f': modulo, 'xi': [[id, ruolo, numero di maglia, posto nel modulo]]}} (solo con 11 titolari)."""
+    out = {}
+    for r in sm.get('rosters') or []:
+        side = r.get('homeAway') or (sides or {}).get((r.get('team') or {}).get('id'))
+        xi = [[(p.get('athlete') or {}).get('id'), (p.get('position') or {}).get('abbreviation'), p.get('jersey'), p.get('formationPlace')]
+              for p in r.get('roster') or [] if p.get('starter')]
+        if side in ('home', 'away') and len(xi) == 11:
+            out[side] = {'f': r.get('formation'), 'xi': xi}
+    return out or None
 
 
 def clean(m: dict) -> dict:

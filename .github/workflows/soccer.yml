@@ -23,7 +23,7 @@ jobs:
       - run: pip install -r pipeline/requirements-live.txt
       - name: Calcio
         if: inputs.only != 'tennis'
-        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}", ODDS_API_KEY: "${{ secrets.ODDS_API_KEY }}" }
+        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}", ODDS_API_KEY: "${{ secrets.ODDS_API_KEY }}", FOOTBALL_DATA_KEY: "${{ secrets.FOOTBALL_DATA_KEY }}" }
         run: |
           echo "$SA" > "$RUNNER_TEMP/sa.json"; export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           ARGS="--data data"

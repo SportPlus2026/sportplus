@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, os.path.dirname(__file__))
 import run_nba as R
 from soccer import parse as SP, model as SM, stats_model as ST, players_model as PM, board as SB, settle as SS
+from soccer import insights as IN, photos as PH, referees as RF
 from soccer.leagues import LEAGUES, AREA
 
 ROME = ZoneInfo('Europe/Rome')
@@ -102,6 +103,119 @@ def team_league(by_lg):
                 if out.get(m[s]['id'], ('', ''))[1] <= m['date']:
                     out[m[s]['id']] = (lg, m['date'])
     return {t: v[0] for t, v in out.items()}
+
+
+def ensure_lineups(store, allm, team_ids, cap=600):
+    """Schieramento (modulo e titolari) dell'ultima partita di ogni squadra: le partite archiviate prima di questa funzione
+    non l'hanno, si legge una volta dal riepilogo ESPN e si salva nell'archivio. Se l'ultima non ce l'ha, si prova la precedente."""
+    by_team = {}
+    for m in allm:
+        for s in ('home', 'away'):
+            by_team.setdefault(m[s]['id'], []).append(m)
+    todo = []
+    for t in team_ids:
+        for m in list(reversed(by_team.get(t, [])))[:3]:
+            if m.get('lu'):
+                break
+            if 'lu' not in m:
+                todo.append(m)
+                break
+    todo = list({m['id']: m for m in todo}.values())[:cap]
+    got = R.pmap(lambda m: (m, R.get(f'{SP.SITE}/{m["league"]}/summary?event={m["id"]}')), todo, workers=8)
+    files = {}
+    for m, sm in got:
+        if sm is None:
+            continue
+        m['lu'] = SP.lineups(sm) or {}
+        files.setdefault((m['league'], m['date'][:4]), []).append(m)
+    for (lg, y), ms in files.items():
+        have = store.read('soccer', 'matches', lg, f'{y}.json', default={}) or {}
+        for m in ms:
+            if m['id'] in have:
+                have[m['id']]['lu'] = m['lu']
+        store.write(have, 'soccer', 'matches', lg, f'{y}.json')
+    n = sum(len(v) for v in files.values())
+    if n:
+        print(f'schieramenti letti: {n} partite ({sum(1 for v in files.values() for m in v if m["lu"])} con formazione)', flush=True)
+    # dopo la lettura, chi ha ancora l'ultima senza schieramento e non è stato letto riprova al giro dopo
+    return by_team
+
+
+def http_json(url, headers=None, timeout=60):
+    import urllib.request
+    req = urllib.request.Request(url, headers={'User-Agent': PH.UA, **(headers or {})})
+    return json.load(urllib.request.urlopen(req, timeout=timeout))
+
+
+def player_photos(store, today, pids, cap=600):
+    """{giocatore: {'u': miniatura, 'a': autore, 'l': licenza, 'p': pagina}} per i giocatori che hanno una foto libera."""
+    import urllib.parse
+    cached = store.read('soccer', 'photos', 'espn_commons.json')
+    if PH.needs_refresh(cached, today):
+        try:
+            mp = PH.parse_wikidata(http_json(PH.WIKIDATA + '?format=json&query=' + urllib.parse.quote(PH.QUERY), {'Accept': 'application/sparql-results+json'}, 120))
+            if len(mp) > 1000:
+                cached = {'fetched': today.isoformat(), 'map': mp}
+                store.write(cached, 'soccer', 'photos', 'espn_commons.json')
+        except Exception as e:
+            print(f'foto calcio: Wikidata non raggiungibile ({str(e)[:80]}), uso l\'ultimo elenco', flush=True)
+    mp = (cached or {}).get('map', {})
+    info = store.read('soccer', 'photos', 'info.json', default={}) or {}
+    want = sorted({mp[p] for p in pids if p in mp and mp[p] not in info})[:cap]
+    for i in range(0, len(want), 50):
+        chunk = want[i:i + 50]
+        try:
+            q = urllib.parse.urlencode({'action': 'query', 'format': 'json', 'prop': 'imageinfo', 'iiprop': 'url|extmetadata', 'iiurlwidth': 120,
+                                        'iiextmetadatafilter': 'Artist|LicenseShortName', 'titles': '|'.join('File:' + f for f in chunk)})
+            got = PH.parse_imageinfo(http_json(f'{PH.COMMONS}?{q}'))
+        except Exception as e:
+            print(f'foto calcio: Commons non raggiungibile ({str(e)[:80]})', flush=True)
+            break
+        for f in chunk:
+            info[f] = got.get(f) or {}    # vuoto = nessuna foto utilizzabile (non si richiede di nuovo)
+    if want:
+        store.write(info, 'soccer', 'photos', 'info.json')
+    out = {p: info[mp[p]] for p in pids if p in mp and info.get(mp[p])}
+    print(f'foto calcio: {len(out)} giocatori su {len(set(pids))} con foto libera', flush=True)
+    return out
+
+
+def fd_matches(store, key):
+    """Partite (con arbitro) delle competizioni del piano gratuito football-data: stagione in corso a ogni giro,
+    la precedente una volta sola. {competizione ESPN: [partite]}."""
+    out = {}
+    if not key:
+        return out
+    hdr = {'X-Auth-Token': key}
+    slim = lambda f: {'utcDate': f.get('utcDate'), 'status': f.get('status'), 'referees': f.get('referees') or [],
+                      'homeTeam': {k: (f.get('homeTeam') or {}).get(k) for k in ('name', 'shortName', 'tla')},
+                      'awayTeam': {k: (f.get('awayTeam') or {}).get(k) for k in ('name', 'shortName', 'tla')}}
+    first = True
+    for lg, code in RF.COMPS.items():
+        try:
+            if not first:
+                time.sleep(6.5)      # piano gratuito: 10 richieste al minuto
+            first = False
+            d = http_json(f'{RF.API}/competitions/{code}/matches', hdr)
+            cur = [slim(f) for f in d.get('matches') or [] if f.get('utcDate')]
+            season = str((d.get('filters') or {}).get('season') or '')
+            prev = []
+            if season.isdigit():
+                ps = str(int(season) - 1)
+                prev = store.read('soccer', 'referees', f'fd_{code}_{ps}.json')
+                if prev is None:
+                    time.sleep(6.5)
+                    try:
+                        prev = [slim(f) for f in (http_json(f'{RF.API}/competitions/{code}/matches?season={ps}', hdr).get('matches') or []) if f.get('utcDate')]
+                    except Exception:
+                        prev = []     # stagione non disponibile nel piano gratuito
+                    store.write(prev, 'soccer', 'referees', f'fd_{code}_{ps}.json')
+            out[lg] = (prev or []) + cur
+        except Exception as e:
+            print(f'arbitri: {code} non disponibile ({str(e)[:80]})', flush=True)
+    n = sum(1 for v in out.values() for f in v if RF.referee_of(f))
+    print(f'arbitri: {len(out)} competizioni, {n} partite con arbitro', flush=True)
+    return out
 
 
 def board_for(f, goals, stats, rates, allm, tl):
@@ -216,6 +330,41 @@ def write_firestore(days_out, verif, live=None):
         base.collection('meta').document('live').set(live)
 
 
+def enrich_boards(extras, allm, by_lg, by_team, tl, now_iso, photos_fn, fd, ref_stats):
+    """Aggiunge a ogni scheda partita: medie di squadra fatte/concesse (totale, casa, trasferta), medie dei giocatori,
+    ultima formazione con i volti, le 3 giocate della partita, arbitro e sue medie."""
+    lg_avg, ref_avg, lus = {}, {}, {}
+    for fx, boards in extras:
+        for f in fx:
+            for s in ('home', 'away'):
+                t = f[s]['id']
+                if t not in lus:
+                    lus[t] = next(((m, 'home' if m['home']['id'] == t else 'away') for m in reversed(by_team.get(t, [])[-3:]) if m.get('lu')), (None, None))
+    need = {p['id'] for _, boards in extras for b in boards.values() for s in ('home', 'away') for p in b['players'].get(s, [])}
+    need |= {x[0] for t, (m, s) in lus.items() if m and m['lu'].get(s) for x in m['lu'][s]['xi']}
+    photos = photos_fn(sorted(need))
+    pidx = IN.player_index(allm, need)
+    for fx, boards in extras:
+        for f in fx:
+            b = boards[f['id']]
+            lg = tl.get(f['home']['id']) or f['league']
+            if lg not in lg_avg:
+                lg_avg[lg] = IN.league_average(by_lg.get(lg, []), now_iso)
+            for l_ in (lg, f['league']):
+                if l_ not in ref_avg:
+                    ref_avg[l_] = RF.league_ref_average(by_lg.get(l_, []), now_iso)
+            b['teams'] = {s: dict(IN.team_profile(f[s]['id'], by_team.get(f[s]['id'], []), now_iso), lgAvg=lg_avg[lg]) for s in ('home', 'away')}
+            for s in ('home', 'away'):
+                for pl in b['players'].get(s, []):
+                    pl['form'] = IN.player_form(pidx.get(pl['id'], []), now_iso)
+                    if pl['id'] in photos:
+                        pl['ph'] = photos[pl['id']]
+            b['lineups'] = {s: IN.lineup_view(*lus[f[s]['id']], photos) if lus[f[s]['id']][0] else None for s in ('home', 'away')}
+            b['top'] = IN.top_picks(SB.candidate_picks(f, b)) if f['state'] == 'pre' else []
+            b['ref'] = RF.referee_view(f, fd.get(f['league'], []), ref_stats, ref_avg.get(f['league']) or ref_avg.get(lg)) if fd.get(f['league']) else None
+            b['refCovered'] = f['league'] in RF.COMPS
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', required=True)
@@ -240,7 +389,13 @@ def main():
     goals, stats, rates, allm = build_models(by_lg, now_iso)
     tl = team_league(by_lg)
     wanted = {(today + dt.timedelta(days=d)).isoformat() for d in range(a.days)}
+    # schede più ricche: medie di squadra e giocatori, ultima formazione, volti, arbitro
+    shown = [f for f in fixtures if rome_date(f['date']) in wanted]
+    by_team = ensure_lineups(store, allm, {f[s]['id'] for f in shown for s in ('home', 'away')})
+    fd = fd_matches(store, os.environ.get('FOOTBALL_DATA_KEY', '').strip())
+    ref_stats = RF.referee_stats(by_lg, fd) if fd else {}
     days_out = {}
+    extras = []
     picks_store = store.read('soccer', 'picks.json', default={}) or {}
     for d in sorted(wanted):
         fx = sorted([f for f in fixtures if rome_date(f['date']) == d], key=lambda f: (f['date'], f['league']))
@@ -250,6 +405,7 @@ def main():
             boards[f['id']] = {'fixture': f, 'leagueName': LEAGUES.get(f['league'], f['league']), **b}
             if f['state'] == 'pre':
                 fb.append((f, b))
+        extras.append((fx, boards))
         picks = SB.day_picks(fb)
         # registro dei consigliati per la verifica: si aggiorna finché le partite non iniziano
         if picks:
@@ -266,6 +422,8 @@ def main():
         store.write(pool, 'slips', f'pool_soccer_{d}.json')   # per le schedine del giorno
         print(f'{d}: {len(fx)} partite in {len(leagues)} competizioni, {len(picks)} consigliati, '
               f'{sum(1 for f in fx if (f.get("odds") or {}).get("home"))} con quote', flush=True)
+    # dettagli delle schede (dopo i consigliati: non cambiano nulla di quello che c'era)
+    enrich_boards(extras, allm, by_lg, by_team, tl, now_iso, lambda pids: player_photos(store, today, pids), fd, ref_stats)
     store.write(picks_store, 'soccer', 'picks.json')
     picks_store, settled = settle_and_verify(store, by_lg, a.dry_run)
     verif = verification(picks_store)

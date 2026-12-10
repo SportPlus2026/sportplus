@@ -6,6 +6,7 @@ import { dateLabel, shiftDay } from './lib/dates.js';
 import { pOverStat, playerProb, minOdds, statLines } from './lib/soccercalc.js';
 import { fetchLive, applyLive, liveLeagues } from './lib/soccerlive.js';
 import { itDetail } from './lib/livetext.js';
+import { layout, kit } from './lib/pitch.js';
 
 const num = (x, d = 1) => (x == null ? '—' : Number(x).toLocaleString('it-IT', { maximumFractionDigits: d }));
 const odds = (x) => (x == null ? '—' : Number(x).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -174,12 +175,21 @@ export function renderSoccerMatch(box, ctx) {
         h('div', { class: 'vw-team r' }, f.away.short || f.away.name, logo(f.away, 40))),
       h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center' } }, srcChip(b.goals.src),
         b.modelScope && b.goals.src === 'modello' ? h('span', { class: 'vw-tag', style: { color: 'var(--muted)', background: 'rgba(255,255,255,0.06)' } }, `stime: ${b.modelScope === 'tutte le competizioni' ? 'tutte le competizioni' : 'campionato'}`) : null));
-    const tabs = h('div', { class: 'ap-seg', style: { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' } },
-      [['esito', 'Esito'], ['gol', 'Gol'], ['stat', 'Statistiche'], ['gioc', 'Giocatori']].map(([k, l]) =>
-        h('button', { 'aria-pressed': String(sec === k), onclick: () => { ctx.state.ssection = k; renderSoccerMatch(box, ctx); } }, l)));
-    const body = f.state !== 'pre' ? h('div', { class: 'sp-card vw-msg' }, f.state === 'in' ? 'Partita in corso: i mercati pre-partita non sono più giocabili.' : 'Partita finita.')
-      : sec === 'esito' ? esito(ctx, f, b) : sec === 'gol' ? gol(ctx, f, b) : sec === 'stat' ? statistiche(ctx, f, b) : giocatori(ctx, f, b);
-    fill(box, head, tabs, body);
+    const pre = f.state === 'pre';
+    const closed = () => h('div', { class: 'sp-card vw-msg' }, f.state === 'in' ? 'Partita in corso: i mercati pre-partita non sono più giocabili.' : 'Partita finita.');
+    const section = (k) => (k === 'squadre' ? squadre(ctx, f, b) : k === 'form' ? formazioni(ctx, f, b) : k === 'arbitro' ? arbitro(f, b)
+      : k === 'gioc' ? giocatori(ctx, f, b, pre) : !pre ? closed()
+      : k === 'esito' ? esito(ctx, f, b) : k === 'gol' ? gol(ctx, f, b) : statistiche(ctx, f, b));
+    const bodyEl = h('div', { class: 'sc-body' }, section(sec));
+    const tabs = h('div', { class: 'vw-row sc-tabs', role: 'tablist', 'aria-label': 'Sezioni della partita' },
+      MATCH_TABS.map(([k, l]) => h('button', { class: 'vw-chip', role: 'tab', 'data-k': k, 'aria-pressed': String(sec === k), 'aria-selected': String(sec === k),
+        onclick: () => {
+          ctx.state.ssection = k;
+          for (const t of tabs.children) { const on = t.dataset.k === k; t.setAttribute('aria-pressed', String(on)); t.setAttribute('aria-selected', String(on)); }
+          keepScroll(bodyEl, () => fill(bodyEl, section(k)));
+        } }, l)));
+    fill(box, head, pre ? topThree(ctx, f, b) : null, tabs, bodyEl);
+    tabs.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
   }).catch((e) => { console.error(e); message(box, 'Non riesco a leggere la partita.'); });
 }
 
@@ -214,37 +224,206 @@ function gol(ctx, f, b) {
 
 function statistiche(ctx, f, b) {
   const H = f.home.short || f.home.name, A = f.away.short || f.away.name;
-  return Object.entries(STAT_NAMES).filter(([s]) => b.stats[s]).map(([s, name]) => {
-    const st = b.stats[s], mu = st.home + st.away;
-    const cells = (scope, m, k, lines, prefix) => lines.map((L) => {
-      const p = pOverStat(m, L, k)[0];
-      return row(`${num(L)}`, betCell(ctx, f, { kind: 'stat', key: s, side: 'over', line: L, scope, p, label: `${prefix} Over ${num(L)}` }, `Over ${num(L)}`),
-        betCell(ctx, f, { kind: 'stat', key: s, side: 'under', line: L, scope, p: 1 - p, label: `${prefix} Under ${num(L)}` }, `Under ${num(L)}`));
-    });
-    return h('section', { class: 'sp-card pl-sec' },
-      h('h2', {}, name, h('span', { class: 'vw-tag', style: { color: 'var(--text-2)', background: 'rgba(255,255,255,0.06)' } }, `attesi ${num(mu)}`)),
-      h('div', { class: 'sub' }, `${H} ${num(st.home)} · ${A} ${num(st.away)}`),
-      cells('total', mu, st.k, statLines(mu, 5), name + ' partita'),
-      h('details', {}, h('summary', {}, 'Per squadra'),
-        cells('home', st.home, st.kTeam, statLines(st.home, 3), `${name} ${H}`), cells('away', st.away, st.kTeam, statLines(st.away, 3), `${name} ${A}`)),
-      s === 'cor' ? note('Angoli: il modello batte di poco la media del campionato; le probabilità molto alte o molto basse sono meno affidabili.') : null);
-  }).concat([note('Nessuna quota di riferimento per queste statistiche: probabilità dal nostro modello, verificato sulle partite passate.')]);
+  const keys = Object.keys(STAT_NAMES).filter((s) => b.stats[s]);
+  const lines = (s, scope, mu, k, n, prefix) => statLines(mu, n).map((L) => {
+    const p = pOverStat(mu, L, k)[0];
+    return row(`${num(L)}`, betCell(ctx, f, { kind: 'stat', key: s, side: 'over', line: L, scope, p, label: `${prefix} Over ${num(L)}` }, `Over ${num(L)}`),
+      betCell(ctx, f, { kind: 'stat', key: s, side: 'under', line: L, scope, p: 1 - p, label: `${prefix} Under ${num(L)}` }, `Under ${num(L)}`));
+  });
+  const statHead = (s, mu) => h('div', { class: 'sc-st-h' }, h('b', {}, STAT_NAMES[s]), h('span', {}, `attesi ${num(mu)}`));
+  const total = h('section', { class: 'sp-card pl-sec' }, h('h2', {}, 'Partita', h('small', {}, 'totale delle due squadre')),
+    keys.map((s) => { const st = b.stats[s], mu = st.home + st.away; return h('div', { class: 'sc-st' }, statHead(s, mu), lines(s, 'total', mu, st.k, 5, STAT_NAMES[s] + ' partita')); }));
+  const team = (side) => {
+    const T = f[side], N = side === 'home' ? H : A;
+    return h('section', { class: 'sp-card pl-sec sc-team-sec' }, teamTitle(T, side === 'home' ? 'gioca in casa' : 'gioca in trasferta'),
+      keys.map((s) => { const st = b.stats[s]; return h('div', { class: 'sc-st' }, statHead(s, st[side]), lines(s, side, st[side], st.kTeam, 3, `${STAT_NAMES[s]} ${N}`)); }));
+  };
+  return [total, team('home'), team('away'),
+    note('Nessuna quota di riferimento per queste statistiche: probabilità dal nostro modello, verificato sulle partite passate. Angoli: il modello batte di poco la media del campionato, le probabilità molto alte o molto basse sono meno affidabili.')];
+}
+
+const MATCH_TABS = [['esito', 'Esito'], ['gol', 'Gol'], ['stat', 'Statistiche'], ['squadre', 'Squadre'], ['form', 'Formazioni'], ['gioc', 'Giocatori'], ['arbitro', 'Arbitro']];
+// ridisegna una parte della pagina senza farla tornare in cima
+function keepScroll(el, fn) {
+  const y = window.scrollY;
+  el.style.minHeight = el.offsetHeight + 'px';
+  fn();
+  el.style.minHeight = '';
+  window.scrollTo(0, y);
+}
+const unavailable = (t) => h('div', { class: 'sp-card vw-msg' }, t || 'Dati non ancora disponibili per questa partita: arrivano con il prossimo aggiornamento.');
+const teamTitle = (T, sub) => h('div', { class: 'sc-tt' }, logo(T, 34), h('div', {}, h('b', {}, T.short || T.name), sub ? h('small', {}, sub) : null));
+const shortDate = (d) => new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(d + 'T12:00:00Z'));
+
+// ── Le 3 giocate della partita ──
+function topThree(ctx, f, b) {
+  const t = b.top || [];
+  if (!t.length) return null;
+  return h('section', { class: 'sp-card sc-top' },
+    h('div', { class: 'sc-top-h' }, h('b', {}, 'Le 3 giocate'), h('small', {}, 'le più probabili di questa partita')),
+    t.map((x, i) => h('div', { class: 'sc-top-row' },
+      h('span', { class: 'n' }, String(i + 1)),
+      h('div', { class: 'l' }, h('b', {}, x.label), h('small', {}, `probabilità ${pct(x.p)} · quota minima ${odds(x.minOdds)}`)),
+      h('button', { class: 'sp-btn sm over', onclick: () => ctx.openBetSheet({ leg: soccerLeg(f, { ...x, scope: x.kind === 'stat' ? 'total' : null }), prob: x.p }) }, 'Gioca'))),
+    note('Tra tiri, tiri in porta, falli, cartellini e giocatori: stesse probabilità calibrate dei consigliati. Conviene solo se il tuo sito paga più della quota minima.'));
+}
+
+// ── Squadre: quanto producono e concedono ──
+const TEAM_ROWS = [['g', 'Gol', 'segnati', 'subiti'], ['sh', 'Tiri', 'fatti', 'concessi'], ['sot', 'Tiri in porta', 'fatti', 'concessi'],
+  ['cor', 'Angoli', 'battuti', 'concessi'], ['fo', 'Falli', 'commessi', 'subiti'], ['yc', 'Cartellini gialli', 'presi', 'avversari']];
+const VENUES = [['all', 'Tutte'], ['home', 'In casa'], ['away', 'In trasferta']];
+
+function vsAvg(v, avg) {
+  if (v == null || !avg) return null;
+  const r = v / avg;
+  return r >= 1.1 ? h('i', { class: 'up', title: 'sopra la media del campionato' }, '▲') : r <= 0.9 ? h('i', { class: 'dn', title: 'sotto la media del campionato' }, '▼') : null;
+}
+
+function teamProfileCard(ctx, f, b, side) {
+  const T = f[side], P = b.teams[side];
+  const st = (ctx.state.steam ||= {});
+  const box = h('section', { class: 'sp-card pl-sec sc-team-sec' });
+  const draw = () => keepScroll(box, () => {
+    const v = st[side] || side;
+    const d = P[v] || { n: 0 };
+    const lg = P.lgAvg || {};
+    fill(box, teamTitle(T, side === 'home' ? 'gioca in casa' : 'gioca in trasferta'),
+      h('div', { class: 'vw-row' }, VENUES.map(([k, l]) => h('button', { class: 'vw-chip sq', 'aria-pressed': String(v === k), onclick: () => { st[side] = k; draw(); } }, l))),
+      d.n ? [
+        h('div', { class: 'sc-prof' },
+          h('div', { class: 'sc-prof-h' }, h('span', {}, ''), h('span', {}, 'Produce'), h('span', {}, 'Concede')),
+          TEAM_ROWS.map(([k, name, a, c]) => h('div', { class: 'sc-prof-r' },
+            h('span', { class: 'nm' }, name, lg[k] != null ? h('small', {}, `media camp. ${num(lg[k])}`) : null),
+            h('span', { class: 'v' }, h('b', {}, num(d.for[k])), vsAvg(d.for[k], lg[k]), h('small', {}, a)),
+            h('span', { class: 'v' }, h('b', {}, num(d.against[k])), vsAvg(d.against[k], lg[k]), h('small', {}, c))))),
+        note(`${d.n === 1 ? 'Dati dell’ultima partita' : `Media a partita nelle ultime ${d.n} partite`}${v === 'home' ? ' in casa' : v === 'away' ? ' in trasferta' : ''} (tutte le competizioni). ▲▼ = oltre il 10% sopra o sotto la media del campionato.`),
+        v === 'all' && P.last?.length ? h('div', { class: 'vs-last sc-last' }, h('small', { class: 'sc-cap' }, 'Ultime partite (fatti – concessi)'),
+          P.last.map((r) => h('div', { class: 'vs-row' },
+            h('span', {}, `${shortDate(r[0])} · ${r[2] ? 'casa' : 'fuori'} · ${r[1]}`),
+            h('span', { class: 'm' }, `tiri ${num(r[5], 0)}–${num(r[6], 0)} · angoli ${num(r[7], 0)}–${num(r[8], 0)} · falli ${num(r[9], 0)}–${num(r[10], 0)}`),
+            h('b', { class: r[3] > r[4] ? 'w' : r[3] < r[4] ? 'l' : '' }, `${num(r[3], 0)}–${num(r[4], 0)}`)))) : null]
+        : note('Nessuna partita con statistiche in questo gruppo.'));
+  });
+  draw();
+  return box;
+}
+
+function squadre(ctx, f, b) {
+  if (!b.teams) return unavailable();
+  return [teamProfileCard(ctx, f, b, 'home'), teamProfileCard(ctx, f, b, 'away'),
+    note('Produce = quello che la squadra fa (tiri, angoli, falli commessi...). Concede = quello che fanno gli avversari contro di lei (tiri subiti, angoli concessi, falli subiti...).')];
+}
+
+// ── Formazioni: campetto con modulo, maglie e volti ──
+const PHOTO_OK = /^https:\/\/upload\.wikimedia\.org\//;
+const surname = (n) => { const p = String(n || '').trim().split(/\s+/); return p.length > 1 ? p.slice(1).join(' ') : p[0] || ''; };
+
+function shirt(fillc, textc, no) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 40 40'); svg.setAttribute('class', 'sc-shirt'); svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', 'M14 3 L8 5 L1 12 L6 18 L9 15 L9 37 L31 37 L31 15 L34 18 L39 12 L32 5 L26 3 Q20 9 14 3 Z');
+  path.setAttribute('fill', fillc); path.setAttribute('stroke', textc); path.setAttribute('stroke-width', '1.2'); path.setAttribute('stroke-opacity', '0.55');
+  const t = document.createElementNS(ns, 'text');
+  t.setAttribute('x', '20'); t.setAttribute('y', '28'); t.setAttribute('text-anchor', 'middle'); t.setAttribute('fill', textc);
+  t.setAttribute('font-size', String(no && String(no).length > 1 ? 13 : 15)); t.setAttribute('font-weight', '800'); t.setAttribute('font-family', 'Inter, system-ui, sans-serif');
+  t.textContent = no || '';
+  svg.append(path, t);
+  return svg;
+}
+
+export function playerFace(p, colors, size = 40) {
+  const wrap = h('div', { class: 'sc-face', style: { width: size + 'px', height: size + 'px' } }, shirt(colors.body, colors.text, p.no));
+  const ph = p.ph;
+  if (ph && PHOTO_OK.test(ph.u || '')) {
+    const img = h('img', { alt: '', decoding: 'async', referrerpolicy: 'no-referrer', src: ph.u, title: `Foto: ${ph.a} · ${ph.l} · Wikimedia Commons` });
+    img.addEventListener('load', () => { wrap.textContent = ''; wrap.classList.add('ph'); wrap.style.borderColor = colors.body; wrap.append(img, p.no ? h('span', { class: 'no', style: { background: colors.body, color: colors.text } }, p.no) : ''); });
+    img.addEventListener('error', () => img.remove());
+  }
+  return wrap;
+}
+
+function pitchCard(f, side, lu) {
+  const T = f[side];
+  const k = kit(T.color, T.alt);
+  const pos = layout(lu.f, lu.xi);
+  return h('section', { class: 'sp-card pl-sec sc-team-sec' },
+    teamTitle(T, `${lu.f ? 'modulo ' + lu.f + ' · ' : ''}ultima partita ${shortDate(lu.date)}${lu.opp ? ' contro ' + lu.opp : ''}`),
+    h('div', { class: 'sc-pitch', role: 'img', 'aria-label': `Formazione ${T.short || T.name}${lu.f ? ' ' + lu.f : ''}` },
+      h('i', { class: 'half' }), h('i', { class: 'circle' }), h('i', { class: 'box top' }), h('i', { class: 'box bot' }),
+      pos.map((p) => {
+        const gk = p.y < 15;
+        const colors = gk ? { body: k.gk, text: k.gkText } : k;
+        return h('div', { class: 'sc-pl', style: { left: p.x + '%', bottom: p.y + '%' } }, playerFace(p, colors, 40), h('span', {}, surname(p.n)));
+      })));
+}
+
+function formazioni(ctx, f, b) {
+  const L = b.lineups;
+  if (!L || (!L.home && !L.away)) return unavailable(L ? 'Formazione non disponibile: ESPN non ha pubblicato lo schieramento delle ultime partite di queste squadre.' : null);
+  const credits = ['home', 'away'].flatMap((s) => (L[s]?.xi || []).filter((p) => p.ph && PHOTO_OK.test(p.ph.u || '')).map((p) => p));
+  return [
+    note('Schieramento titolare dell’ultima partita di ogni squadra (la formazione di questa partita si conosce solo poco prima del fischio d’inizio). Maglie nei colori della squadra.'),
+    ...['home', 'away'].map((s) => L[s] ? pitchCard(f, s, L[s]) : h('div', { class: 'sp-card vw-msg' }, `${f[s].short || f[s].name}: formazione non disponibile.`)),
+    credits.length ? h('details', { class: 'sc-credits' }, h('summary', {}, `Foto: Wikimedia Commons, licenze libere (${credits.length})`),
+      credits.map((p) => h('div', {}, `${p.n}: ${p.ph.a} · ${p.ph.l}`, p.ph.p && /^https:\/\/commons\.wikimedia\.org\//.test(p.ph.p) ? [' · ', h('a', { href: p.ph.p, target: '_blank', rel: 'noopener' }, 'fonte')] : null))) : null];
+}
+
+// ── Arbitro ──
+function arbitro(f, b) {
+  const r = b.ref;
+  if (!r) {
+    return unavailable(b.refCovered === false
+      ? 'Per questa competizione l’arbitro non è disponibile: la fonte gratuita copre le 12 competizioni principali (Serie A, Premier League, Liga, Bundesliga, Ligue 1, Champions League e altre).'
+      : 'Arbitro non ancora designato o non ancora disponibile: di solito arriva 2–3 giorni prima della partita.');
+  }
+  const lg = r.lgAvg || {};
+  const tile = (label, v, avg, d = 1) => h('div', { class: 'vs-tile' }, h('small', {}, label), h('b', {}, v == null ? '—' : num(v, d)),
+    avg != null && v != null ? h('span', { class: v > avg * 1.1 ? 'up' : v < avg * 0.9 ? 'dn' : '' }, `campionato ${num(avg, d)}`) : null);
+  const t = b.teams || {};
+  return h('section', { class: 'sp-card pl-sec sc-ref' },
+    h('div', { class: 'sc-tt' }, h('div', { class: 'sc-ref-ic', 'aria-hidden': 'true' }, '⚑'), h('div', {}, h('b', {}, r.name), h('small', {}, `${r.nat ? r.nat + ' · ' : ''}${r.n ? `${r.n} partite dirette nel nostro archivio` : 'nessuna partita diretta nel nostro archivio'}`))),
+    r.n ? h('div', { class: 'vs-grid' }, tile('Falli a partita', r.fo, lg.fo), tile('Gialli a partita', r.yc, lg.yc), tile('Rossi a partita', r.rc, lg.rc, 2)) : null,
+    r.n && r.n < 5 ? note('Poche partite: medie indicative.') : null,
+    t.home && t.away ? note(`Falli commessi a partita: ${f.home.short || f.home.name} ${num(t.home.all?.for?.fo)}, ${f.away.short || f.away.name} ${num(t.away.all?.for?.fo)}. `
+      + `Gialli: ${num(t.home.all?.for?.yc)} e ${num(t.away.all?.for?.yc)}.`) : null,
+    note('Medie (somma delle due squadre) delle partite dirette da questo arbitro nelle stagioni in archivio. Designazione da football-data.org.'));
 }
 
 const PLAYER_MARKETS = [['sot', 1, 'In porta'], ['sh', 2, '2+ tiri'], ['g', 1, 'Gol'], ['a', 1, 'Assist'], ['fo', 1, 'Fallo'], ['yc', 1, 'Cartellino']];
-function giocatori(ctx, f, b) {
+const FORM_TILES = [['sh', 'Tiri'], ['sot', 'In porta'], ['fo', 'Falli fatti'], ['fs', 'Falli subiti'], ['yc', 'Gialli']];
+function giocatori(ctx, f, b, pre = true) {
+  const v = ctx.state.splayerVenue || 'all';
   const team = (side) => {
     const T = f[side];
+    const k = kit(T.color, T.alt);
     const ps = (b.players[side] || []).filter((p) => p.role !== 'POR');
-    return h('section', { class: 'sp-card pl-sec' }, h('h2', {}, T.short || T.name, h('span', { class: 'sub' }, 'probabili titolari')),
-      ps.length ? ps.map((p) => h('div', { class: 'sc-player' },
-        h('div', { class: 'nm' }, p.name, h('small', {}, ` · ${p.pos || ''} · titolare ${p.starts} · ~${p.mins}'`)),
-        h('div', { class: 'sc-pm' }, PLAYER_MARKETS.map(([s, n, label]) => {
-          const pr = p.p?.[`${s}_${n}`] ?? playerProb(p.exp[s], s, n);
-          return betCell(ctx, f, { kind: 'player', key: s, side: 'over', line: n, playerId: p.id, p: pr, label: `${p.name}: ${label.toLowerCase()}${n > 1 ? '' : ''}` }, label);
-        })))) : h('div', { class: 'sub' }, 'Formazione non ricavabile dalle ultime partite.'));
+    return h('section', { class: 'sp-card pl-sec sc-team-sec' }, teamTitle(T, 'probabili titolari'),
+      ps.length ? ps.map((p) => {
+        const fo = p.form?.[v];
+        return h('div', { class: 'sc-player', 'data-id': p.id },
+          h('div', { class: 'sc-ph' }, playerFace({ ...p, no: '' }, k, 36),
+            h('div', { class: 'nm' }, p.name, h('small', { class: 'sc-pmeta' }, `${p.pos ? p.pos + ' · ' : ''}titolare ${p.starts} · ~${p.mins}'`))),
+          fo?.n ? h('div', { class: 'sc-form' }, FORM_TILES.map(([s, l]) => h('div', {}, h('small', {}, l), h('b', {}, num(fo[s])),
+            h('span', {}, fo[s + '90'] != null ? `${num(fo[s + '90'])} /90'` : '')))) : p.form ? note('Nessuna presenza con statistiche in questo gruppo.') : null,
+          fo?.n ? note(`${fo.n === 1 ? '1 presenza' : fo.n + ' presenze'} · ${num(fo.min, 0)}' di media`) : null,
+          p.form?.last?.length ? h('details', { class: 'sc-plast' }, h('summary', {}, p.form.last.length === 1 ? 'Ultima partita' : `Ultime ${p.form.last.length} partite`),
+            h('div', { class: 'sc-plast-t' }, h('span', {}, ''), ...['Min', 'Tiri', 'Porta', 'F.fatti', 'F.subiti'].map((x) => h('small', {}, x)),
+              p.form.last.map((r) => [h('span', {}, `${shortDate(r[0])} ${r[2] ? 'vs' : '@'} ${r[1]}${r[8] ? ' ⚽'.repeat(Math.min(r[8], 3)) : ''}`),
+                ...[r[3], r[4], r[5], r[6], r[7]].map((x) => h('b', {}, num(x, 0)))]))) : null,
+          pre ? h('div', { class: 'sc-pm' }, PLAYER_MARKETS.map(([s, n, label]) => {
+            const pr = p.p?.[`${s}_${n}`] ?? playerProb(p.exp[s], s, n);
+            return betCell(ctx, f, { kind: 'player', key: s, side: 'over', line: n, playerId: p.id, p: pr, label: `${p.name}: ${label.toLowerCase()}` }, label);
+          })) : null);
+      }) : h('div', { class: 'sub' }, 'Formazione non ricavabile dalle ultime partite.'));
   };
-  return [note('Probabilità se il giocatore parte titolare (probabili titolari dalle ultime 5 partite), calibrate sulle partite passate. Se non gioca la selezione si rimborsa.'), team('home'), team('away')];
+  const hasForm = ['home', 'away'].some((s) => (b.players[s] || []).some((p) => p.form));
+  return [
+    hasForm ? h('div', { class: 'vw-row' }, VENUES.map(([k, l]) => h('button', { class: 'vw-chip sq', 'aria-pressed': String(v === k),
+      onclick: (e) => { ctx.state.splayerVenue = k; const sec = e.target.closest('.sc-body'); if (sec) keepScroll(sec, () => fill(sec, giocatori(ctx, f, b, pre))); } }, l))) : null,
+    note(`Medie a partita nelle ultime 10 presenze${v === 'home' ? ' in casa' : v === 'away' ? ' in trasferta' : ''} (tutte le competizioni); /90' = ogni 90 minuti giocati.${pre ? ' Probabilità se il giocatore parte titolare, calibrate sulle partite passate; se non gioca la selezione si rimborsa.' : ''}`),
+    team('home'), team('away')];
 }
 
 // ── Giocatori del giorno (ricerca) ──

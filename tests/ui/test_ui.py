@@ -371,6 +371,7 @@ with sync_playwright() as pw:
     check('giorno senza dati: messaggio chiaro', True)
     # ── Calcio ──
     espn = []
+    p.route('https://upload.wikimedia.org/**', lambda r: r.fulfill(status=200, content_type='image/png', body=PNG))
     p.route('https://site.api.espn.com/**', lambda r: (espn.append(r.request.url), r.fulfill(status=200, content_type='application/json',
             headers={'access-control-allow-origin': '*'}, body=json.dumps(slive))))
     p.tap('nav.ap-tabs >> text=Home')
@@ -397,6 +398,13 @@ with sync_playwright() as pw:
     p.wait_for_selector('.sc-head')
     check('calcio partita: intestazione e fonte', 'Genoa' in p.inner_text('.sc-head') and p.is_visible('text=Quote di riferimento'))
     p.screenshot(path='/tmp/sc-match.png', full_page=True)
+    sb0 = sdocs[f'sports/soccer/days/2026-12-08/matches/{sfx[0]["id"]}']
+    check('calcio partita: le 3 giocate subito in alto', len(sb0['top']) >= 1 and p.locator('.sc-top-row').count() == len(sb0['top'])
+          and sb0['top'][0]['label'] in p.inner_text('.sc-top') and f"{round(sb0['top'][0]['p'] * 100)}%" in p.inner_text('.sc-top'), (sb0['top'], p.inner_text('.sc-top') if p.locator('.sc-top').count() else ''))
+    p.tap('.sc-top-row >> nth=0 >> text=Gioca'); p.wait_for_selector('.bt-sheet')
+    check('calcio 3 giocate: apre la giocata giusta', sb0['top'][0]['label'].split(' ')[-1] in p.inner_text('.bt-sheet'), p.inner_text('.bt-sheet h2'))
+    p.mouse.click(5, 5); p.wait_for_selector('.bt-sheet', state='detached')
+    check('calcio partita: sette sezioni', p.locator('.sc-tabs .vw-chip').count() == 7)
     g0 = sdocs[f'sports/soccer/days/2026-12-08/matches/{sfx[0]["id"]}']['goals']['ft']
     check('calcio esito: 1X2 come il server', f"{round(g0['1'] * 100)}%" in p.inner_text('.vw-tm-box'))
     p.tap('.vw-tm-row >> nth=0 >> .vw-tm >> nth=1')    # pareggio
@@ -407,14 +415,44 @@ with sync_playwright() as pw:
     sb_ = p.evaluate("Object.values(window.__MOCK.docs).filter(d => d.legs && d.legs[0] && d.legs[0].sport === 'soccer')")
     check('calcio giocata: salvata con la selezione giusta', len(sb_) == 1 and sb_[0]['legs'][0]['kind'] == 'goals' and sb_[0]['legs'][0]['key'] == 'X'
           and sb_[0]['legs'][0]['gameId'] == sfx[0]['id'] and sb_[0]['desc'] == 'Pareggio' and sb_[0]['date'] == '2026-12-08', sb_)
-    p.tap('.ap-seg >> text=Gol'); p.wait_for_selector('text=Gol/NoGol')
+    p.tap('.sc-tabs [data-k=gol]'); p.wait_for_selector('text=Gol/NoGol')
     check('calcio gol: Over/Under e Gol/NoGol', p.is_visible('text=Over 2,5') and p.is_visible('text=No Gol'))
-    p.tap('.ap-seg >> text=Statistiche'); p.wait_for_selector('text=Tiri in porta')
+    p.tap('.sc-tabs [data-k=stat]'); p.wait_for_selector('text=Tiri in porta')
     p.screenshot(path='/tmp/sc-stat.png', full_page=True)
-    check('calcio statistiche: cinque statistiche', all(p.is_visible(f'h2:has-text("{x}")') for x in ('Angoli', 'Cartellini gialli', 'Tiri', 'Tiri in porta', 'Falli')))
-    p.tap('.ap-seg >> text=Giocatori'); p.wait_for_selector('.sc-player')
+    secs = p.locator('.sc-body > section').all_inner_texts()
+    check('calcio statistiche: partita e una sezione per squadra', len(secs) == 3 and secs[0].startswith('Partita') and 'Genoa' in secs[1][:20] and 'Torino' in secs[2][:20]
+          and all(all(x in s for x in ('Angoli', 'Cartellini gialli', 'Tiri', 'Tiri in porta', 'Falli', 'Over', 'Under')) for s in secs), [s[:40] for s in secs])
+    # Squadre: produce / concede, casa / trasferta
+    p.tap('.sc-tabs [data-k=squadre]'); p.wait_for_selector('.sc-prof')
+    t0 = sb0['teams']['home']
+    sq = p.inner_text('.sc-body > section >> nth=0')
+    check('calcio squadre: produce e concede (Genoa in casa)', 'produce' in sq.lower() and 'concede' in sq.lower() and p.locator('.sc-body > section').count() == 2
+          and p.get_attribute('.sc-body > section >> nth=0 >> .vw-chip >> nth=1', 'aria-pressed') == 'true'
+          and ('%g' % t0['home']['for']['sh']).replace('.', ',') in sq and ('%g' % t0['home']['against']['fo']).replace('.', ',') in sq and 'subiti' in sq, sq[:500])
+    p.tap('.sc-body > section >> nth=1 >> .vw-chip >> nth=0')
+    check('calcio squadre: tutte le partite con le ultime', 'ultime partite' in p.inner_text('.sc-body > section >> nth=1').lower() and p.locator('.sc-body > section >> nth=1 >> .vs-row').count() >= 1)
+    p.screenshot(path='/tmp/sc-teams.png', full_page=True)
+    # Formazioni: campetti con modulo, maglie e volti
+    p.tap('.sc-tabs [data-k=form]'); p.wait_for_selector('.sc-pitch')
+    check('calcio formazioni: due campetti da 11 con il modulo', p.locator('.sc-pitch').count() == 2 and p.locator('.sc-pitch >> nth=0 >> .sc-pl').count() == 11
+          and '3-4-2-1' in p.inner_text('.sc-body') and '3-5-2' in p.inner_text('.sc-body'))
+    p.wait_for_function("document.querySelectorAll('.sc-pitch .sc-face.ph img').length >= 2")
+    check('calcio formazioni: volto (foto libera) e maglie con numero', p.locator('.sc-pitch .sc-face.ph').count() == 2 and p.locator('.sc-pitch .sc-shirt').count() == 20
+          and p.is_visible('text=Foto: Wikimedia Commons'), p.locator('.sc-pitch .sc-face.ph').count())
+    p.screenshot(path='/tmp/sc-pitch.png', full_page=True)
+    # Arbitro
+    p.tap('.sc-tabs [data-k=arbitro]'); p.wait_for_selector('.sc-ref')
+    ar = p.inner_text('.sc-ref')
+    check('calcio arbitro: nome e medie falli, gialli, rossi', 'Daniele Chiffi' in ar and '14 partite' in ar and '26,4' in ar and '4,9' in ar and 'campionato' in ar, ar)
+    p.tap('.sc-tabs [data-k=gioc]'); p.wait_for_selector('.sc-player')
     p.screenshot(path='/tmp/sc-players.png', full_page=True)
     check('calcio giocatori: probabili titolari con mercati', p.locator('.sc-player').count() >= 10 and p.is_visible('.sc-pm >> text=In porta'))
+    pf = p.inner_text('.sc-player >> nth=0')
+    check('calcio giocatori: medie tiri, in porta, falli fatti e subiti', all(x in pf for x in ('TIRI', 'IN PORTA', 'FALLI FATTI', 'FALLI SUBITI')) or all(x in pf.upper() for x in ('TIRI', 'IN PORTA', 'FALLI FATTI', 'FALLI SUBITI')), pf[:300])
+    y0 = p.evaluate('scrollY')
+    p.tap('.sc-body > .vw-row >> text=In trasferta')
+    check('calcio giocatori: filtro casa/trasferta (pagina ferma)', p.get_attribute('.sc-body > .vw-row >> text=In trasferta', 'aria-pressed') == 'true' and 'in trasferta' in p.inner_text('.sc-body .vw-tm-note >> nth=0') and abs(p.evaluate('scrollY') - y0) < 2)
+    p.tap('.sc-body > .vw-row >> text=Tutte')
     p.tap('.sc-player >> nth=0 >> .vw-tm >> nth=0')
     p.wait_for_selector('.bt-sheet')
     check('calcio giocatore: scheda della giocata', 'in porta' in p.inner_text('.bt-sheet h2'))

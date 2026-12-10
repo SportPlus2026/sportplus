@@ -7,6 +7,8 @@ from soccer.leagues import LEAGUES, AREA
 
 F = os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'soccer')
 load = lambda n: json.load(open(os.path.join(F, n)))
+PHOTO = {'u': 'https://upload.wikimedia.org/wikipedia/commons/thumb/t/test.png/120px-test.png', 'a': 'Mario Rossi', 'l': 'CC BY-SA 4.0',
+         'p': 'https://commons.wikimedia.org/wiki/File:Test.png'}
 
 
 def build(date):
@@ -32,6 +34,18 @@ def build(date):
         summ.append({'id': f['id'], 'league': 'ita.1', 'date': f['date'], 'state': f['state'], 'status': f['status'], 'detail': f['detail'],
                      'home': f['home'], 'away': f['away'], 'src': b['goals']['src'], 'p': {k: g[k] for k in ('1', 'X', '2', 'o2_5', 'gg')}})
     picks = SB.day_picks(boards)
+    # dettagli della scheda con le stesse funzioni del server: medie, formazioni, volti, 3 giocate, arbitro
+    import run_soccer as RS
+    by_team = {}
+    for m in hist:
+        for s in ('home', 'away'):
+            by_team.setdefault(m[s]['id'], []).append(m)
+    photos = {'205653': PHOTO, '275444': PHOTO}
+    fd = {'ita.1': [{'utcDate': fx[0]['date'].replace('Z', ':00Z'), 'status': 'TIMED', 'homeTeam': {'name': 'Genoa CFC', 'shortName': 'Genoa', 'tla': 'GEN'},
+                     'awayTeam': {'name': 'Torino FC', 'shortName': 'Torino', 'tla': 'TOR'}, 'referees': [{'id': 77, 'name': 'Daniele Chiffi', 'type': 'REFEREE', 'nationality': 'Italy'}]}]}
+    by_id = {f['id']: docs[f'sports/soccer/days/{date}/matches/{f["id"]}'] for f in fx}
+    RS.enrich_boards([(fx, by_id)], hist, {'ita.1': hist}, by_team, {}, '2026-12-08T12:00Z', lambda pids: photos, fd,
+                     {'77': {'name': 'Daniele Chiffi', 'n': 14, 'fo': 26.4, 'yc': 4.9, 'rc': 0.21}})
     # selezioni per le schedine: orari spostati a domani pomeriggio (dentro la finestra dei test)
     pool = []
     for i, (f, b) in enumerate(boards):
