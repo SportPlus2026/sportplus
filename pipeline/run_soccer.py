@@ -147,7 +147,57 @@ def http_json(url, headers=None, timeout=60):
     return json.load(urllib.request.urlopen(req, timeout=timeout))
 
 
-def player_photos(store, today, pids, cap=600):
+def dob_photos(store, today, pids, league_of, mp, cap=3000):
+    """Foto per chi non ha il codice ESPN su Wikidata: data di nascita da ESPN (una volta per giocatore) e abbinamento
+    con i calciatori di Wikidata nati lo stesso giorno. Chi non si trova si riprova dopo qualche giorno.
+    {giocatore: file}."""
+    import urllib.parse
+    dobs = store.read('soccer', 'photos', 'dob.json', default={}) or {}
+    tried = store.read('soccer', 'photos', 'dob_match.json', default={}) or {}
+    todo = [p for p in pids if p not in mp]
+    need_dob = [p for p in todo if p not in dobs and league_of.get(p)][:cap]
+    def fetch(p):
+        d = R.get(f'https://sports.core.api.espn.com/v2/sports/soccer/leagues/{league_of[p]}/athletes/{p}')
+        return p, ((d or {}).get('dateOfBirth') or '')[:10] if d is not None else None
+    for p, d in R.pmap(fetch, need_dob, workers=8):
+        if d is not None:
+            dobs[p] = d
+    if need_dob:
+        store.write(dobs, 'soccer', 'photos', 'dob.json')
+    names = {}
+    ask = []
+    for p in todo:
+        t = tried.get(p) or {}
+        if t.get('f'):
+            continue
+        if dobs.get(p) and (not t.get('t') or (today - dt.date.fromisoformat(t['t'])).days >= PH.RETRY_DAYS):
+            ask.append(p)
+    years = sorted({int(dobs[p][:4]) for p in ask})
+    index, ok_years = {}, set()
+    for i, y in enumerate(years):
+        try:
+            if i:
+                time.sleep(1)
+            for d, people in PH.parse_year(http_json(PH.WIKIDATA + '?format=json&query=' + urllib.parse.quote(PH.year_query(y)),
+                                                     {'Accept': 'application/sparql-results+json'}, 120)).items():
+                index.setdefault(d, {}).update(people)
+            ok_years.add(y)
+        except Exception as e:
+            print(f'foto calcio: Wikidata anno {y} non disponibile ({str(e)[:60]})', flush=True)
+    new = 0
+    for p in ask:
+        if int(dobs[p][:4]) not in ok_years:
+            continue
+        f = PH.match_by_dob(league_of.get(('name', p)) or '', dobs[p], index)
+        tried[p] = {'f': f or '', 't': today.isoformat()}
+        new += bool(f)
+    if ask:
+        store.write(tried, 'soccer', 'photos', 'dob_match.json')
+        print(f'foto calcio per data di nascita: {new} nuove su {len(ask)} cercate', flush=True)
+    return {p: t['f'] for p, t in tried.items() if t.get('f')}
+
+
+def player_photos(store, today, pids, league_of=None, cap=1500):
     """{giocatore: {'u': miniatura, 'a': autore, 'l': licenza, 'p': pagina}} per i giocatori che hanno una foto libera."""
     import urllib.parse
     cached = store.read('soccer', 'photos', 'espn_commons.json')
@@ -159,7 +209,10 @@ def player_photos(store, today, pids, cap=600):
                 store.write(cached, 'soccer', 'photos', 'espn_commons.json')
         except Exception as e:
             print(f'foto calcio: Wikidata non raggiungibile ({str(e)[:80]}), uso l\'ultimo elenco', flush=True)
-    mp = (cached or {}).get('map', {})
+    mp = dict((cached or {}).get('map', {}))
+    if league_of is not None:
+        for p, f in dob_photos(store, today, pids, league_of, mp).items():
+            mp.setdefault(p, f)
     info = store.read('soccer', 'photos', 'info3.json', default={}) or {}
     want = sorted({mp[p] for p in pids if p in mp and mp[p] not in info})[:cap]
     for i in range(0, len(want), 50):
@@ -342,8 +395,16 @@ def enrich_boards(extras, allm, by_lg, by_team, tl, now_iso, photos_fn, fd, ref_
                     lus[t] = next(((m, 'home' if m['home']['id'] == t else 'away') for m in reversed(by_team.get(t, [])[-3:]) if m.get('lu')), (None, None))
     need = {p['id'] for _, boards in extras for b in boards.values() for s in ('home', 'away') for p in b['players'].get(s, [])}
     need |= {x[0] for t, (m, s) in lus.items() if m and m['lu'].get(s) for x in m['lu'][s]['xi']}
-    photos = photos_fn(sorted(need))
     pidx = IN.player_index(allm, need)
+    league_of = {}
+    for pid, apps in pidx.items():
+        for m, row in reversed(apps):
+            if not m['league'].startswith(CUP_PREFIX) or pid not in league_of:
+                league_of[pid] = m['league']
+                league_of[('name', pid)] = row[1]
+                if not m['league'].startswith(CUP_PREFIX):
+                    break
+    photos = photos_fn(sorted(need), league_of)
     for fx, boards in extras:
         for f in fx:
             b = boards[f['id']]
@@ -433,7 +494,7 @@ def main():
         print(f'{d}: {len(fx)} partite in {len(leagues)} competizioni, {len(picks)} consigliati, '
               f'{sum(1 for f in fx if (f.get("odds") or {}).get("home"))} con quote', flush=True)
     # dettagli delle schede (dopo i consigliati: non cambiano nulla di quello che c'era)
-    enrich_boards(extras, allm, by_lg, by_team, tl, now_iso, lambda pids: player_photos(store, today, pids), fd, ref_stats)
+    enrich_boards(extras, allm, by_lg, by_team, tl, now_iso, lambda pids, league_of: player_photos(store, today, pids, league_of), fd, ref_stats)
     cov = [b for _, bs in extras for b in bs.values() if b.get('refCovered')]
     got = [b for b in cov if b.get('ref')]
     print(f'arbitri nelle schede: {len(got)} partite su {len(cov)} delle competizioni coperte'

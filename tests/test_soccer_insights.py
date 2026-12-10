@@ -146,6 +146,22 @@ FD = [{'utcDate': '2026-12-13T19:45:00Z', 'status': 'TIMED', 'homeTeam': {'name'
        'awayTeam': {'name': 'SSC Napoli', 'shortName': 'Napoli', 'tla': 'NAP'}, 'referees': []}]
 
 
+class TestPhotosByBirth(unittest.TestCase):
+    def test_match(self):
+        row = lambda q, f, d, l: {'p': {'value': q}, 'img': {'value': 'http://commons.wikimedia.org/wiki/Special:FilePath/' + f}, 'dob': {'value': d + 'T00:00:00Z'}, 'l': {'value': l}}
+        idx = PH.parse_year({'results': {'bindings': [
+            row('Q1', 'Lautaro.jpg', '1997-08-22', 'Lautaro Martínez'), row('Q1', 'Lautaro.jpg', '1997-08-22', 'Lautaro Javier Martínez'),
+            row('Q2', 'Rossi.jpg', '1997-08-22', 'Mario Rossi'), row('Q3', 'Bianchi1.jpg', '2000-01-01', 'Luca Bianchi'),
+            row('Q4', 'Bianchi2.jpg', '2000-01-01', 'Luca Bianchi')]}})
+        self.assertEqual(len(idx['1997-08-22']), 2)
+        self.assertEqual(PH.match_by_dob('Lautaro Martínez', '1997-08-22', idx), 'Lautaro.jpg')
+        self.assertEqual(PH.match_by_dob('L. Martinez', '1997-08-22', idx), 'Lautaro.jpg')      # cognome uguale, stessa data
+        self.assertIsNone(PH.match_by_dob('Lautaro Martínez', '1997-08-23', idx))                # data diversa: no
+        self.assertIsNone(PH.match_by_dob('Giorgio Verdi', '1997-08-22', idx))                   # nome diverso: no
+        self.assertIsNone(PH.match_by_dob('Luca Bianchi', '2000-01-01', idx))                    # due omonimi nati lo stesso giorno: meglio nessuna foto
+        self.assertIsNone(PH.match_by_dob('', '1997-08-22', idx))
+
+
 class TestPhotosContinue(unittest.TestCase):
     def test_follows_continue(self):
         page = lambda t: {'title': 'File:' + t, 'imageinfo': [{'thumburl': f'https://upload.wikimedia.org/{t}', 'extmetadata': {'LicenseShortName': {'value': 'CC0'}}}]}

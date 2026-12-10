@@ -44,7 +44,7 @@ def build(date):
     fd = {'ita.1': [{'utcDate': fx[0]['date'].replace('Z', ':00Z'), 'status': 'TIMED', 'homeTeam': {'name': 'Genoa CFC', 'shortName': 'Genoa', 'tla': 'GEN'},
                      'awayTeam': {'name': 'Torino FC', 'shortName': 'Torino', 'tla': 'TOR'}, 'referees': [{'id': 77, 'name': 'Daniele Chiffi', 'type': 'REFEREE', 'nationality': 'Italy'}]}]}
     by_id = {f['id']: docs[f'sports/soccer/days/{date}/matches/{f["id"]}'] for f in fx}
-    RS.enrich_boards([(fx, by_id)], hist, {'ita.1': hist}, by_team, {}, '2026-12-08T12:00Z', lambda pids: photos, fd,
+    RS.enrich_boards([(fx, by_id)], hist, {'ita.1': hist}, by_team, {}, '2026-12-08T12:00Z', lambda pids, league_of: photos, fd,
                      {'77': {'name': 'Daniele Chiffi', 'n': 14, 'fo': 26.4, 'yc': 4.9, 'rc': 0.21, 'lg': {'ita.1': 14}},
                       '78': {'name': 'Marco Guida', 'n': 11, 'fo': 22.8, 'yc': 3.6, 'rc': 0.09, 'lg': {'ita.1': 11}}})
     # selezioni per le schedine: orari spostati a domani pomeriggio (dentro la finestra dei test)

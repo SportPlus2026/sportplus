@@ -82,3 +82,56 @@ def needs_refresh(cached, today: dt.date) -> bool:
         return (today - dt.date.fromisoformat(cached['fetched'])).days >= REFRESH_DAYS
     except (KeyError, ValueError):
         return True
+
+
+# ── Abbinamento per nome e data di nascita ───────────────────
+# Per i giocatori senza codice ESPN su Wikidata: stessa data di nascita (da ESPN) e nome simile a quello di un
+# calciatore di Wikidata con foto. Si accetta solo se il candidato è uno solo (niente volti sbagliati).
+import difflib as _dl
+import unicodedata as _ud
+
+YEAR_QUERY = '''SELECT ?p ?img ?dob ?l WHERE {{ ?p wdt:P106 wd:Q937857 ; wdt:P18 ?img ; wdt:P569 ?dob . ?p rdfs:label ?l .
+  FILTER(LANG(?l) IN ("en","it","es","pt","de","fr","nl"))
+  FILTER(?dob >= "{y}-01-01T00:00:00Z"^^xsd:dateTime && ?dob < "{y1}-01-01T00:00:00Z"^^xsd:dateTime) }}'''
+RETRY_DAYS = 14
+
+
+def year_query(y: int) -> str:
+    return YEAR_QUERY.format(y=y, y1=y + 1)
+
+
+def name_norm(s: str | None) -> str:
+    s = _ud.normalize('NFD', str(s or '')).encode('ascii', 'ignore').decode().lower()
+    return ' '.join(re.findall(r'[a-z]+', s))
+
+
+def parse_year(data) -> dict:
+    """Risposta SPARQL di un anno → {data di nascita: {persona: (file, {nomi})}}."""
+    out = {}
+    for r in (data or {}).get('results', {}).get('bindings', []):
+        f = file_name(r.get('img', {}).get('value', ''))
+        d = str(r.get('dob', {}).get('value', ''))[:10]
+        p = r.get('p', {}).get('value')
+        if not (f and p and len(d) == 10):
+            continue
+        cur = out.setdefault(d, {}).setdefault(p, [f, set()])
+        cur[0] = min(cur[0], f)
+        cur[1].add(name_norm(r.get('l', {}).get('value')))
+    return out
+
+
+def match_by_dob(name: str, dob: str, index: dict) -> str | None:
+    """Foto del calciatore con la stessa data di nascita e nome simile, se è uno solo."""
+    nn = name_norm(name)
+    if not nn or not dob:
+        return None
+    sur = nn.split()[-1]
+    found = []
+    for f, labels in (index.get(dob) or {}).values():
+        labels = [l for l in labels if l]
+        if not labels:
+            continue
+        sim = max(_dl.SequenceMatcher(None, nn, l).ratio() for l in labels)
+        if sim >= 0.75 or (len(sur) >= 3 and any(sur in l.split() for l in labels)):
+            found.append(f)
+    return found[0] if len(set(found)) == 1 else None
