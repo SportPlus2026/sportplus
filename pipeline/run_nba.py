@@ -635,6 +635,8 @@ def main():
     abbrs = team_abbrs()
     out_games, injuries = build_day(store, day, archive, past_lines=past_lines, abbrs=abbrs)
     day_doc = summarize(day, out_games, injuries, archive)
+    for x in day_doc['picks']:
+        print(f"  ★ {x['name']} {'Under' if x['side'] == 'under' else 'Over'} {x['line']} {x['market']} · p {x['p']} · EV {x['ev']} · quota {x.get('odds')}", flush=True)
     if out_games:
         save_suggestions(store, day_doc)
     # Una volta al giorno (giro delle 17 italiane) si prepara anche la giornata di domani,
