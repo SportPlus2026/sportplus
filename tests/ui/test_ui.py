@@ -432,6 +432,7 @@ with sync_playwright() as pw:
     check('calcio arbitro non comunicato: elenco degli arbitri del campionato', p.locator('.sc-refwrap option').count() == 3 and p.locator('.sc-ref').count() == 0)
     p.select_option('.sc-refwrap select', 'Marco Guida'); p.wait_for_selector('.sc-ref')
     check('calcio arbitro scelto a mano: medie', all(x in p.inner_text('.sc-ref') for x in ('Marco Guida', '11 partite', '22,8', 'scelto da te')), p.inner_text('.sc-ref'))
+    check('calcio arbitro scelto a mano: falli e gialli attesi con questo arbitro', 'Con questo arbitro' in p.inner_text('.sc-ref') and 'senza contare l’arbitro' in p.inner_text('.sc-ref'))
     p.tap('.sc-tabs [data-k=esito]')
     p.tap('button[aria-label=Indietro]'); p.wait_for_selector('.sc-row')
     p.fill('input[type=search]', 'genoa'); p.wait_for_timeout(100)

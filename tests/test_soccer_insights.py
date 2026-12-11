@@ -228,3 +228,20 @@ class TestReferees(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestRefereeFactor(unittest.TestCase):
+    def test_factor(self):
+        lg = {'fo': 24.0, 'yc': 4.0}
+        self.assertEqual(RF.referee_factor(None, lg, 'yc'), 1.0)
+        f = RF.referee_factor({'n': 30, 'yc': 5.0, 'fo': 24.0}, lg, 'yc')
+        self.assertAlmostEqual(f, ((5 * 30 + 10 * 4) / (40 * 4)) ** 0.5)        # arbitro severo: più gialli attesi
+        self.assertGreater(f, 1.0); self.assertLess(f, 5 / 4)                     # ma meno della sua media grezza
+        self.assertAlmostEqual(RF.referee_factor({'n': 30, 'yc': 5.0, 'fo': 24.0}, lg, 'fo'), 1.0)
+        few = RF.referee_factor({'n': 2, 'yc': 8.0, 'fo': 24.0}, lg, 'yc')        # 2 partite: pesano poco
+        self.assertLess(few, RF.referee_factor({'n': 40, 'yc': 8.0, 'fo': 24.0}, lg, 'yc'))
+        st = {'yc': {'home': 2.0, 'away': 2.5}, 'fo': {'home': 12.0, 'away': 12.0}, 'sh': {'home': 13.0, 'away': 10.0}}
+        RF.adjust_stats(st, {'n': 30, 'yc': 5.0, 'fo': 24.0, 'lgAvg': lg})
+        self.assertAlmostEqual(st['yc']['home'], round(2.0 * f, 4)); self.assertEqual(st['yc']['ref'], round(f, 4))
+        self.assertEqual(st['sh'], {'home': 13.0, 'away': 10.0}); self.assertNotIn('ref', st['fo'])
+        RF.adjust_stats(st, None)

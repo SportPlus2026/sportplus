@@ -7,6 +7,7 @@ import { pOverStat, playerProb, minOdds, statLines } from './lib/soccercalc.js';
 import { fetchLive, applyLive, liveLeagues } from './lib/soccerlive.js';
 import { itDetail } from './lib/livetext.js';
 import { layout, kit } from './lib/pitch.js';
+import { refFactor } from './lib/referee.js';
 
 const num = (x, d = 1) => (x == null ? '—' : Number(x).toLocaleString('it-IT', { maximumFractionDigits: d }));
 const odds = (x) => (x == null ? '—' : Number(x).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -416,6 +417,18 @@ function refPicker(f, b, ctx) {
   return wrap;
 }
 
+function refEffect(b, r) {
+  const part = (s, name) => {
+    const st = b.stats?.[s];
+    if (!st) return null;
+    const base = (st.home + st.away) / (st.ref || 1);
+    const fac = refFactor(r, r.lgAvg, s);
+    return `${name} attesi ${num(base * fac)} (senza contare l’arbitro ${num(base)})`;
+  };
+  const parts = [part('fo', 'falli'), part('yc', 'gialli')].filter(Boolean);
+  return parts.length ? h('div', { class: 'sc-refx' }, h('b', {}, 'Con questo arbitro'), h('span', {}, parts.join(' · '))) : null;
+}
+
 function refCard(f, b, r, source) {
   const lg = r.lgAvg || {};
   const tile = (label, v, avg, d = 1) => h('div', { class: 'vs-tile' }, h('small', {}, label), h('b', {}, v == null ? '—' : num(v, d)),
@@ -425,6 +438,7 @@ function refCard(f, b, r, source) {
     h('div', { class: 'sc-tt' }, h('div', { class: 'sc-ref-ic', 'aria-hidden': 'true' }, '⚑'), h('div', {}, h('b', {}, r.name), h('small', {}, `${r.nat ? r.nat + ' · ' : ''}${r.n ? `${r.n} partite dirette nel nostro archivio` : 'nessuna partita diretta nel nostro archivio'}`))),
     r.n ? h('div', { class: 'vs-grid' }, tile('Falli a partita', r.fo, lg.fo), tile('Gialli a partita', r.yc, lg.yc), tile('Rossi a partita', r.rc, lg.rc, 2)) : null,
     r.n && r.n < 5 ? note('Poche partite: medie indicative.') : null,
+    r.n ? refEffect(b, r) : null,
     t.home && t.away ? note(`Falli commessi a partita: ${f.home.short || f.home.name} ${num(t.home.all?.for?.fo)}, ${f.away.short || f.away.name} ${num(t.away.all?.for?.fo)}. `
       + `Gialli: ${num(t.home.all?.for?.yc)} e ${num(t.away.all?.for?.yc)}.`) : null,
     note(`Medie (somma delle due squadre) delle partite dirette da questo arbitro nelle stagioni in archivio. ${source}`));

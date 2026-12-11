@@ -252,6 +252,8 @@ def fd_matches(store, key):
             d = http_json(f'{RF.API}/competitions/{code}/matches', hdr)
             cur = [slim(f) for f in d.get('matches') or [] if f.get('utcDate')]
             season = str((d.get('filters') or {}).get('season') or '')
+            if season.isdigit():         # copia della stagione in corso: serve ai test sul passato dell'arbitro
+                store.write(cur, 'soccer', 'referees', f'fd_{code}_cur{season}.json')
             prev = []
             if season.isdigit():
                 ps = str(int(season) - 1)
@@ -440,7 +442,8 @@ def enrich_boards(extras, allm, by_lg, by_team, tl, now_iso, photos_fn, fd, ref_
                         pl['ph'] = photos[pl['id']]
                 b['others'][s] = rows
             b['top'] = IN.top_picks(SB.candidate_picks(f, b)) if f['state'] == 'pre' else []
-            b['ref'] = RF.referee_view(f, fd.get(f['league'], []), ref_stats, ref_avg.get(f['league']) or ref_avg.get(lg)) if fd.get(f['league']) else None
+            if 'ref' not in b:
+                b['ref'] = RF.referee_view(f, fd.get(f['league'], []), ref_stats, ref_avg.get(f['league']) or ref_avg.get(lg)) if fd.get(f['league']) else None
             b['refCovered'] = f['league'] in RF.COMPS
             if b['refCovered'] and not b['ref']:
                 if f['league'] not in ref_lists:
@@ -485,12 +488,19 @@ def main():
         print(f'arbitri: {len(ref_stats)} arbitri con medie, {sum(x["n"] for x in ref_stats.values())} partite abbinate all\'archivio su {done} finite', flush=True)
     days_out = {}
     extras = []
+    ref_avg0 = {}
     picks_store = store.read('soccer', 'picks.json', default={}) or {}
     for d in sorted(wanted):
         fx = sorted([f for f in fixtures if rome_date(f['date']) == d], key=lambda f: (f['date'], f['league']))
         boards, fb = {}, []
         for f in fx:
             b = board_for(f, goals, stats, rates, allm, tl)
+            # arbitro già designato: falli e gialli attesi corretti prima dei consigliati
+            if fd.get(f['league']):
+                if f['league'] not in ref_avg0:
+                    ref_avg0[f['league']] = RF.league_ref_average(by_lg.get(f['league'], []), now_iso)
+                b['ref'] = RF.referee_view(f, fd[f['league']], ref_stats, ref_avg0[f['league']])
+                RF.adjust_stats(b['stats'], b['ref'])
             boards[f['id']] = {'fixture': f, 'leagueName': LEAGUES.get(f['league'], f['league']), **b}
             if f['state'] == 'pre':
                 fb.append((f, b))

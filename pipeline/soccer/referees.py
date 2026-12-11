@@ -145,3 +145,27 @@ def league_referees(stats: dict, league: str, min_n=3) -> list[dict]:
     out = [{'name': x['name'], 'n': x['n'], 'fo': x['fo'], 'yc': x['yc'], 'rc': x['rc']}
            for x in stats.values() if x.get('lg', {}).get(league) and x['n'] >= min_n]
     return sorted(out, key=lambda x: x['name'])
+
+
+# Effetto dell'arbitro su falli e gialli attesi. Verificato sulla stagione scorsa (backtest_referee.py, 2.749 partite,
+# 209 arbitri, taratura sulla prima metà e verifica sulla seconda): log-loss sulle linee comuni −0,8% sui gialli e
+# −0,25% sui falli; positivo con tutte le impostazioni provate per i gialli. k = partite fittizie "nella media".
+REF_K, REF_Q = 10.0, 0.5
+
+
+def referee_factor(ref: dict | None, lg_avg: dict | None, stat: str) -> float:
+    """Moltiplicatore del valore atteso (falli o gialli) per l'arbitro della partita; 1 se non si sa."""
+    if not ref or not lg_avg or not ref.get('n') or ref.get(stat) is None or not lg_avg.get(stat):
+        return 1.0
+    n, avg, la = ref['n'], ref[stat], lg_avg[stat]
+    return ((avg * n + REF_K * la) / ((n + REF_K) * la)) ** REF_Q
+
+
+def adjust_stats(stats: dict, ref: dict | None) -> None:
+    """Applica l'arbitro ai falli (fo) e ai gialli (yc) attesi di una scheda partita (in posto)."""
+    for s in ('fo', 'yc'):
+        f = referee_factor(ref, (ref or {}).get('lgAvg'), s)
+        if s in stats and f != 1.0:
+            stats[s]['home'] = round(stats[s]['home'] * f, 4)
+            stats[s]['away'] = round(stats[s]['away'] * f, 4)
+            stats[s]['ref'] = round(f, 4)
