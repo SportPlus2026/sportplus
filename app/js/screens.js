@@ -368,6 +368,25 @@ function vsSection(p, mk, line) {
 }
 
 // Stesso ruolo contro l'avversario: cosa hanno fatto contro questa squadra i giocatori del suo ruolo, con la loro linea
+// elenco giocatore per giocatore: chiuso, si apre con il pulsante (a fine stagione sarebbe lunghissimo)
+let roleListOpen = false;
+function roleList(rows) {
+  const list = h('div', { class: 'vs-last rv-list', hidden: !roleListOpen },
+    rows.map((x) => h('div', { class: 'vs-row rv-row' },
+      h('span', {}, h('b', { class: 'nm' }, x.name), ` ${x.team} · ${dateLabel(x.date)}`),
+      h('span', { class: 'm' }, x.line == null ? `fatto ${num(x.v)} · linea non disponibile` : `linea ${num(x.line)} · fatto ${num(x.v)}`),
+      h('b', { class: `rv-res ${x.result || ''}` }, x.result === 'over' ? 'OVER' : x.result === 'under' ? 'UNDER' : x.result === 'push' ? 'PARI' : '—'))));
+  const label = () => (roleListOpen ? 'Nascondi l’elenco' : `Vedi giocatore per giocatore (${rows.length})`);
+  const btn = h('button', { class: 'rv-toggle', 'aria-expanded': String(roleListOpen),
+    onclick: () => {
+      roleListOpen = !roleListOpen;
+      list.hidden = !roleListOpen;
+      btn.setAttribute('aria-expanded', String(roleListOpen));
+      btn.firstChild.textContent = label();
+    } }, label(), h('i', { 'aria-hidden': 'true' }, '▾'));
+  return [btn, list];
+}
+
 function roleSection(g, p, mk, line) {
   const rows = g.vsRole?.[p.teamId]?.[p.role];
   if (!rows) return null;
@@ -381,11 +400,7 @@ function roleSection(g, p, mk, line) {
         h('span', {}, r.withLine ? `${pct(r.overTheirs / r.withLine)} delle volte` : 'linee non disponibili')),
       h('div', {}, h('small', {}, `Sulla linea ${num(line)} di ${p.name.split(' ').slice(-1)[0]}`), h('b', {}, `${r.overMine} su ${r.n}`),
         h('span', {}, `media ${num(r.avg)} ${MARKETS[mk][1].toLowerCase()}`))),
-    h('div', { class: 'vs-last' },
-      r.rows.map((x) => h('div', { class: 'vs-row rv-row' },
-        h('span', {}, h('b', { class: 'nm' }, x.name), ` ${x.team} · ${dateLabel(x.date)}`),
-        h('span', { class: 'm' }, x.line == null ? `fatto ${num(x.v)} · linea non disponibile` : `linea ${num(x.line)} · fatto ${num(x.v)}`),
-        h('b', { class: `rv-res ${x.result || ''}` }, x.result === 'over' ? 'OVER' : x.result === 'under' ? 'UNDER' : x.result === 'push' ? 'PARI' : '—')))),
+    roleList(r.rows),
     h('div', { class: 'pl-fails' }, `${MARKETS[mk][1]}: ${who} avversarie (con almeno 10 minuti) nelle ultime partite di ${p.opp} in questa stagione. Linea = linea di riferimento DraftKings di quella partita. Ruoli come li indica ESPN: guardie, ali, centri.`));
 }
 

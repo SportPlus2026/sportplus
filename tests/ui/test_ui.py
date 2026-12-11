@@ -223,10 +223,16 @@ with sync_playwright() as pw:
     vs = p.inner_text('.vs-sec')
     check('scheda: contro l’avversario (medie, linea, ultimi incontri)', vs.startswith('Contro ') and p.locator('.vs-tile').count() == 6
           and 'partite in carriera' in vs and ' su ' in vs and p.locator('.vs-row').count() >= 1 and 'rispetto alla' in vs, vs[:300])
+    check('scheda stesso ruolo: elenco chiuso, si vede il riepilogo', p.is_visible('.rv-toggle') and not p.is_visible('.rv-list')
+          and 'Over sulla loro linea' in p.inner_text('.rv-sec') and '(3)' in p.inner_text('.rv-toggle'))
+    p.tap('.rv-toggle')
+    check('scheda stesso ruolo: il pulsante apre l’elenco', p.is_visible('.rv-list') and p.get_attribute('.rv-toggle', 'aria-expanded') == 'true')
     rv = p.inner_text('.rv-sec') if p.locator('.rv-sec').count() else ''
     check('scheda: stesso ruolo contro l’avversario (linea, fatto, Over/Under)', 'Giannis Antetokounmpo' in rv and 'linea 37,5 · fatto 44' in rv
           and 'OVER' in rv and 'UNDER' in rv and 'linea non disponibile' in rv and 'Over sulla loro linea\n1 su 2' in rv and 'MIL' in rv, rv[:400])
     check('scheda: nomi delle squadre non tradotti', 'Milwaukee' not in rv and p.locator('.rv-row').count() == 3)
+    p.tap('.rv-toggle')
+    check('scheda stesso ruolo: si richiude', not p.is_visible('.rv-list') and 'Vedi giocatore per giocatore' in p.inner_text('.rv-toggle'))
     p.tap('.vw-chip.sq >> text=Casa')
     check('scheda: filtro casa/trasferta', p.get_attribute('.vw-chip.sq >> text=Casa', 'aria-pressed') == 'true')
     p.tap('text=Ripristina')
