@@ -201,3 +201,27 @@ def role_vs_opp(season_archive: list[dict], lines: dict, opp_id: str, team_abbr:
             out[p['role']].append({'n': p['name'], 'id': p['id'], 't': team_abbr.get(p['team'], ''), 'r': row,
                                    'l': {k: v for k, v in (gl.get(p['id']) or {}).items()}})
     return out
+
+
+# ── Probabile quintetto ──────────────────────────────────────
+def probable_five(archive: list[dict], team_id: str, roster: list[dict], injuries: dict, photos: dict | None = None, last_n: int = 5) -> dict:
+    """Quintetto probabile: i giocatori ancora a roster partiti più spesso titolari nelle ultime partite della squadra
+    (a parità, chi gioca più minuti), senza chi stasera è fuori. Il quintetto vero si sa solo poco prima della palla a due.
+    {'n': partite guardate, 'five': [{id, name, pos, no, nbaId, status, starts, min}]}"""
+    games = sorted([g for g in archive if team_id in (g.get('teams') or {})], key=lambda g: (g['date'], g['id']), reverse=True)[:last_n]
+    starts, mins = {}, {}
+    for g in games:
+        for p in g['players']:
+            if p['team'] == team_id:
+                starts[p['id']] = starts.get(p['id'], 0) + (1 if p.get('starter') else 0)
+                mins.setdefault(p['id'], []).append(p.get('min') or 0)
+    cands = []
+    for a in roster:
+        st = (injuries.get(a['id']) or {}).get('status')
+        if st == 'Out' or a['id'] not in mins:
+            continue
+        cands.append((starts.get(a['id'], 0), sum(mins[a['id']]) / len(mins[a['id']]), a, st))
+    cands.sort(key=lambda c: (-c[0], -c[1], c[2]['name'] or ''))
+    five = [{'id': a['id'], 'name': a['name'], 'pos': a.get('pos'), 'no': a.get('jersey'), 'nbaId': (photos or {}).get(str(a['id'])),
+             'status': st or 'Active', 'starts': s, 'min': round(m, 1)} for s, m, a, st in cands[:5]]
+    return {'n': len(games), 'five': five}

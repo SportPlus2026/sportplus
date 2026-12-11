@@ -354,3 +354,25 @@ button.ak-item { cursor: pointer; } button.ak-item:active { border-color: rgba(0
 .sl-hint { font-size: 11.5px; color: var(--muted); align-self: center; }
 .sl-target-in { display: flex; flex-direction: column; gap: 6px; } .sl-target-in select { height: 44px; font-size: 16px; font-weight: 700; }
 .sl-target-in span { font-size: 11.5px; color: var(--muted); }
+/* NBA: quintetti sul campo */
+.bk-sec { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.bk-btn { align-self: flex-start; }
+.bk-props { padding: 12px; }
+.bk-wrap { display: flex; flex-direction: column; gap: 8px; }
+.bk-teams { display: flex; justify-content: space-between; gap: 8px; font-size: 10.5px; color: var(--muted); }
+.bk-teams span { display: flex; align-items: center; gap: 6px; }
+.bk-court { position: relative; width: 100%; aspect-ratio: 100 / 188; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,0.14);
+  background: repeating-linear-gradient(90deg, #5a3b22 0 9px, #63412a 9px 18px); box-shadow: inset 0 0 60px rgba(0,0,0,0.45); max-width: 380px; margin: 0 auto; }
+.bk-lines, .bk-lines svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bk-lines .ln { fill: none; stroke: rgba(255,255,255,0.55); stroke-width: 0.6; vector-effect: non-scaling-stroke; }
+.bk-lines .paint { fill: rgba(0,229,255,0.12); stroke: rgba(255,255,255,0.55); stroke-width: 0.6; vector-effect: non-scaling-stroke; }
+.bk-lines .rim { fill: none; stroke: #ff8a3d; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.bk-pl { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; width: 74px;
+  background: none; border: 0; padding: 0; cursor: pointer; color: #fff; }
+.bk-face { position: relative; border: 2px solid; border-radius: 50%; box-shadow: 0 2px 8px rgba(0,0,0,0.55); background: #0d1620; display: flex; }
+.bk-face .vw-av { border-radius: 50%; }
+.bk-face i { position: absolute; right: -6px; bottom: -3px; min-width: 18px; height: 18px; padding: 0 3px; border-radius: 9px; font-style: normal; font-size: 10px;
+  font-weight: 800; color: #fff; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,0.6); }
+.bk-nm { max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 6px;
+  background: rgba(0,0,0,0.55); text-shadow: 0 1px 2px rgba(0,0,0,0.8); }
+.bk-st { font-size: 9px; padding: 1px 5px; }

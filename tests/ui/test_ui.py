@@ -135,6 +135,16 @@ with sync_playwright() as pw:
     for fn in ('board_game.json', 'board_game2.json'):
         g = json.load(open(os.path.join(FX, fn)))
         gid = g['game']['id']
+        # quintetti probabili (come li calcola il server): i 5 con più minuti di ogni squadra
+        for dg in day['games']:
+            if dg['id'] == gid:
+                for side in ('home', 'away'):
+                    tid = g['game'][side]['id']
+                    top = sorted([x for x in g['players'] if x['teamId'] == tid], key=lambda x: -(x['min'] or 0))[:5]
+                    dg[side]['five'] = {'n': 5, 'five': [{'id': x['id'], 'name': x['name'], 'pos': x.get('pos'), 'no': str(10 + i), 'nbaId': x.get('nbaId'),
+                                                          'status': 'Questionable' if (side == 'home' and i == 4) else 'Active', 'starts': 5, 'min': x['min']}
+                                                         for i, x in enumerate(top)]}
+                    g['game'][side]['five'] = dg[side]['five']      # sul server è lo stesso oggetto partita
         nba_docs[f'sports/nba/days/2026-12-08/games/{gid}'] = {'game': g['game'], 'pace': g['pace']}
         for side in ('home', 'away'):
             tid = g['game'][side]['id']
@@ -346,9 +356,20 @@ with sync_playwright() as pw:
     exp_line = g80['spread']['line'] - 1
     check('squadre: giocata salvata con selezione di squadra', len(tb) == 1 and tb[0]['legs'][0]['market'] == 'spread' and tb[0]['legs'][0]['side'] == 'home'
           and abs(tb[0]['legs'][0]['line'] - exp_line) < 1e-9 and tb[0]['odds'] == 2.2 and 'handicap' in tb[0]['desc'], tb)
+    # quintetti sul campo da basket
+    p.tap('.vw-game >> nth=1 >> .bk-btn'); p.wait_for_selector('.vw-game >> nth=1 >> .bk-court')
+    tops = p.evaluate("[...document.querySelectorAll('.vw-game:nth-child(2) .bk-pl')].map(e => [e.classList.contains('home'), parseFloat(e.style.top)])")
+    check('quintetti: campo da basket con 5 + 5 giocatori', len(tops) == 10 and sum(1 for h_, _ in tops if h_) == 5, tops)
+    check('quintetti: casa nella metà in basso, trasferta in alto', all((t > 50) == h_ for h_, t in tops), tops)
+    ck = p.inner_text('.vw-game >> nth=1 >> .bk-wrap')
+    check('quintetti: in dubbio segnalato, nota sul quintetto ufficiale', 'In dubbio' in ck and 'palla a due' in ck and p.locator('.vw-game >> nth=1 >> .bk-face i').count() == 10, ck[:300])
+    p.locator('.vw-game >> nth=1 >> .bk-wrap').screenshot(path='/tmp/ui-court.png')
+    p.tap('.vw-game >> nth=1 >> .bk-btn')
+    check('quintetti: si richiude', p.locator('.vw-game >> nth=1 >> .bk-court').count() == 0)
     p.tap('.vw-game >> nth=1 >> .vw-game-head')
     p.wait_for_selector('.vw-prop')
     check('partite → props filtrato sulla partita', p.locator('.vw-prop').count() >= 10)
+    check('props della partita: quintetti in alto', p.locator('.bk-props .bk-pl').count() == 10)
     p.fill('input[type=search]', 'jokic')
     p.wait_for_selector('.lg-card')
     check('ricerca: giocatore di tutta la lega (anche senza accenti)', 'Nikola Jokić' in p.inner_text('.lg-card') and '29,1' in p.inner_text('.lg-card'))

@@ -181,3 +181,24 @@ class TestRoleVsOpp(unittest.TestCase):
         self.assertEqual([x['n'] for x in r['G']], ['Lillard']); self.assertEqual(r['G'][0]['l'], {})
         self.assertEqual(r['C'], [])
         self.assertEqual(B.role_vs_opp(arch, lines, 'TOR', {}, max_games=1)['F'][0]['n'], 'Randle')
+
+
+class TestProbableFive(unittest.TestCase):
+    def test_five(self):
+        P_ = lambda pid, team, starter, mins: {'id': pid, 'name': 'N' + pid, 'team': team, 'starter': starter, 'min': mins}
+        g = lambda gid, d, ps: {'id': gid, 'date': d, 'teams': {'T': {}, 'X': {}}, 'players': ps}
+        core = lambda: [P_('1', 'T', True, 34), P_('2', 'T', True, 33), P_('3', 'T', True, 30), P_('4', 'T', True, 28), P_('9', 'X', True, 40)]
+        arch = [g('a', '2026-12-01', core() + [P_('5', 'T', True, 27), P_('6', 'T', False, 25)]),
+                g('b', '2026-12-03', core() + [P_('6', 'T', True, 29), P_('5', 'T', False, 20)]),
+                g('c', '2026-12-05', core() + [P_('6', 'T', True, 31), P_('7', 'T', False, 22)]),
+                g('old', '2026-11-01', [P_('8', 'T', True, 36)])]
+        roster = [{'id': i, 'name': 'N' + i, 'pos': pos, 'jersey': str(int(i) + 10)} for i, pos in
+                  (('1', 'PG'), ('2', 'SG'), ('3', 'SF'), ('4', 'PF'), ('5', 'C'), ('6', 'C'), ('7', 'G'))]
+        r = B.probable_five(arch, 'T', roster, {}, {'1': '201939'}, last_n=3)
+        self.assertEqual(r['n'], 3)
+        self.assertEqual([p['id'] for p in r['five']], ['1', '2', '3', '4', '6'])         # 6 titolare 2 volte su 3, 5 una
+        self.assertEqual(r['five'][0]['nbaId'], '201939'); self.assertEqual(r['five'][0]['no'], '11'); self.assertEqual(r['five'][4]['starts'], 2)
+        out = B.probable_five(arch, 'T', roster, {'6': {'status': 'Out'}, '2': {'status': 'Questionable'}}, last_n=3)
+        self.assertEqual([p['id'] for p in out['five']], ['1', '2', '3', '4', '5'])        # 6 fuori stasera: entra 5
+        self.assertEqual(out['five'][1]['status'], 'Questionable')
+        self.assertNotIn('8', [p['id'] for p in B.probable_five(arch, 'T', roster, {})['five']])   # non più a roster

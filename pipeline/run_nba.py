@@ -246,7 +246,7 @@ def build_day(store: Store, day: dt.date, archive: list[dict], playing_yesterday
             roster = get(f'{SITE}/teams/{team["id"]}/roster') or {}
             ath = [{'id': a['id'], 'name': a.get('fullName') or a.get('displayName'),
                     'pos': (a.get('position') or {}).get('abbreviation'),
-                    'headshot': (a.get('headshot') or {}).get('href')} for a in roster.get('athletes', [])]
+                    'headshot': (a.get('headshot') or {}).get('href'), 'jersey': a.get('jersey')} for a in roster.get('athletes', [])]
             out_ids = {a['id'] for a in ath if (injuries.get(a['id']) or {}).get('status') == 'Out'}
             absence = B.team_absence(archive, team['id'], out_ids)
             b2b = B.played_yesterday(archive, team['id'], yesterday) or team['id'] in (playing_yesterday or set())
@@ -279,6 +279,7 @@ def build_day(store: Store, day: dt.date, archive: list[dict], playing_yesterday
                 b['nbaId'] = photos.get(str(b['id']))
                 players_out.append(b)
             gm[side]['b2b'] = b2b
+            gm[side]['five'] = B.probable_five(archive, team['id'], ath, injuries, photos)
             presence[team['id']] = B.teammates_presence(archive, team['id'], injuries)
             vs_role[team['id']] = B.role_vs_opp(archive, past_lines or {}, opp['id'], abbrs)
         players_out.sort(key=lambda b: -(b['min'] or 0))
