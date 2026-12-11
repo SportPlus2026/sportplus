@@ -352,3 +352,5 @@ button.ak-item { cursor: pointer; } button.ak-item:active { border-color: rgba(0
 .sl-opts .vw-row.sl-groups { max-height: 240px; overflow-y: auto; overflow-x: hidden; align-content: flex-start; padding: 8px; border-radius: 14px;
   border: 1px solid rgba(255,255,255,0.08); background: rgba(0,0,0,0.18); overscroll-behavior: contain; }
 .sl-hint { font-size: 11.5px; color: var(--muted); align-self: center; }
+.sl-target-in { display: flex; flex-direction: column; gap: 6px; } .sl-target-in select { height: 44px; font-size: 16px; font-weight: 700; }
+.sl-target-in span { font-size: 11.5px; color: var(--muted); }

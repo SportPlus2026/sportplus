@@ -1,7 +1,7 @@
 // Schedine: l'utente sceglie sport, competizioni, numero di selezioni, stile e finestra; l'algoritmo (lib/slips.js)
 // propone fino a 3 schedine. Per ogni selezione si scrive la quota del proprio sito: l'app calcola quota totale e valore.
 import { h, fill, toast } from './lib/dom.js';
-import { nbaPool, eligible, propose, minOdds } from './lib/slips.js';
+import { nbaPool, eligible, propose, proposeAt, minOdds, TARGET_TOL } from './lib/slips.js';
 import { loadDay as loadNbaDay, loadAllGames, currentSlate, shiftDay } from './nba.js';
 import { loadSoccerDay } from './soccer.js';
 import { loadTennisDay } from './tennis.js';
@@ -15,7 +15,9 @@ const parse = (s) => { const v = parseFloat(String(s || '').replace(',', '.')); 
 const time = (iso) => new Intl.DateTimeFormat('it-IT', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(new Date(iso));
 const romeDay = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(d);
 export const SPORT_LABEL = { nba: 'NBA', calcio: 'Calcio', tennis: 'Tennis' };
-export const STYLES = [['safe', 'Più sicura', null], ['t23', 'Quota 2–3', [2, 3]], ['t35', 'Quota 3–5', [3, 5]], ['t510', 'Quota 5–10', [5, 10]]];
+export const STYLES = [['safe', 'Più sicura', null], ['t23', 'Quota 2–3', [2, 3]], ['t35', 'Quota 3–5', [3, 5]], ['t510', 'Quota 5–10', [5, 10]], ['custom', 'Quota a scelta', null]];
+// quote del menu "Quota a scelta"
+export const TARGETS = [1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 10, 12, 15, 20];
 const WINDOWS = [[12, 'Prossime 12 ore'], [24, 'Prossime 24 ore'], [48, 'Prossime 48 ore']];
 
 // Tutte le selezioni dei prossimi due giorni (si leggono una volta ogni pochi minuti)
@@ -61,7 +63,8 @@ function dailyCard(ctx, daily) {
 }
 
 export function renderSlips(box, ctx) {
-  const st = (ctx.state.slips ||= { sports: ['nba', 'calcio', 'tennis'], groups: null, n: 3, style: 'safe', windowH: 24, showGroups: false });
+  const st = (ctx.state.slips ||= { sports: ['nba', 'calcio', 'tennis'], groups: null, n: 3, style: 'safe', windowH: 24, showGroups: false, target: 4 });
+  st.target ||= 4;
   fill(box, h('div', { class: 'vw-msg' }, h('div', { class: 'sp-spinner', style: { margin: '0 auto' } })));
   Promise.all([loadPool(), loadDaily().catch(() => ({}))]).then(([pool, daily]) => draw(box, ctx, st, pool, daily))
     .catch((e) => { console.error(e); fill(box, h('div', { class: 'sp-card vw-msg' }, 'Non riesco a leggere le partite. Riprova tra poco.')); });
@@ -80,7 +83,10 @@ function draw(box, ctx, st, pool, daily = {}) {
   const chosenGroups = st.groups ? new Set(st.groups.filter((g) => groups.has(g))) : null;
   const style = STYLES.find((s) => s[0] === st.style);
   const mixOn = st.mix !== false && sports.size > 1;
-  const slips = propose(pool, { now, windowH: st.windowH, sports, groups: chosenGroups && chosenGroups.size ? chosenGroups : null, n: st.n, mix: mixOn ? true : null,
+  const custom = st.style === 'custom';
+  if (!custom && st.n === 'auto') st.n = 3;
+  const filters = { now, windowH: st.windowH, sports, groups: chosenGroups && chosenGroups.size ? chosenGroups : null, mix: mixOn ? true : null };
+  const slips = custom ? proposeAt(pool, { ...filters, target: st.target, n: st.n === 'auto' ? null : st.n, count: 3 }) : propose(pool, { ...filters, n: st.n,
     mode: style[2] ? 'target' : 'safe', lo: style[2]?.[0], hi: style[2]?.[1], count: 3 });
   const redraw = () => draw(box, ctx, st, pool, daily);
   const chip = (on, label, onclick) => h('button', { class: 'vw-chip', 'aria-pressed': String(on), onclick }, label);
@@ -105,13 +111,25 @@ function draw(box, ctx, st, pool, daily = {}) {
             cur.has(g.id) ? cur.delete(g.id) : cur.add(g.id);
             st.groups = cur.size ? [...cur] : null; redraw();
           }))) : null),
-      h('div', { class: 'sl-row' }, h('small', {}, 'Selezioni'), h('div', { class: 'vw-row' }, [2, 3, 4, 5].map((n) => chip(st.n === n, String(n), () => { st.n = n; redraw(); })))),
-      h('div', { class: 'sl-row' }, h('small', {}, 'Stile'), h('div', { class: 'vw-row' }, STYLES.map(([k, l]) => chip(st.style === k, l, () => { st.style = k; redraw(); })))),
+      h('div', { class: 'sl-row' }, h('small', {}, 'Stile'), h('div', { class: 'vw-row' }, STYLES.map(([k, l]) => chip(st.style === k, l, () => {
+        if (k === 'custom' && st.style !== 'custom') st.n = 'auto';
+        st.style = k; redraw();
+      })))),
+      custom ? h('div', { class: 'sl-row sl-target' }, h('small', {}, 'Quota che vuoi'),
+        h('div', { class: 'sl-target-in' },
+          h('select', { class: 'sp-input vw-sel', 'aria-label': 'Quota che vuoi', onchange: (e) => { st.target = Number(e.target.value); redraw(); } },
+            TARGETS.map((q) => h('option', { value: String(q), selected: q === st.target }, num2(q)))),
+          h('span', {}, `l’algoritmo cerca la schedina migliore con quota minima tra ${num2(st.target * (1 - TARGET_TOL))} e ${num2(st.target * (1 + TARGET_TOL))}`))) : null,
+      h('div', { class: 'sl-row' }, h('small', {}, 'Selezioni'), h('div', { class: 'vw-row' },
+        custom ? chip(st.n === 'auto', 'Automatico', () => { st.n = 'auto'; redraw(); }) : null,
+        [2, 3, 4, 5].map((n) => chip(st.n === n, String(n), () => { st.n = n; redraw(); })))),
       h('div', { class: 'sl-row' }, h('small', {}, 'Quando'), h('div', { class: 'vw-row' }, WINDOWS.map(([w, l]) => chip(st.windowH === w, l, () => { st.windowH = w; redraw(); })))),
       h('div', { class: 'sub' }, `${nMatches} partite utilizzabili${chosenGroups && chosenGroups.size ? ` (${chosenGroups.size} competizioni scelte)` : ''}`)),
     slips.length ? slips.map((s, i) => slipCard(ctx, s, i)) : h('div', { class: 'sp-card vw-msg' },
-      nMatches < st.n ? `Servono almeno ${st.n} partite diverse: allarga la finestra, aggiungi sport o competizioni, oppure scegli meno selezioni.`
-        : 'Nessuna combinazione nella fascia di quota scelta: prova un’altra quota o un altro numero di selezioni.'),
+      nMatches < (st.n === 'auto' ? 2 : st.n) ? `Servono almeno ${st.n === 'auto' ? 2 : st.n} partite diverse: allarga la finestra, aggiungi sport o competizioni, oppure scegli meno selezioni.`
+        : custom ? `Nessuna schedina con quota vicina a ${num2(st.target)}: prova un’altra quota${st.n === 'auto' ? '' : ' o un altro numero di selezioni'}.`
+          : 'Nessuna combinazione nella fascia di quota scelta: prova un’altra quota o un altro numero di selezioni.'),
+    custom && slips.length ? h('p', { class: 'vw-tm-note' }, 'Schedine create su tua richiesta: non entrano nella Verifica (lì contano solo le schedine del giorno).') : null,
     h('p', { class: 'vw-tm-note' }, 'Una selezione per partita, solo mercati verificati sulle partite passate (o con la quota di riferimento del mercato). La probabilità della schedina è il prodotto delle probabilità: più selezioni = meno probabilità. Scrivi le quote del tuo sito: conviene solo se la quota totale supera la quota minima. Nessuna schedina è sicura.'));
 }
 

@@ -607,6 +607,22 @@ with sync_playwright() as pw:
     import re as _re
     mins = [float(_re.search(r'quota minima (\d+,\d+)', x).group(1).replace(',', '.')) for x in heads]
     check('schedine: quota obiettivo 2–3 rispettata', mins and all(2 <= m <= 3.0 for m in mins), heads)
+    # Quota a scelta: menu con la quota, l'algoritmo trova la schedina migliore vicina a quella; non entra nella Verifica
+    p.tap('.sl-opts >> text=Quota a scelta'); p.wait_for_selector('.sl-target select')
+    def custom_mins():
+        hs = [p.inner_text(f'.sl-card:not(.daily) .sl-head >> nth={i}') for i in range(p.locator('.sl-card:not(.daily) .sl-head').count())]
+        return [float(_re.search(r'quota minima (\d+,\d+)', x).group(1).replace(',', '.')) for x in hs]
+    check('quota a scelta: parte da 4 in automatico', p.input_value('.sl-target select') == '4' and p.get_attribute('.sl-opts >> text=Automatico', 'aria-pressed') == 'true')
+    p.select_option('.sl-target select', '3'); p.wait_for_timeout(150)
+    m3 = custom_mins()
+    check('quota a scelta 3: schedine con quota minima tra 2,76 e 3,24', m3 and all(2.76 <= m <= 3.24 for m in m3) and 'non entrano nella Verifica' in p.inner_text('body'), m3)
+    p.select_option('.sl-target select', '1.5'); p.wait_for_timeout(150)
+    m15 = custom_mins()
+    check('quota a scelta 1,50', m15 and all(1.38 <= m <= 1.62 for m in m15), m15)
+    p.select_option('.sl-target select', '20'); p.wait_for_timeout(150)
+    check('quota a scelta impossibile: messaggio chiaro', p.locator('.sl-card:not(.daily)').count() > 0 or p.is_visible('text=Nessuna schedina con quota vicina a 20,00'))
+    p.screenshot(path='/tmp/sl-custom.png', full_page=True)
+    p.tap('.sl-opts >> text=Quota 2–3'); p.tap('.sl-opts >> button.vw-chip:text-is("2")'); p.wait_for_timeout(150)
     card = '.sl-card:not(.daily) >> nth=0'
     for j in range(p.locator(f'{card} >> .sl-odds').count()):
         p.fill(f'{card} >> .sl-odds >> nth={j}', '1,70')

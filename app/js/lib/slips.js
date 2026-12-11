@@ -139,3 +139,26 @@ export function propose(pool, { n = 3, mode = 'safe', lo = 2, hi = 3, count = 3,
   }
   return out;
 }
+
+// "Quota a scelta": la schedina migliore con quota minima vicina a quella chiesta (±8%), con le stesse regole delle altre
+// (una selezione per partita, selezione più debole più forte possibile). n = numero di selezioni; null = lo sceglie
+// l'algoritmo: per ogni numero da 2 a 5 la migliore, poi la più probabile (a parità, quella con meno selezioni).
+export const TARGET_TOL = 0.08;
+export function proposeAt(pool, { target, n = null, count = 3, ...rest } = {}) {
+  const lo = target * (1 - TARGET_TOL), hi = target * (1 + TARGET_TOL);
+  if (n) return propose(pool, { ...rest, n, mode: 'target', lo, hi, count });
+  let left = pool;
+  const out = [];
+  for (let k = 0; k < count; k++) {
+    let best = null;
+    for (let m = 2; m <= 5; m++) {
+      const s = propose(left, { ...rest, n: m, mode: 'target', lo, hi, count: 1 })[0];
+      if (s && (!best || s.p > best.p + 1e-12)) best = s;
+    }
+    if (!best) break;
+    out.push(best);
+    const used = new Set(best.legs.map(legId));
+    left = left.filter((x) => !used.has(legId(x)));
+  }
+  return out;
+}
