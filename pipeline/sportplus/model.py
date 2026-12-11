@@ -173,7 +173,7 @@ def hit_rate(vals: list[float], line: float, n: int | None = None):
         return None
     return sum(1 for v in xs if v > line) / len(xs)
 
-UNDER_STAR = {'p_with_dk': 0.55, 'ev_with_dk': 0.04, 'p_without_dk': 0.60, 'l10': 0.60, 'season': 0.55, 'dvp_rank': 18}
+UNDER_STAR = {'p_with_dk': 0.55, 'ev_with_dk': 0.04, 'l10': 0.60, 'season': 0.55, 'dvp_rank': 18}
 
 
 def under_star_fails(c: dict) -> list[str]:
@@ -189,8 +189,9 @@ def under_star_fails(c: dict) -> list[str]:
         e = ev(p, c.get('odds'))
         if e is None or e < UNDER_STAR['ev_with_dk']:
             f.append('valore atteso sotto +4%')
-    elif p < UNDER_STAR['p_without_dk']:
-        f.append('probabilità sotto 60% (senza linea DraftKings)')
+    else:
+        # l'Under è stato verificato solo sulle linee vere: su una linea stimata (es. Under 0,5 stoppate) niente ★
+        f.append('serve la linea DraftKings')
     if c.get('projection') is None or c['projection'] >= c['line']:
         f.append('proiezione non sotto la linea')
     if c.get('l10') is None or c['l10'] < UNDER_STAR['l10']:

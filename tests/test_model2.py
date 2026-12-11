@@ -70,8 +70,7 @@ class TestModel2(unittest.TestCase):
         self.assertIn('valore atteso sotto +4%', M.under_star_fails(dict(c, odds=1.70)))
         self.assertIn('la difesa avversaria concede molto al ruolo', M.under_star_fails(dict(c, dvpRank=25)))
         self.assertIn('giocatore in dubbio o fuori', M.under_star_fails(dict(c, status='Questionable')))
-        self.assertEqual(M.under_star_fails(dict(c, hasDK=False, odds=None, pUnder=0.61)), [])
-        self.assertIn('probabilità sotto 60% (senza linea DraftKings)', M.under_star_fails(dict(c, hasDK=False, odds=None, pUnder=0.58)))
+        self.assertEqual(M.under_star_fails(dict(c, hasDK=False, odds=None, pUnder=0.7)), ['serve la linea DraftKings'])
 
 
 if __name__ == '__main__':
