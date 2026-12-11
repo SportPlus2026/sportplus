@@ -382,7 +382,8 @@ def write_firestore(days_out, verif, live=None):
         dref = base.collection('days').document(date)
         batch = db.batch(); n = 0
         for mid, b in boards.items():
-            batch.set(dref.collection('matches').document(mid), b); n += 1
+            # campo per campo: la formazione ufficiale scritta dal giro live (official) resta
+            batch.set(dref.collection('matches').document(mid), b, merge=list(b.keys())); n += 1
             if n % 400 == 0:
                 batch.commit(); batch = db.batch()
         batch.commit()

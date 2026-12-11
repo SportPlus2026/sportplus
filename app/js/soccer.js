@@ -266,6 +266,9 @@ const unavailable = (t) => h('div', { class: 'sp-card vw-msg' }, t || 'Dati non 
 const teamTitle = (T, sub) => h('div', { class: 'sc-tt' }, logo(T, 34), h('div', {}, h('b', {}, T.short || T.name), sub ? h('small', {}, sub) : null));
 const shortDate = (d) => new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(d + 'T12:00:00Z'));
 
+// giocatore fuori dalla formazione ufficiale (se è uscita)
+const benched = (b, pid) => !!(pid && b.official && !['home', 'away'].some((s) => (b.official[s]?.xi || []).some((x) => x.id === pid)));
+
 // ── Le 3 giocate della partita ──
 function topThree(ctx, f, b) {
   const t = b.top || [];
@@ -274,7 +277,8 @@ function topThree(ctx, f, b) {
     h('div', { class: 'sc-top-h' }, h('b', {}, 'Le 3 giocate'), h('small', {}, 'le più probabili di questa partita')),
     t.map((x, i) => h('div', { class: 'sc-top-row' },
       h('span', { class: 'n' }, String(i + 1)),
-      h('div', { class: 'l' }, h('b', {}, x.label), h('small', {}, `probabilità ${pct(x.p)} · quota minima ${odds(x.minOdds)}`)),
+      h('div', { class: 'l' }, h('b', {}, x.label), h('small', {}, `probabilità ${pct(x.p)} · quota minima ${odds(x.minOdds)}`),
+        benched(b, x.playerId) ? h('span', { class: 'vw-tag sc-bench' }, 'in panchina: meglio non giocarla') : null),
       h('button', { class: 'sp-btn sm over', onclick: () => ctx.openBetSheet({ leg: soccerLeg(f, { ...x, scope: x.kind === 'stat' ? 'total' : null }), prob: x.p }) }, 'Gioca'))),
     note('Tra tiri, tiri in porta, falli, cartellini e giocatori: stesse probabilità calibrate dei consigliati. Conviene solo se il tuo sito paga più della quota minima.'));
 }
@@ -363,7 +367,7 @@ function pitchCard(f, side, lu, goPlayer) {
   const k = kit(T.color, T.alt);
   const pos = layout(lu.f, lu.xi);
   return h('section', { class: 'sp-card pl-sec sc-team-sec' },
-    teamTitle(T, `${lu.f ? 'modulo ' + lu.f + ' · ' : ''}ultima partita ${shortDate(lu.date)}${lu.opp ? ' contro ' + lu.opp : ''}`),
+    teamTitle(T, lu.official ? `${lu.f ? 'modulo ' + lu.f + ' · ' : ''}formazione ufficiale` : `${lu.f ? 'modulo ' + lu.f + ' · ' : ''}ultima partita ${shortDate(lu.date)}${lu.opp ? ' contro ' + lu.opp : ''}`),
     h('div', { class: 'sc-pitch', role: 'group', 'aria-label': `Formazione ${T.short || T.name}${lu.f ? ' ' + lu.f : ''}` },
       h('i', { class: 'half' }), h('i', { class: 'circle' }), h('i', { class: 'box top' }), h('i', { class: 'box bot' }),
       pos.map((p) => {
@@ -374,12 +378,30 @@ function pitchCard(f, side, lu, goPlayer) {
       })));
 }
 
+// formazione ufficiale (letta da ESPN poco prima del calcio d'inizio) con le foto già note dei giocatori
+export function officialLineups(b) {
+  if (!b.official) return null;
+  const ph = new Map();
+  for (const s of ['home', 'away']) {
+    for (const x of b.lineups?.[s]?.xi || []) if (x.ph) ph.set(x.id, x.ph);
+    for (const x of [...(b.players?.[s] || []), ...(b.others?.[s] || [])]) if (x.ph) ph.set(x.id, x.ph);
+  }
+  const out = {};
+  for (const s of ['home', 'away']) {
+    const o = b.official[s];
+    out[s] = o ? { f: o.f, official: true, xi: o.xi.map((x) => (ph.has(x.id) ? { ...x, ph: ph.get(x.id) } : x)) } : null;
+  }
+  return out;
+}
+
 function formazioni(ctx, f, b, goPlayer) {
-  const L = b.lineups;
+  const off = officialLineups(b);
+  const L = off || b.lineups;
   if (!L || (!L.home && !L.away)) return unavailable(L ? 'Formazione non disponibile: ESPN non ha pubblicato lo schieramento delle ultime partite di queste squadre.' : null);
   const credits = ['home', 'away'].flatMap((s) => (L[s]?.xi || []).filter((p) => p.ph && PHOTO_OK.test(p.ph.u || '')).map((p) => p));
   return [
-    note('Schieramento titolare dell’ultima partita di ogni squadra (la formazione di questa partita si conosce solo poco prima del fischio d’inizio). Maglie nei colori della squadra. Tocca un giocatore per le sue statistiche.'),
+    note(off ? 'Formazioni ufficiali di questa partita. Maglie nei colori della squadra. Tocca un giocatore per le sue statistiche.'
+      : 'Schieramento titolare dell’ultima partita di ogni squadra: la formazione ufficiale compare qui da sola appena esce (di solito un’ora prima). Maglie nei colori della squadra. Tocca un giocatore per le sue statistiche.'),
     ...['home', 'away'].map((s) => L[s] ? pitchCard(f, s, L[s], goPlayer) : h('div', { class: 'sp-card vw-msg' }, `${f[s].short || f[s].name}: formazione non disponibile.`)),
     credits.length ? h('details', { class: 'sc-credits' }, h('summary', {}, `Foto: Wikimedia Commons, licenze libere (${credits.length})`),
       credits.map((p) => h('div', {}, `${p.n}: ${p.ph.a} · ${p.ph.l}`, p.ph.p && /^https:\/\/commons\.wikimedia\.org\//.test(p.ph.p) ? [' · ', h('a', { href: p.ph.p, target: '_blank', rel: 'noopener' }, 'fonte')] : null))) : null];
@@ -448,6 +470,7 @@ const PLAYER_MARKETS = [['sot', 1, 'In porta'], ['sh', 2, '2+ tiri'], ['g', 1, '
 const FORM_TILES = [['sh', 'Tiri'], ['sot', 'In porta'], ['fo', 'Falli fatti'], ['fs', 'Falli subiti'], ['yc', 'Gialli']];
 function giocatori(ctx, f, b, pre = true) {
   const v = ctx.state.splayerVenue || 'all';
+  const offIds = b.official ? new Set(['home', 'away'].flatMap((s) => (b.official[s]?.xi || []).map((x) => x.id))) : null;
   const team = (side) => {
     const T = f[side];
     const k = kit(T.color, T.alt);
@@ -458,7 +481,8 @@ function giocatori(ctx, f, b, pre = true) {
         return h('div', { class: 'sc-player', 'data-id': p.id },
           h('div', { class: 'sc-ph' }, playerFace({ ...p, no: '' }, k, 36),
             h('div', { class: 'nm' }, p.name, h('small', { class: 'sc-pmeta' }, `${p.pos ? p.pos + ' · ' : ''}titolare ${p.starts} · ~${p.mins}'`),
-              p.other ? h('span', { class: 'vw-tag sc-other' }, 'titolare nell’ultima partita') : null)),
+              p.other ? h('span', { class: 'vw-tag sc-other' }, 'titolare nell’ultima partita') : null,
+              offIds ? (offIds.has(p.id) ? h('span', { class: 'vw-tag sc-in' }, 'titolare ufficiale') : h('span', { class: 'vw-tag sc-bench' }, 'in panchina')) : null)),
           fo?.n ? h('div', { class: 'sc-form' }, FORM_TILES.map(([s, l]) => h('div', {}, h('small', {}, l), h('b', {}, num(fo[s])),
             h('span', {}, fo[s + '90'] != null ? `${num(fo[s + '90'])} /90'` : '')))) : p.form ? note('Nessuna presenza con statistiche in questo gruppo.') : null,
           fo?.n ? note(`${fo.n === 1 ? '1 presenza' : fo.n + ' presenze'} · ${num(fo.min, 0)}' di media`) : null,

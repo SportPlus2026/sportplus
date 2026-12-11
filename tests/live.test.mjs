@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { enc, dec, encFields, decFields, accessToken } from '../live/src/google.js';
-import { needLive, needSoccer, needTennis, check, datesFor } from '../live/src/index.js';
+import { needLive, needSoccer, needTennis, needLineups, check, datesFor } from '../live/src/index.js';
 
 const day = JSON.parse(readFileSync(new URL('./fixtures/nba/board_day.json', import.meta.url)));
 // partite dell'8/12: 401937079 alle 00:00 UTC del 9, 401937080 alle 02:30 UTC del 9
@@ -106,4 +106,13 @@ test('tennis: da 90 minuti dopo l’orario previsto, una volta all’ora, fino a
   assert.deepEqual(needTennis(live, { settled: { t1: 5 } }, at('2026-12-06T13:05:00Z')), ['tennis t1 da chiudere']);
   assert.deepEqual(needTennis(live, { settled: { t1: 6 } }, at('2026-12-06T13:05:00Z')), []);
   assert.deepEqual(needTennis(live, null, at('2026-12-07T03:00:00Z')), []);                        // oltre 16 ore
+});
+
+test('orologio: formazioni ufficiali tra 55 e 25 minuti prima, una volta lette basta', () => {
+  const live = { fixtures: { a: { t: '2026-12-06T14:00Z', lg: 'ita.1' } } };
+  const at = (s) => new Date(s);
+  assert.deepEqual(needLineups(live, null, at('2026-12-06T13:20:00Z')), ['calcio a formazioni']);
+  assert.deepEqual(needLineups(live, null, at('2026-12-06T12:50:00Z')), []);
+  assert.deepEqual(needLineups(live, null, at('2026-12-06T13:45:00Z')), []);
+  assert.deepEqual(needLineups(live, { lineups: { a: true } }, at('2026-12-06T13:20:00Z')), []);
 });

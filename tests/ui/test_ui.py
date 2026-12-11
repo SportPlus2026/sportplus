@@ -483,6 +483,8 @@ with sync_playwright() as pw:
     check('calcio formazioni: volti (foto libere, poi ESPN) e maglie con numero', p.locator('.sc-pitch .sc-face.ph').count() == 3 and p.locator('.sc-pitch .sc-face.espn').count() == 1
           and p.locator('.sc-pitch .sc-shirt').count() == 19 and not any('/205653.png' in u for u in espn_faces)
           and p.is_visible('text=Foto: Wikimedia Commons'), p.locator('.sc-pitch .sc-face.ph').count())
+    fo_txt = p.inner_text('.sc-body')
+    check('calcio formazioni: formazione ufficiale quando esce', 'formazione ufficiale' in fo_txt and 'Esordiente' in fo_txt and 'Formazioni ufficiali di questa partita' in fo_txt)
     p.screenshot(path='/tmp/sc-pitch.png', full_page=True)
     # tocco sul giocatore del campetto → sezione Giocatori, sul suo riquadro
     p.locator('.sc-pitch >> nth=0 >> .sc-pl[aria-label^="Mitja Ilenič"], .sc-pitch >> nth=0 >> .sc-pl').nth(0)
@@ -504,6 +506,9 @@ with sync_playwright() as pw:
     p.screenshot(path='/tmp/sc-players.png', full_page=True)
     check('calcio giocatori: probabili titolari con mercati', p.locator('.sc-player').count() >= 10 and p.is_visible('.sc-pm >> text=In porta'))
     import soccer_data as _SD
+    bch = p.locator(f'.sc-player[data-id="{_SD.BENCH["id"]}"]')
+    check('calcio giocatori: con la formazione ufficiale, panchinari e titolari segnati', bch.count() == 1 and 'in panchina' in bch.inner_text()
+          and p.locator('.sc-player .sc-in').count() >= 5)
     oth = p.locator(f'.sc-player[data-id="{_SD.OTHER["id"]}"]')
     check('calcio giocatori: titolare dell’ultima partita fuori dai probabili, con statistiche', p.is_visible('text=Altri titolari dell’ultima partita')
           and oth.count() == 1 and 'titolare nell’ultima partita' in oth.inner_text() and oth.locator('.sc-form').count() == 1)

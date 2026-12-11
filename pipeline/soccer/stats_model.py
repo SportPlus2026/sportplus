@@ -15,6 +15,8 @@ STATS = {'cor': 'Angoli', 'yc': 'Cartellini gialli', 'sh': 'Tiri', 'sot': 'Tiri 
 # con questi valori il modello batte la semplice media di lega in tutte e cinque le statistiche
 # (log-loss sulle linee comuni) ed è ben calibrato su cartellini, tiri, tiri in porta e falli;
 # sugli angoli il vantaggio è piccolo e le probabilità molto basse/alte vanno prese con cautela.
+# Provato (11 dic 2026, 21.358 partite): rendimento separato in casa / in trasferta per squadra → peggio
+# su tutte e cinque le statistiche (troppo rumore): si tiene il rendimento complessivo.
 STAT_PARAMS = {'half_life_days': 120.0, 'prior_games': 15.0, 'power': 0.6,
                # dispersione k della binomiale negativa (var = mu + mu²/k); 1e9 = Poisson
                'k_total': {'cor': 50.0, 'yc': 1e9, 'sh': 1e9, 'sot': 1e9, 'fo': 1e9},

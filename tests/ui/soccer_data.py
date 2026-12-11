@@ -8,6 +8,7 @@ from soccer.leagues import LEAGUES, AREA
 F = os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'soccer')
 load = lambda n: json.load(open(os.path.join(F, n)))
 OTHER = {}
+BENCH = {}
 PHOTO = {'u': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/t/test.png/120px-test.png', 'a': 'Mario Rossi', 'l': 'CC BY-SA 4.0',
          'p': 'https://commons.wikimedia.org/wiki/File:Test.png'}
 
@@ -52,6 +53,12 @@ def build(date):
     RS.enrich_boards([(fx, by_id)], hist, {'ita.1': hist}, by_team, {}, '2026-12-08T12:00Z', lambda pids, league_of: photos, fd,
                      {'77': {'name': 'Daniele Chiffi', 'n': 14, 'fo': 26.4, 'yc': 4.9, 'rc': 0.21, 'lg': {'ita.1': 14}},
                       '78': {'name': 'Marco Guida', 'n': 11, 'fo': 22.8, 'yc': 3.6, 'rc': 0.09, 'lg': {'ita.1': 11}}}, rates)
+    # formazione ufficiale (come la scrive il giro live): un probabile titolare finisce in panchina
+    import live_soccer as LSO
+    off = LSO.official_lineups(load('summary_ita1_401875017.json'))
+    BENCH['id'] = [x['id'] for x in b0['players']['home'] if x['role'] != 'POR'][1]
+    off['home']['xi'] = [x if x['id'] != BENCH['id'] else {'id': '999001', 'n': 'Giovane Esordiente', 'pos': x['pos'], 'no': '44', 'fp': x['fp']} for x in off['home']['xi']]
+    b0['official'] = off
     # selezioni per le schedine: orari spostati a domani pomeriggio (dentro la finestra dei test)
     pool = []
     for i, (f, b) in enumerate(boards):

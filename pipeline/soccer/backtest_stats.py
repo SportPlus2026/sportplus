@@ -47,7 +47,8 @@ def main():
     t0 = time.time()
     data = {lg: ms for lg, ms in load(a.data).items() if not is_cup(lg)}
     mean = lambda v: sum(v) / len(v) if v else float('nan')
-    for params in [{'half_life_days': 120, 'prior_games': 15, 'power': 0.7}, {'half_life_days': 120, 'prior_games': 15, 'power': 0.6}]:
+    variants = json.loads(os.environ['VARIANTS']) if os.environ.get('VARIANTS') else [{'half_life_days': 120, 'prior_games': 15, 'power': 0.6}]
+    for params in variants:
         rows = []
         for lg, ms in data.items():
             if sum(1 for m in ms if m.get('stats')) >= MIN_HISTORY + 50:

@@ -7,6 +7,9 @@ chiude le giocate aperte di quelle partite (stesse regole del lavoro giornaliero
 la notifica. Scrive in sports/soccer/meta/livestate:
   scores  → stato e risultato delle partite lette
   settled → 'done' (chiusa) oppure numero di tentativi falliti
+  lineups → partite di cui ha già letto la formazione ufficiale
+Tra 55 e 25 minuti prima del calcio d'inizio legge anche la formazione ufficiale (ESPN la pubblica di solito
+un'ora prima) e la aggiunge alla scheda della partita: campetto vero, titolari e panchinari segnati.
 Il risultato minuto per minuto, nell'app, arriva direttamente da ESPN sul telefono.
 """
 from __future__ import annotations
@@ -22,6 +25,41 @@ GIVE_UP_H = 10       # dopo 10 ore senza esito la si lascia al lavoro giornalier
 MAX_TRIES = 3
 OFF = ('STATUS_POSTPONED', 'STATUS_CANCELED', 'STATUS_ABANDONED', 'STATUS_SUSPENDED', 'STATUS_FORFEIT')
 LIVE_DOC, STATE_DOC = 'sports/soccer/meta/live', 'sports/soccer/meta/livestate'
+LINEUP_FROM, LINEUP_TO = 25, 55      # minuti prima del calcio d'inizio (uguale nell'orologio: live/src/index.js)
+ROME = __import__('zoneinfo').ZoneInfo('Europe/Rome')
+
+
+def lineups_due(fixtures: dict, done: dict, now: dt.datetime) -> dict:
+    """Partite di cui cercare la formazione ufficiale: calcio d'inizio tra 25 e 55 minuti, non ancora lette."""
+    out = {}
+    for mid, f in (fixtures or {}).items():
+        to_kick = (when(f['t']) - now).total_seconds() / 60
+        if LINEUP_FROM <= to_kick <= LINEUP_TO and not (done or {}).get(mid):
+            out[mid] = f
+    return out
+
+
+def official_lineups(sm: dict) -> dict | None:
+    """Formazioni ufficiali dal riepilogo ESPN: {lato: {'f': modulo, 'xi': [{id, n, pos, no, fp}]}} (tutte e due, 11 a testa)."""
+    lu = SP.lineups(sm or {})
+    if not lu or set(lu) != {'home', 'away'}:
+        return None
+    names = {(p.get('athlete') or {}).get('id'): (p.get('athlete') or {}).get('displayName') for r in sm.get('rosters') or [] for p in r.get('roster') or []}
+    return {s: {'f': v['f'], 'xi': [{'id': i, 'n': names.get(i) or '', 'pos': pos, 'no': no, 'fp': fp} for i, pos, no, fp in v['xi']]}
+            for s, v in lu.items()}
+
+
+def read_lineups(fixtures, done, store, get, now) -> list:
+    """Legge le formazioni ufficiali uscite e le scrive nella scheda della partita. Restituisce le partite aggiornate."""
+    got = []
+    for mid, f in lineups_due(fixtures, done, now).items():
+        off = official_lineups(get(f'{SP.SITE}/{f["lg"]}/summary?event={mid}'))
+        if not off:
+            continue
+        day = when(f['t']).astimezone(ROME).date().isoformat()
+        store.set_merge(f'sports/soccer/days/{day}/matches/{mid}', {'official': off, 'officialAt': now.isoformat()})
+        got.append(mid)
+    return got
 
 
 def when(iso: str) -> dt.datetime:
@@ -55,6 +93,12 @@ def run(now, store, get, notify) -> dict:
     settled = dict(st.get('settled') or {})
     todo = due(live.get('fixtures'), settled, now)
     out = {'due': len(todo), 'finals': [], 'scores': 0}
+    lu_done = dict(st.get('lineups') or {})
+    new_lu = read_lineups(live.get('fixtures'), lu_done, store, get, now)
+    out['lineups'] = new_lu
+    if new_lu and not todo:
+        keep = set(live.get('fixtures') or {})
+        store.set(STATE_DOC, {**st, 'lineups': {k: v for k, v in {**lu_done, **{m: True for m in new_lu}}.items() if k in keep}, 'at': now})
     if not todo:
         return out
 
@@ -104,7 +148,8 @@ def run(now, store, get, notify) -> dict:
         keep = set(live.get('fixtures') or {})          # solo le partite ancora in elenco: il documento resta piccolo
         new_scores = {k: v for k, v in {**(st.get('scores') or {}), **scores}.items() if k in keep}
         new_settled = {k: v for k, v in {**settled, **upd_settled}.items() if k in keep}
-        store.set(STATE_DOC, {'scores': new_scores, 'settled': new_settled, 'at': now})
+        new_lu = {k: v for k, v in {**lu_done, **{m: True for m in out['lineups']}}.items() if k in keep}
+        store.set(STATE_DOC, {'scores': new_scores, 'settled': new_settled, 'lineups': new_lu, 'at': now})
         out['scores'] = len(scores)
     return out
 

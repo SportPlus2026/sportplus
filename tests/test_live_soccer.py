@@ -137,3 +137,28 @@ class LiveSoccer(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class OfficialLineups(unittest.TestCase):
+    """Formazione ufficiale tra 55 e 25 minuti prima del calcio d'inizio, scritta nella scheda della partita."""
+    def test_read_once(self):
+        st = setup()
+        calls = []
+        now = dt.datetime(2026, 12, 6, 13, 20, tzinfo=UTC)          # 40 minuti prima
+        out = LS.run(now, st, getter(scoreboard(), calls), lambda *a: None)
+        self.assertEqual(out['lineups'], [MID])
+        doc = st.docs[f'sports/soccer/days/2026-12-06/matches/{MID}']
+        self.assertEqual(doc['official']['home']['f'], '3-4-2-1'); self.assertEqual(len(doc['official']['away']['xi']), 11)
+        self.assertEqual(doc['official']['home']['xi'][0], {'id': '205653', 'n': 'Justin Bijlow', 'pos': 'G', 'no': '1', 'fp': '1'})
+        self.assertTrue(st.docs[LS.STATE_DOC]['lineups'][MID])
+        calls.clear()
+        self.assertEqual(LS.run(now + dt.timedelta(minutes=10), st, getter(scoreboard(), calls), lambda *a: None)['lineups'], [])
+        self.assertFalse(any('summary' in u for u in calls))           # già letta: non si richiede
+
+    def test_window(self):
+        f = {MID: {'t': KICK, 'lg': 'ita.1'}}
+        at = lambda m: dt.datetime(2026, 12, 6, 14, 0, tzinfo=UTC) - dt.timedelta(minutes=m)
+        self.assertEqual(list(LS.lineups_due(f, {}, at(40))), [MID])
+        self.assertEqual(LS.lineups_due(f, {}, at(70)), {}); self.assertEqual(LS.lineups_due(f, {}, at(10)), {})
+        self.assertEqual(LS.lineups_due(f, {MID: True}, at(40)), {})
+        self.assertIsNone(LS.official_lineups({'rosters': []}))

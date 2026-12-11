@@ -47,6 +47,18 @@ export function needSoccer(live, state, now) {
   return reasons;
 }
 
+// Calcio: formazione ufficiale tra 55 e 25 minuti prima del calcio d'inizio, finché non è stata letta (pipeline/live_soccer.py)
+const LINEUP_FROM = 25, LINEUP_TO = 55;
+export function needLineups(live, state, now) {
+  const reasons = [];
+  for (const [id, f] of Object.entries(live?.fixtures || {})) {
+    if (state?.lineups?.[id]) continue;
+    const toKick = (new Date(f.t) - now) / 60e3;
+    if (toKick >= LINEUP_FROM && toKick <= LINEUP_TO) reasons.push(`calcio ${id} formazioni`);
+  }
+  return reasons;
+}
+
 // Tennis: orari indicativi; da 90 minuti dopo l'orario previsto a 16 ore dopo, una volta all'ora (pipeline/live_tennis.py)
 const TENNIS_DUE_MIN = 90, TENNIS_GIVE_UP_H = 16, TENNIS_TRIES = 6;
 export function needTennis(live, state, now) {
@@ -75,7 +87,10 @@ export async function check(env, now = new Date(), { dispatch = true, fetchFn = 
   try {
     const live = (await db.get('sports/soccer/meta/live'))?.data;
     soccer = Object.keys(live?.fixtures || {}).length;
-    if (live) reasons.push(...needSoccer(live, (await db.get('sports/soccer/meta/livestate'))?.data || null, now));
+    if (live) {
+      const lstate = (await db.get('sports/soccer/meta/livestate'))?.data || null;
+      reasons.push(...needSoccer(live, lstate, now), ...needLineups(live, lstate, now));
+    }
   } catch (e) { console.log('calcio', e.message); soccer = 'errore: ' + e.message; }
   let tennis = 'non letto';
   try {
