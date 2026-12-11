@@ -491,7 +491,7 @@ with sync_playwright() as pw:
     p.tap('.sc-tabs [data-k=form]'); p.wait_for_selector('.sc-pitch')
     gk = next(x['n'] for x in sdocs[f'sports/soccer/days/2026-12-08/matches/{sfx[0]["id"]}']['lineups']['home']['xi'] if x['pos'] == 'G')
     p.locator(f'.sc-pitch >> nth=0 >> .sc-pl[aria-label^="{gk}"]').click()
-    p.wait_for_selector('text=statistiche non disponibili')
+    p.wait_for_selector('text=per i portieri non ci sono statistiche')
     check('calcio campetto: portiere → avviso, si resta sul campetto', p.locator('.sc-pitch').count() == 2)
     # Arbitro
     p.tap('.sc-tabs [data-k=arbitro]'); p.wait_for_selector('.sc-ref')
@@ -500,6 +500,10 @@ with sync_playwright() as pw:
     p.tap('.sc-tabs [data-k=gioc]'); p.wait_for_selector('.sc-player')
     p.screenshot(path='/tmp/sc-players.png', full_page=True)
     check('calcio giocatori: probabili titolari con mercati', p.locator('.sc-player').count() >= 10 and p.is_visible('.sc-pm >> text=In porta'))
+    import soccer_data as _SD
+    oth = p.locator(f'.sc-player[data-id="{_SD.OTHER["id"]}"]')
+    check('calcio giocatori: titolare dell’ultima partita fuori dai probabili, con statistiche', p.is_visible('text=Altri titolari dell’ultima partita')
+          and oth.count() == 1 and 'titolare nell’ultima partita' in oth.inner_text() and oth.locator('.sc-form').count() == 1)
     pf = p.inner_text('.sc-player >> nth=0')
     check('calcio giocatori: medie tiri, in porta, falli fatti e subiti', all(x in pf for x in ('TIRI', 'IN PORTA', 'FALLI FATTI', 'FALLI SUBITI')) or all(x in pf.upper() for x in ('TIRI', 'IN PORTA', 'FALLI FATTI', 'FALLI SUBITI')), pf[:300])
     p.tap('.sc-plast >> nth=0 >> summary')

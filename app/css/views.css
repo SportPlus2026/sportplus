@@ -380,3 +380,6 @@ button.ak-item { cursor: pointer; } button.ak-item:active { border-color: rgba(0
 .sc-pl { background: none; border: 0; padding: 0; cursor: pointer; color: inherit; }
 @keyframes sp-hl { 0%, 60% { box-shadow: 0 0 0 2px var(--brand-hi), 0 0 24px rgba(0,229,255,0.45); background: rgba(0,229,255,0.08); } 100% { box-shadow: none; } }
 .sc-player.hl, .vw-prop.hl { animation: sp-hl 2.2s ease-out; border-radius: 14px; }
+.sc-others-h { display: flex; flex-direction: column; gap: 2px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.14); }
+.sc-others-h b { font-size: 13.5px; color: var(--text-hi); } .sc-others-h small { font-size: 11px; color: var(--muted); }
+.sc-other { display: inline-block; margin-top: 3px; font-size: 10px; color: var(--warn, #FFB86B); background: rgba(255,184,107,0.12); }

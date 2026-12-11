@@ -190,8 +190,8 @@ export function renderSoccerMatch(box, ctx) {
         } }, l)));
     // dal campetto alle statistiche del giocatore (sezione Giocatori, più in basso)
     function goPlayer(pid, name) {
-      const has = ['home', 'away'].some((s) => (b.players[s] || []).some((p) => p.id === pid && p.role !== 'POR'));
-      if (!has) { toast(`${name}: statistiche non disponibili (portiere o fuori dai probabili titolari).`); return; }
+      const has = ['home', 'away'].some((s) => [...(b.players[s] || []), ...(b.others?.[s] || [])].some((p) => p.id === pid && p.role !== 'POR'));
+      if (!has) { toast(`${name}: ${['home', 'away'].some((s) => (b.lineups?.[s]?.xi || []).some((x) => x.id === pid && x.pos === 'G')) ? 'per i portieri non ci sono statistiche di tiri e falli' : 'statistiche non disponibili (nessuna presenza con dati nell’archivio)'}.`); return; }
       tabs.querySelector('[data-k="gioc"]').click();
       const el = bodyEl.querySelector(`.sc-player[data-id="${CSS.escape(pid)}"]`);
       if (!el) return;
@@ -438,12 +438,13 @@ function giocatori(ctx, f, b, pre = true) {
     const T = f[side];
     const k = kit(T.color, T.alt);
     const ps = (b.players[side] || []).filter((p) => p.role !== 'POR');
-    return h('section', { class: 'sp-card pl-sec sc-team-sec' }, teamTitle(T, 'probabili titolari'),
-      ps.length ? ps.map((p) => {
+    const others = (b.others?.[side] || []).filter((p) => p.role !== 'POR');
+    const card = (p) => {
         const fo = p.form?.[v];
         return h('div', { class: 'sc-player', 'data-id': p.id },
           h('div', { class: 'sc-ph' }, playerFace({ ...p, no: '' }, k, 36),
-            h('div', { class: 'nm' }, p.name, h('small', { class: 'sc-pmeta' }, `${p.pos ? p.pos + ' · ' : ''}titolare ${p.starts} · ~${p.mins}'`))),
+            h('div', { class: 'nm' }, p.name, h('small', { class: 'sc-pmeta' }, `${p.pos ? p.pos + ' · ' : ''}titolare ${p.starts} · ~${p.mins}'`),
+              p.other ? h('span', { class: 'vw-tag sc-other' }, 'titolare nell’ultima partita') : null)),
           fo?.n ? h('div', { class: 'sc-form' }, FORM_TILES.map(([s, l]) => h('div', {}, h('small', {}, l), h('b', {}, num(fo[s])),
             h('span', {}, fo[s + '90'] != null ? `${num(fo[s + '90'])} /90'` : '')))) : p.form ? note('Nessuna presenza con statistiche in questo gruppo.') : null,
           fo?.n ? note(`${fo.n === 1 ? '1 presenza' : fo.n + ' presenze'} · ${num(fo.min, 0)}' di media`) : null,
@@ -455,9 +456,13 @@ function giocatori(ctx, f, b, pre = true) {
             const pr = p.p?.[`${s}_${n}`] ?? playerProb(p.exp[s], s, n);
             return betCell(ctx, f, { kind: 'player', key: s, side: 'over', line: n, playerId: p.id, p: pr, label: `${p.name}: ${label.toLowerCase()}` }, label);
           })) : null);
-      }) : h('div', { class: 'sub' }, 'Formazione non ricavabile dalle ultime partite.'));
+    };
+    return h('section', { class: 'sp-card pl-sec sc-team-sec' }, teamTitle(T, 'probabili titolari'),
+      ps.length ? ps.map(card) : h('div', { class: 'sub' }, 'Formazione non ricavabile dalle ultime partite.'),
+      others.length ? [h('div', { class: 'sc-others-h' }, h('b', {}, 'Altri titolari dell’ultima partita'),
+        h('small', {}, 'partiti titolari meno di 3 volte nelle ultime 5 (rientri, rotazioni, nuovi arrivi): non entrano nei consigliati')), others.map(card)] : null);
   };
-  const hasForm = ['home', 'away'].some((s) => (b.players[s] || []).some((p) => p.form));
+  const hasForm = ['home', 'away'].some((s) => [...(b.players[s] || []), ...(b.others?.[s] || [])].some((p) => p.form));
   return [
     hasForm ? h('div', { class: 'vw-row' }, VENUES.map(([k, l]) => h('button', { class: 'vw-chip sq', 'aria-pressed': String(v === k),
       onclick: (e) => { ctx.state.splayerVenue = k; const sec = e.target.closest('.sc-body'); if (sec) keepScroll(sec, () => fill(sec, giocatori(ctx, f, b, pre))); } }, l))) : null,
@@ -482,7 +487,7 @@ export function renderSoccerPlayers(box, ctx) {
         boards = (await Promise.all(ms.map((m) => loadSoccerMatch(ctx.state.sdate, m.id).catch(() => null)))).filter(Boolean);
       }
       const found = [];
-      for (const b of boards) for (const side of ['home', 'away']) for (const p of b.players?.[side] || []) if (p.role !== 'POR' && fold(p.name).includes(qq)) found.push([b, side, p]);
+      for (const b of boards) for (const side of ['home', 'away']) for (const p of [...(b.players?.[side] || []), ...(b.others?.[side] || [])]) if (p.role !== 'POR' && fold(p.name).includes(qq)) found.push([b, side, p]);
       fill(list, found.length ? found.slice(0, 20).map(([b, side, p]) => h('div', { class: 'sp-card sc-player', style: { padding: '12px' } },
         h('div', { class: 'nm' }, p.name, h('small', {}, ` · ${b.fixture[side].short || b.fixture[side].name} · ${b.fixture.home.short} – ${b.fixture.away.short} ${time(b.fixture.date)}`)),
         h('div', { class: 'sc-pm' }, PLAYER_MARKETS.map(([s, n, label]) => {

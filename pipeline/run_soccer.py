@@ -390,7 +390,7 @@ def write_firestore(days_out, verif, live=None):
         base.collection('meta').document('live').set(live)
 
 
-def enrich_boards(extras, allm, by_lg, by_team, tl, now_iso, photos_fn, fd, ref_stats):
+def enrich_boards(extras, allm, by_lg, by_team, tl, now_iso, photos_fn, fd, ref_stats, rates=None):
     """Aggiunge a ogni scheda partita: medie di squadra fatte/concesse (totale, casa, trasferta), medie dei giocatori,
     ultima formazione con i volti, le 3 giocate della partita, arbitro e sue medie."""
     lg_avg, ref_avg, lus, ref_lists = {}, {}, {}, {}
@@ -428,6 +428,17 @@ def enrich_boards(extras, allm, by_lg, by_team, tl, now_iso, photos_fn, fd, ref_
                     if pl['id'] in photos:
                         pl['ph'] = photos[pl['id']]
             b['lineups'] = {s: IN.lineup_view(*lus[f[s]['id']], photos) if lus[f[s]['id']][0] else None for s in ('home', 'away')}
+            # titolari del campetto che non sono tra i probabili: anche loro con le statistiche (fuori dai consigliati)
+            b['others'] = {}
+            for s in ('home', 'away'):
+                lu = b['lineups'][s]
+                rows = SB.other_starters(f[s]['id'], by_team.get(f[s]['id'], []), [x['id'] for x in lu['xi']] if lu else [],
+                                         {p['id'] for p in b['players'].get(s, [])}, rates) if (lu and rates) else []
+                for pl in rows:
+                    pl['form'] = IN.player_form(pidx.get(pl['id'], []), now_iso)
+                    if pl['id'] in photos:
+                        pl['ph'] = photos[pl['id']]
+                b['others'][s] = rows
             b['top'] = IN.top_picks(SB.candidate_picks(f, b)) if f['state'] == 'pre' else []
             b['ref'] = RF.referee_view(f, fd.get(f['league'], []), ref_stats, ref_avg.get(f['league']) or ref_avg.get(lg)) if fd.get(f['league']) else None
             b['refCovered'] = f['league'] in RF.COMPS
@@ -501,7 +512,7 @@ def main():
         print(f'{d}: {len(fx)} partite in {len(leagues)} competizioni, {len(picks)} consigliati, '
               f'{sum(1 for f in fx if (f.get("odds") or {}).get("home"))} con quote', flush=True)
     # dettagli delle schede (dopo i consigliati: non cambiano nulla di quello che c'era)
-    enrich_boards(extras, allm, by_lg, by_team, tl, now_iso, lambda pids, league_of: player_photos(store, today, pids, league_of), fd, ref_stats)
+    enrich_boards(extras, allm, by_lg, by_team, tl, now_iso, lambda pids, league_of: player_photos(store, today, pids, league_of), fd, ref_stats, rates)
     cov = [b for _, bs in extras for b in bs.values() if b.get('refCovered')]
     got = [b for b in cov if b.get('ref')]
     print(f'arbitri nelle schede: {len(got)} partite su {len(cov)} delle competizioni coperte'

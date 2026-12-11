@@ -7,6 +7,7 @@ from soccer.leagues import LEAGUES, AREA
 
 F = os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'soccer')
 load = lambda n: json.load(open(os.path.join(F, n)))
+OTHER = {}
 PHOTO = {'u': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/t/test.png/120px-test.png', 'a': 'Mario Rossi', 'l': 'CC BY-SA 4.0',
          'p': 'https://commons.wikimedia.org/wiki/File:Test.png'}
 
@@ -44,9 +45,13 @@ def build(date):
     fd = {'ita.1': [{'utcDate': fx[0]['date'].replace('Z', ':00Z'), 'status': 'TIMED', 'homeTeam': {'name': 'Genoa CFC', 'shortName': 'Genoa', 'tla': 'GEN'},
                      'awayTeam': {'name': 'Torino FC', 'shortName': 'Torino', 'tla': 'TOR'}, 'referees': [{'id': 77, 'name': 'Daniele Chiffi', 'type': 'REFEREE', 'nationality': 'Italy'}]}]}
     by_id = {f['id']: docs[f'sports/soccer/days/{date}/matches/{f["id"]}'] for f in fx}
+    # un titolare dell'ultima partita fuori dai probabili (come chi rientra da un infortunio): finisce tra gli "altri titolari"
+    b0 = by_id[fx[0]['id']]
+    OTHER['id'] = next(x for x in reversed(b0['players']['home']) if x['role'] != 'POR')['id']
+    b0['players']['home'] = [x for x in b0['players']['home'] if x['id'] != OTHER['id']]
     RS.enrich_boards([(fx, by_id)], hist, {'ita.1': hist}, by_team, {}, '2026-12-08T12:00Z', lambda pids, league_of: photos, fd,
                      {'77': {'name': 'Daniele Chiffi', 'n': 14, 'fo': 26.4, 'yc': 4.9, 'rc': 0.21, 'lg': {'ita.1': 14}},
-                      '78': {'name': 'Marco Guida', 'n': 11, 'fo': 22.8, 'yc': 3.6, 'rc': 0.09, 'lg': {'ita.1': 11}}})
+                      '78': {'name': 'Marco Guida', 'n': 11, 'fo': 22.8, 'yc': 3.6, 'rc': 0.09, 'lg': {'ita.1': 11}}}, rates)
     # selezioni per le schedine: orari spostati a domani pomeriggio (dentro la finestra dei test)
     pool = []
     for i, (f, b) in enumerate(boards):

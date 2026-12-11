@@ -64,20 +64,44 @@ def probable_lineup(team_id, recent_matches, n_last=5):
     return [(pid, names[pid][0], names[pid][1], starts[pid], len(ms)) for pid in keep]
 
 
+def player_row(pid, name, pos, st, of, rates: PM.PlayerRates):
+    """Riga di un giocatore (valori attesi e probabilità se parte titolare), None se non ha minuti in archivio."""
+    x = rates.p.get(pid) or {}
+    if x.get('min', 0) <= 0:
+        return None
+    exp = {s: r4(rates.expected(pid, s)) for s in PM.PSTATS}
+    # probabilità già calibrate per le linee più giocate (le altre l'app le calcola dal valore atteso)
+    pc = {k.replace('>=', '_'): r4(PM.calibrated(k, PM.p_at_least(exp[k.split('>=')[0]], int(k.split('>=')[1])))) for k in PM.CALIBRATION}
+    return {'id': pid, 'name': name, 'pos': pos, 'role': x.get('role') or PM.role(pos), 'starts': f'{st}/{of}',
+            'mins': round(rates.expected_minutes(pid)), 'exp': exp, 'p': pc}
+
+
 def players_board(fixture, rates: PM.PlayerRates, recent_matches):
     out = {}
     for side in ('home', 'away'):
-        rows = []
-        for pid, name, pos, st, of in probable_lineup(fixture[side]['id'], recent_matches):
-            x = rates.p.get(pid) or {}
-            if x.get('min', 0) <= 0:
-                continue
-            exp = {s: r4(rates.expected(pid, s)) for s in PM.PSTATS}
-            # probabilità già calibrate per le linee più giocate (le altre l'app le calcola dal valore atteso)
-            pc = {k.replace('>=', '_'): r4(PM.calibrated(k, PM.p_at_least(exp[k.split('>=')[0]], int(k.split('>=')[1])))) for k in PM.CALIBRATION}
-            rows.append({'id': pid, 'name': name, 'pos': pos, 'role': x.get('role') or PM.role(pos), 'starts': f'{st}/{of}',
-                         'mins': round(rates.expected_minutes(pid)), 'exp': exp, 'p': pc})
-        out[side] = rows
+        rows = [player_row(pid, name, pos, st, of, rates) for pid, name, pos, st, of in probable_lineup(fixture[side]['id'], recent_matches)]
+        out[side] = [r for r in rows if r]
+    return out
+
+
+def other_starters(team_id, recent_matches, lineup_ids, have_ids, rates: PM.PlayerRates, n_last=5):
+    """Titolari dell'ultima formazione che non sono tra i probabili titolari (meno di 3 partenze dalle ultime 5:
+    rientri, rotazioni, nuovi arrivi). Solo per le statistiche e le giocate a mano: non entrano nei consigliati."""
+    ms = [m for m in recent_matches if team_id in (m['home']['id'], m['away']['id'])][-n_last:]
+    starts, names = {}, {}
+    for m in ms:
+        side = 'home' if m['home']['id'] == team_id else 'away'
+        for p in m.get('players') or []:
+            if p[I['side']] == side:
+                names[p[I['id']]] = (p[I['name']], p[I['pos']])
+                starts[p[I['id']]] = starts.get(p[I['id']], 0) + (1 if p[I['start']] else 0)
+    out = []
+    for pid in lineup_ids:
+        if pid in have_ids or pid not in names:
+            continue
+        r = player_row(pid, names[pid][0], names[pid][1], starts.get(pid, 0), len(ms), rates)
+        if r and r['role'] != 'POR':
+            out.append(dict(r, other=True))
     return out
 
 

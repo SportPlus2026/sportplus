@@ -146,6 +146,24 @@ FD = [{'utcDate': '2026-12-13T19:45:00Z', 'status': 'TIMED', 'homeTeam': {'name'
        'awayTeam': {'name': 'SSC Napoli', 'shortName': 'Napoli', 'tla': 'NAP'}, 'referees': []}]
 
 
+class TestOtherStarters(unittest.TestCase):
+    def test_others(self):
+        """Titolari del campetto fuori dai probabili: con statistiche, mai i portieri, mai chi è già tra i probabili."""
+        rates = PM.PlayerRates()
+        for m in (M1, M2):
+            rates.add(m)
+        rates.at(NOW)
+        tid = M1['home']['id']
+        xi = [x[0] for x in M1['lu']['home']['xi']]
+        have = {xi[1], xi[2]}
+        rows = SB.other_starters(tid, [M2, M1], xi, have, rates)
+        ids = [r['id'] for r in rows]
+        self.assertNotIn(xi[0], ids)                       # portiere
+        self.assertFalse(have & set(ids))                  # già tra i probabili
+        self.assertTrue(rows and all(r['other'] and r['role'] != 'POR' and r['exp'] and r['starts'].endswith('/1') for r in rows))
+        self.assertEqual(SB.other_starters(tid, [M1], [], set(), rates), [])
+
+
 class TestPhotosByBirth(unittest.TestCase):
     def test_match(self):
         row = lambda q, f, d, l: {'p': {'value': q}, 'img': {'value': 'http://commons.wikimedia.org/wiki/Special:FilePath/' + f}, 'dob': {'value': d + 'T00:00:00Z'}, 'l': {'value': l}}
