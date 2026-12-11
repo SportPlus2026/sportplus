@@ -1,7 +1,7 @@
 // Calcio nell'app: giornata (per paese e competizione), scheda partita, giocatori, consigliati, verifica.
 import { doc, getDoc } from '../vendor/firebase.js';
 import { db } from './fb.js';
-import { h, fill } from './lib/dom.js';
+import { h, fill, toast } from './lib/dom.js';
 import { dateLabel, shiftDay } from './lib/dates.js';
 import { pOverStat, playerProb, minOdds, statLines } from './lib/soccercalc.js';
 import { fetchLive, applyLive, liveLeagues } from './lib/soccerlive.js';
@@ -177,7 +177,7 @@ export function renderSoccerMatch(box, ctx) {
         b.modelScope && b.goals.src === 'modello' ? h('span', { class: 'vw-tag', style: { color: 'var(--muted)', background: 'rgba(255,255,255,0.06)' } }, `stime: ${b.modelScope === 'tutte le competizioni' ? 'tutte le competizioni' : 'campionato'}`) : null));
     const pre = f.state === 'pre';
     const closed = () => h('div', { class: 'sp-card vw-msg' }, f.state === 'in' ? 'Partita in corso: i mercati pre-partita non sono più giocabili.' : 'Partita finita.');
-    const section = (k) => (k === 'squadre' ? squadre(ctx, f, b) : k === 'form' ? formazioni(ctx, f, b) : k === 'arbitro' ? arbitro(f, b, ctx)
+    const section = (k) => (k === 'squadre' ? squadre(ctx, f, b) : k === 'form' ? formazioni(ctx, f, b, goPlayer) : k === 'arbitro' ? arbitro(f, b, ctx)
       : k === 'gioc' ? giocatori(ctx, f, b, pre) : !pre ? closed()
       : k === 'esito' ? esito(ctx, f, b) : k === 'gol' ? gol(ctx, f, b) : statistiche(ctx, f, b));
     const bodyEl = h('div', { class: 'sc-body' }, section(sec));
@@ -188,6 +188,16 @@ export function renderSoccerMatch(box, ctx) {
           for (const t of tabs.children) { const on = t.dataset.k === k; t.setAttribute('aria-pressed', String(on)); t.setAttribute('aria-selected', String(on)); }
           keepScroll(bodyEl, () => fill(bodyEl, section(k)));
         } }, l)));
+    // dal campetto alle statistiche del giocatore (sezione Giocatori, più in basso)
+    function goPlayer(pid, name) {
+      const has = ['home', 'away'].some((s) => (b.players[s] || []).some((p) => p.id === pid && p.role !== 'POR'));
+      if (!has) { toast(`${name}: statistiche non disponibili (portiere o fuori dai probabili titolari).`); return; }
+      tabs.querySelector('[data-k="gioc"]').click();
+      const el = bodyEl.querySelector(`.sc-player[data-id="${CSS.escape(pid)}"]`);
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.remove('hl'); void el.offsetWidth; el.classList.add('hl');
+    }
     fill(box, head, pre ? topThree(ctx, f, b) : null, tabs, bodyEl);
     tabs.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
   }).catch((e) => { console.error(e); message(box, 'Non riesco a leggere la partita.'); });
@@ -347,28 +357,29 @@ export function playerFace(p, colors, size = 40) {
   return wrap;
 }
 
-function pitchCard(f, side, lu) {
+function pitchCard(f, side, lu, goPlayer) {
   const T = f[side];
   const k = kit(T.color, T.alt);
   const pos = layout(lu.f, lu.xi);
   return h('section', { class: 'sp-card pl-sec sc-team-sec' },
     teamTitle(T, `${lu.f ? 'modulo ' + lu.f + ' · ' : ''}ultima partita ${shortDate(lu.date)}${lu.opp ? ' contro ' + lu.opp : ''}`),
-    h('div', { class: 'sc-pitch', role: 'img', 'aria-label': `Formazione ${T.short || T.name}${lu.f ? ' ' + lu.f : ''}` },
+    h('div', { class: 'sc-pitch', role: 'group', 'aria-label': `Formazione ${T.short || T.name}${lu.f ? ' ' + lu.f : ''}` },
       h('i', { class: 'half' }), h('i', { class: 'circle' }), h('i', { class: 'box top' }), h('i', { class: 'box bot' }),
       pos.map((p) => {
         const gk = p.y < 15;
         const colors = gk ? { body: k.gk, text: k.gkText } : k;
-        return h('div', { class: 'sc-pl', style: { left: p.x + '%', bottom: p.y + '%' } }, playerFace(p, colors, 40), h('span', {}, surname(p.n)));
+        return h('button', { class: 'sc-pl', style: { left: p.x + '%', bottom: p.y + '%' }, 'aria-label': `${p.n}: statistiche`,
+          onclick: () => goPlayer?.(p.id, p.n) }, playerFace(p, colors, 40), h('span', {}, surname(p.n)));
       })));
 }
 
-function formazioni(ctx, f, b) {
+function formazioni(ctx, f, b, goPlayer) {
   const L = b.lineups;
   if (!L || (!L.home && !L.away)) return unavailable(L ? 'Formazione non disponibile: ESPN non ha pubblicato lo schieramento delle ultime partite di queste squadre.' : null);
   const credits = ['home', 'away'].flatMap((s) => (L[s]?.xi || []).filter((p) => p.ph && PHOTO_OK.test(p.ph.u || '')).map((p) => p));
   return [
-    note('Schieramento titolare dell’ultima partita di ogni squadra (la formazione di questa partita si conosce solo poco prima del fischio d’inizio). Maglie nei colori della squadra.'),
-    ...['home', 'away'].map((s) => L[s] ? pitchCard(f, s, L[s]) : h('div', { class: 'sp-card vw-msg' }, `${f[s].short || f[s].name}: formazione non disponibile.`)),
+    note('Schieramento titolare dell’ultima partita di ogni squadra (la formazione di questa partita si conosce solo poco prima del fischio d’inizio). Maglie nei colori della squadra. Tocca un giocatore per le sue statistiche.'),
+    ...['home', 'away'].map((s) => L[s] ? pitchCard(f, s, L[s], goPlayer) : h('div', { class: 'sp-card vw-msg' }, `${f[s].short || f[s].name}: formazione non disponibile.`)),
     credits.length ? h('details', { class: 'sc-credits' }, h('summary', {}, `Foto: Wikimedia Commons, licenze libere (${credits.length})`),
       credits.map((p) => h('div', {}, `${p.n}: ${p.ph.a} · ${p.ph.l}`, p.ph.p && /^https:\/\/commons\.wikimedia\.org\//.test(p.ph.p) ? [' · ', h('a', { href: p.ph.p, target: '_blank', rel: 'noopener' }, 'fonte')] : null))) : null];
 }

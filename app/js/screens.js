@@ -138,14 +138,14 @@ const COURT_SVG = `<svg viewBox="0 0 100 188" preserveAspectRatio="none" aria-hi
   <circle cx="50" cy="94" r="12" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="0.6" vector-effect="non-scaling-stroke"/>
   ${HALF(false)}${HALF(true)}</svg>`;
 
-function courtCard(g, ctx) {
+function courtCard(g, ctx, onPick) {
   const court = h('div', { class: 'bk-court', role: 'img', 'aria-label': `Quintetti probabili ${g.away.abbr} e ${g.home.abbr}` }, h('div', { class: 'bk-lines', html: COURT_SVG }));
   for (const side of ['away', 'home']) {
     const t = g[side];
     for (const p of courtSpots(t.five?.five || [], side)) {
       const st = p.status && p.status !== 'Active' ? statusIt(p.status) : null;
-      const tok = h('button', { class: `bk-pl ${side}`, style: { left: p.x + '%', top: (p.y / 188 * 100) + '%' },
-        'aria-label': `${p.name}, ${t.abbr}${p.pos ? ', ' + p.pos : ''}`, onclick: () => ctx.openPlayer(g.id, p.id, 'pts') },
+      const tok = h('button', { class: `bk-pl ${side}`, 'data-pid': String(p.id), style: { left: p.x + '%', top: (p.y / 188 * 100) + '%' },
+        'aria-label': `${p.name}, ${t.abbr}${p.pos ? ', ' + p.pos : ''}: statistiche`, onclick: () => (onPick ? onPick(p) : ctx.openPlayer(g.id, p.id, 'pts')) },
         h('span', { class: 'bk-face', style: { borderColor: t.color || '#3a4656' } }, avatar(p.name, t.color, 40, p.nbaId),
           p.no ? h('i', { style: { background: t.color || '#1F2A37' } }, p.no) : null),
         h('span', { class: 'bk-nm' }, p.name.split(' ').slice(-1)[0]),
@@ -158,7 +158,7 @@ function courtCard(g, ctx) {
     h('div', { class: 'bk-teams' }, h('span', {}, teamLogo(g.away.abbr, g.away.color, 22), `${g.away.short || g.away.abbr} · attacca in alto`),
       h('span', {}, teamLogo(g.home.abbr, g.home.color, 22), `${g.home.short || g.home.abbr} · attacca in basso`)),
     court,
-    h('p', { class: 'vw-tm-note' }, `Quintetti probabili: i più presenti da titolari nelle ultime ${n || 5} partite, senza chi stasera è fuori. Il quintetto ufficiale si conosce poco prima della palla a due. Tocca un giocatore per la sua scheda.`));
+    h('p', { class: 'vw-tm-note' }, `Quintetti probabili: i più presenti da titolari nelle ultime ${n || 5} partite, senza chi stasera è fuori. Il quintetto ufficiale si conosce poco prima della palla a due. Tocca un giocatore per le sue statistiche.`));
 }
 
 function fiveToggle(g, ctx) {
@@ -169,9 +169,10 @@ function fiveToggle(g, ctx) {
       const st = (ctx.state.openFive ||= {});
       st[g.id] = !st[g.id];
       btn.setAttribute('aria-expanded', String(st[g.id])); btn.setAttribute('aria-pressed', String(st[g.id]));
-      fill(box, st[g.id] ? courtCard(g, ctx) : null);
+      fill(box, st[g.id] ? courtCard(g, ctx, pick) : null);
     } }, '🏀 Quintetti');
-  if (open) box.append(courtCard(g, ctx));
+  const pick = (p) => { ctx.state.props.scrollTo = p.id; ctx.state.props.search = ''; ctx.openProps(g.id); };
+  if (open) box.append(courtCard(g, ctx, pick));
   return h('div', { class: 'bk-sec' }, btn, box);
 }
 
@@ -252,10 +253,27 @@ export function renderProps(box, ctx) {
       const here = new Set(games.flatMap((g) => g.players.map((p) => p.id)));
       const league = q.length >= 3 && index ? index.filter((x) => !here.has(x.id) && fold(x.name).includes(q)).slice(0, 8) : [];
       const one = f.game !== 'all' ? games.find((x) => x.game.id === f.game) : null;
-      fill(list, one && (one.game.home.five?.five?.length || one.game.away.five?.five?.length) ? h('div', { class: 'sp-card bk-props' }, courtCard(one.game, ctx)) : null,
+      fill(list, one && (one.game.home.five?.five?.length || one.game.away.five?.five?.length) ? h('div', { class: 'sp-card bk-props' }, courtCard(one.game, ctx, (pl) => goRow(pl, one))) : null,
         rows.length ? rows.slice(0, 120).map((r) => propRow(r, ctx, colors)) :
         h('div', { class: 'sp-card vw-msg' }, f.onlyStar ? 'Nessun Over suggerito su questo mercato.' : q.length >= 3 ? 'Nessun giocatore con questo nome in questa giornata.' : 'Nessun giocatore per questi filtri.'),
         league.length ? [h('div', { class: 'vw-h2' }, h('h2', {}, 'In tutta la lega'), h('span', {}, 'non giocano in questa giornata')), league.map((x) => leagueCard(x, ctx))] : null);
+    };
+    // dal campo da basket alla riga del giocatore (più in basso); se con questo mercato non c'è, la sua scheda
+    const goRow = (pl, one) => {
+      const el = list.querySelector(`.vw-prop[data-pid="${CSS.escape(String(pl.id))}"]`);
+      if (!el) {
+        const pp = one.players.find((x) => x.id === String(pl.id));
+        if (!pp) return toast('Statistiche non disponibili per questo giocatore.');
+        return ctx.openPlayer(one.game.id, pp.id, pp.markets[f.market] ? f.market : Object.keys(pp.markets)[0]);
+      }
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.remove('hl'); void el.offsetWidth; el.classList.add('hl');
+    };
+    const afterDraw = () => {
+      if (!f.scrollTo) return;
+      const pid = f.scrollTo; f.scrollTo = null;
+      const one = games.find((x) => x.game.id === f.game);
+      if (one) requestAnimationFrame(() => goRow({ id: pid }, one));
     };
     let index = null;
     loadIndex().then((x) => { index = x; if (f.search.trim().length >= 3) draw(); }).catch(() => {});
@@ -277,6 +295,7 @@ export function renderProps(box, ctx) {
             h('span', { class: 'vw-star' }, '★'), ' Solo suggeriti'))),
       list);
     draw();
+    afterDraw();
   });
 }
 
@@ -285,7 +304,7 @@ function propRow({ g, p, m }, ctx, colors) {
   const saved = getLine(ctx.state.date, p.id, mk);
   let line = saved?.line ?? m.line;
   const body = h('div', { style: { display: 'contents' } });
-  const card = h('div', { class: 'sp-card vw-prop' });
+  const card = h('div', { class: 'sp-card vw-prop', 'data-pid': String(p.id) });
   const paint = () => {
     const r = evaluate(p, mk, line, { overOdds: saved?.over || null });
     const over = r.p >= 0.5;
