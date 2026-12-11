@@ -581,6 +581,12 @@ with sync_playwright() as pw:
     p.tap('.sl-opts >> text=NBA'); p.tap('.sl-opts >> text=Calcio'); p.wait_for_timeout(150)
     tags = {p.inner_text(f'.sl-card:not(.daily) .sl-tag >> nth={i}') for i in range(p.locator('.sl-card:not(.daily) .sl-tag').count())}
     check('schedine: solo tennis', {t.upper() for t in tags} == {'TENNIS'} and p.locator('.sl-card:not(.daily)').count() >= 1, tags)
+    # elenco delle competizioni: scorre nel suo riquadro e non copre le opzioni sotto (anche con molte competizioni)
+    p.tap('.sl-opts >> text=Scegli'); p.wait_for_selector('.sl-groups')
+    p.evaluate("(() => { const g = document.querySelector('.sl-groups'); for (let i = 0; i < 40; i++) g.append(g.firstElementChild.cloneNode(true)); })()")
+    geo = p.evaluate("(() => { const g = document.querySelector('.sl-groups').getBoundingClientRect(); const n = document.querySelector('.sl-groups').closest('.sl-row').nextElementSibling.getBoundingClientRect(); return [g.bottom, n.top, getComputedStyle(document.querySelector('.sl-groups')).overflowY]; })()")
+    check('schedine: elenco competizioni senza sovrapposizioni', geo[0] <= geo[1] + 1 and geo[2] == 'auto', geo)
+    p.tap('.sl-opts >> text=Chiudi elenco')
     # solo NBA: due partite → con 3 selezioni non si può, con 2 sì
     p.tap('.sl-opts >> text=NBA'); p.tap('.sl-opts >> text=Tennis'); p.wait_for_timeout(150)
     check('schedine NBA: messaggio se mancano partite', p.is_visible('text=Servono almeno 3 partite diverse'))
