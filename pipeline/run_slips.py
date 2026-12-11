@@ -19,7 +19,9 @@ ROME = ZoneInfo('Europe/Rome')
 # (stile, nome, opzioni, quali selezioni) — "Con quote reali": solo selezioni con la quota di un bookmaker già nota
 DAILY = [('real', 'Con quote reali', dict(mode='safe'), lambda x: bool(x.get('odds'))),
          ('safe', 'Più sicura', dict(mode='safe'), None),
-         ('t23', 'Quota 2–3', dict(mode='target', lo=2, hi=3), None)]
+         ('t23', 'Quota 2–3', dict(mode='target', lo=2, hi=3), None),
+         # calcio della sera + NBA della notte: si aggiunge appena escono le linee NBA (lavoro NBA delle 17)
+         ('mix', 'Mista calcio + NBA', dict(mode='safe', sports={'calcio', 'nba'}, mix=['calcio', 'nba']), None)]
 BUILD_FROM_HOUR = 11
 # giocatori e statistiche solo nelle competizioni dove i siti italiani li offrono di sicuro; esito e gol ovunque
 MAJOR = {'ita.1', 'ita.2', 'eng.1', 'esp.1', 'ger.1', 'fra.1', 'uefa.champions', 'uefa.europa', 'uefa.europa.conf', 'ita.coppa_italia'}
@@ -161,6 +163,10 @@ def main():
     if a.dry_run:
         store.write(verif, 'out', 'slips_verification.json')
         return
+    publish(daily, verif)
+
+
+def publish(daily, verif):
     db = R._db()
     base = db.collection('sports').document('slips')
     for d, day in list(daily.items())[-3:]:

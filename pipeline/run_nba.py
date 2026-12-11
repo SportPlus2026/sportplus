@@ -337,12 +337,13 @@ def save_suggestions(store: Store, day_doc: dict):
     """Registra i suggerimenti del giorno (l'ultimo giro prima delle partite vince)."""
     store.write({'date': day_doc['date'], 'picks': day_doc['picks']}, 'nba', 'suggestions', day_doc['date'] + '.json')
 
-def verify_suggestions(store: Store, archive: list[dict]) -> dict:
+def verify_suggestions(store: Store, archive: list[dict], extra: dict | None = None) -> dict:
     """Controlla com'è andato ogni suggerimento delle partite già finite.
     Esito: vinto se il valore reale supera la linea; 'non giocato' se il giocatore
     non è sceso in campo (come un rimborso, escluso dal conto)."""
     from sportplus import model as M
     by_game = {g['id']: g for g in archive}
+    by_game.update(extra or {})      # partite appena finite lette dal giro di verifica immediata
     folder = os.path.join(store.root, 'nba', 'suggestions')
     days = []
     for fn in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:

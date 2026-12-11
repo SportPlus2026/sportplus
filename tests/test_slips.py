@@ -10,7 +10,8 @@ with open(os.path.join(F, 'expected.json')) as f:
     EXP = json.load(f)
 CASES = [dict(n=3, mode='safe'), dict(n=2, mode='safe'), dict(n=5, mode='safe'), dict(n=3, mode='target', lo=2, hi=3), dict(n=3, mode='target', lo=3, hi=5),
          dict(n=4, mode='target', lo=5, hi=10), dict(n=2, mode='target', lo=2, hi=3, sports={'tennis', 'nba'}), dict(n=3, mode='safe', groups={'ita.1'}),
-         dict(n=3, mode='safe', window_h=12)]
+         dict(n=3, mode='safe', window_h=12), dict(n=3, mode='safe', mix=True), dict(n=3, mode='target', lo=2, hi=3, mix=True),
+         dict(n=2, mode='safe', mix=['calcio', 'tennis']), dict(n=3, mode='safe', mix=['calcio', 'nba']), dict(n=4, mode='target', lo=3, hi=5, mix=True)]
 
 
 class Parity(unittest.TestCase):

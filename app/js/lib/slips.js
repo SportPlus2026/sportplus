@@ -71,27 +71,33 @@ export function summarize(legs) {
 const byP = (a, b) => b.p - a.p || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0);
 
 // "Più sicura": per ogni partita la selezione più probabile, poi le n più probabili
-function safest(cands, n) {
+function safest(cands, n, req = []) {
   const best = new Map();
   for (const x of [...cands].sort(byP)) if (!best.has(x.sport + x.matchId)) best.set(x.sport + x.matchId, x);
-  const legs = [...best.values()].sort(byP).slice(0, n);
+  const ranked = [...best.values()].sort(byP);
+  // sport richiesti (schedina mista): prima la selezione migliore di ognuno, poi le più probabili
+  const must = req.map((s) => ranked.find((x) => x.sport === s)).sort(byP).slice(0, n);
+  const legs = [...must, ...ranked.filter((x) => !must.includes(x)).slice(0, n - must.length)].sort(byP);
   return legs.length === n ? legs : null;
 }
 
 // "Quota obiettivo": quota minima tra lo e hi; tra le combinazioni possibili quella con la selezione più debole
 // più alta, poi con la probabilità totale più alta. Si cerca tra le 30 selezioni più vicine alla probabilità ideale.
-function targeted(cands, n, lo, hi) {
+function targeted(cands, n, lo, hi, req = []) {
   const ideal = Math.pow(1 / Math.sqrt(lo * hi), 1 / n);
   const best = new Map();
   const near = [...cands].sort((a, b) => Math.abs(Math.log(a.p / ideal)) - Math.abs(Math.log(b.p / ideal)) || byP(a, b));
   for (const x of near) if (!best.has(x.sport + x.matchId)) best.set(x.sport + x.matchId, x);
-  const top = [...best.values()].slice(0, 30).sort(byP);
+  let top = [...best.values()].slice(0, 30);
+  for (const s of req) top = [...top, ...[...best.values()].filter((x) => x.sport === s && !top.includes(x)).slice(0, 6)];   // sport richiesti: anche le loro 6 più adatte
+  top.sort(byP);
+  const need = req.length <= n ? req : [];
   let win = null;
   const pick = [];
   const rec = (start, prod) => {
     if (pick.length === n) {
       const o = 1 / prod;
-      if (o < lo || o > hi) return;
+      if (o < lo || o > hi || !need.every((s) => pick.some((x) => x.sport === s))) return;
       const weakest = pick[pick.length - 1].p;   // in ordine decrescente: l'ultima è la più debole
       if (!win || weakest > win.weakest + 1e-12 || (Math.abs(weakest - win.weakest) <= 1e-12 && prod > win.prod + 1e-12)) win = { weakest, prod, legs: [...pick] };
       return;
@@ -107,11 +113,25 @@ function targeted(cands, n, lo, hi) {
 }
 
 // Proposte: fino a `count` schedine, senza riusare le selezioni già proposte
-export function propose(pool, { n = 3, mode = 'safe', lo = 2, hi = 3, count = 3, ...filters } = {}) {
+// Sport che devono esserci tutti (schedina mista): mix=true → tutti quelli disponibili; mix=lista → quelli (null se uno manca)
+export function required(cands, mix) {
+  const have = [...new Set(cands.map((x) => x.sport))].sort();
+  let req = [];
+  if (mix === true) req = have;
+  else if (Array.isArray(mix) && mix.length) {
+    if (mix.some((s) => !have.includes(s))) return null;
+    req = [...mix].sort();
+  }
+  return req.length > 1 ? req : [];
+}
+
+export function propose(pool, { n = 3, mode = 'safe', lo = 2, hi = 3, count = 3, mix = null, ...filters } = {}) {
   let cands = eligible(pool, filters);
   const out = [];
   for (let k = 0; k < count; k++) {
-    const legs = mode === 'safe' ? safest(cands, n) : targeted(cands, n, lo, hi);
+    const req = required(cands, mix);
+    if (!req) break;
+    const legs = mode === 'safe' ? safest(cands, n, req) : targeted(cands, n, lo, hi, req);
     if (!legs) break;
     out.push(summarize([...legs].sort((a, b) => new Date(a.start) - new Date(b.start) || byP(a, b))));
     const used = new Set(legs.map(legId));

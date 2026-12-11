@@ -54,5 +54,5 @@ jobs:
           cd data
           git config user.name "Sport+ bot"; git config user.email "bot@users.noreply.github.com"
           git add -A; git commit -qm "Archivio calcio e tennis $(date -u +%F)" || exit 0
-          git pull -q --rebase origin data || true
+          git pull -q --rebase -X theirs origin data || true
           git push -q origin data

@@ -5,7 +5,8 @@ const inp = JSON.parse(readFileSync(new URL('./fixtures/slips/input.json', impor
 export const CASES = [
   { n: 3, mode: 'safe' }, { n: 2, mode: 'safe' }, { n: 5, mode: 'safe' }, { n: 3, mode: 'target', lo: 2, hi: 3 }, { n: 3, mode: 'target', lo: 3, hi: 5 },
   { n: 4, mode: 'target', lo: 5, hi: 10 }, { n: 2, mode: 'target', lo: 2, hi: 3, sports: ['tennis', 'nba'] }, { n: 3, mode: 'safe', groups: ['ita.1'] },
-  { n: 3, mode: 'safe', windowH: 12 }];
+  { n: 3, mode: 'safe', windowH: 12 }, { n: 3, mode: 'safe', mix: true }, { n: 3, mode: 'target', lo: 2, hi: 3, mix: true },
+  { n: 2, mode: 'safe', mix: ['calcio', 'tennis'] }, { n: 3, mode: 'safe', mix: ['calcio', 'nba'] }, { n: 4, mode: 'target', lo: 3, hi: 5, mix: true }];
 export function compute(inp) {
   const pool = [...inp.pool, ...nbaPool(inp.day, inp.games)];
   const now = new Date(inp.now);

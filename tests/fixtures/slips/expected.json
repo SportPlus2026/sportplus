@@ -421,6 +421,166 @@
     "minOdds": 2.38,
     "bookOdds": null
    }
+  ],
+  [
+   {
+    "legs": [
+     "tennis|186552|Over 18,5 giochi",
+     "calcio|401875007|Hamed Traoré almeno 1 tiro",
+     "nba|401937079|Neemias Queta Under 0,5 Triple"
+    ],
+    "p": 0.5513048845919999,
+    "minOdds": 1.81,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186547|Over 18,5 giochi",
+     "calcio|401875007|Cartellini gialli partita Over 2,5",
+     "nba|401937079|Payton Pritchard Under 0,5 Stoppate"
+    ],
+    "p": 0.47443826682,
+    "minOdds": 2.11,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186547|T. Fritz +3,5 giochi",
+     "calcio|401874761|Cartellini gialli partita Under 5,5",
+     "nba|X1|Stephon Castle Over 16,5 Punti"
+    ],
+    "p": 0.3864895649999999,
+    "minOdds": 2.59,
+    "bookOdds": null
+   }
+  ],
+  [
+   {
+    "legs": [
+     "tennis|186547|T. Fritz +3,5 giochi",
+     "calcio|401875007|Cartellini gialli partita Over 2,5",
+     "nba|401937079|Payton Pritchard Under 0,5 Stoppate"
+    ],
+    "p": 0.47269312352500004,
+    "minOdds": 2.12,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186547|Over 18,5 giochi",
+     "calcio|401874761|Cartellini gialli partita Under 5,5",
+     "nba|401937079|Neemias Queta Under 0,5 Triple"
+    ],
+    "p": 0.44771100224399996,
+    "minOdds": 2.23,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186546|A. Tabilo +4,5 giochi",
+     "calcio|401875028|Cartellini gialli partita Under 5,5",
+     "nba|X1|Stephon Castle Over 16,5 Punti"
+    ],
+    "p": 0.37477925100000004,
+    "minOdds": 2.67,
+    "bookOdds": null
+   }
+  ],
+  [
+   {
+    "legs": [
+     "tennis|186552|Over 18,5 giochi",
+     "calcio|401875007|Hamed Traoré almeno 1 tiro"
+    ],
+    "p": 0.68239248,
+    "minOdds": 1.47,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186547|Over 18,5 giochi",
+     "calcio|401875007|Cartellini gialli partita Over 2,5"
+    ],
+    "p": 0.5909058,
+    "minOdds": 1.69,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186547|T. Fritz +3,5 giochi",
+     "calcio|401874761|Cartellini gialli partita Under 5,5"
+    ],
+    "p": 0.5521279499999999,
+    "minOdds": 1.81,
+    "bookOdds": null
+   }
+  ],
+  [
+   {
+    "legs": [
+     "tennis|186552|Over 18,5 giochi",
+     "calcio|401875007|Hamed Traoré almeno 1 tiro",
+     "nba|401937079|Neemias Queta Under 0,5 Triple"
+    ],
+    "p": 0.5513048845919999,
+    "minOdds": 1.81,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186547|Over 18,5 giochi",
+     "calcio|401875007|Cartellini gialli partita Over 2,5",
+     "nba|401937079|Payton Pritchard Under 0,5 Stoppate"
+    ],
+    "p": 0.47443826682,
+    "minOdds": 2.11,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186547|T. Fritz +3,5 giochi",
+     "calcio|401874761|Cartellini gialli partita Under 5,5",
+     "nba|X1|Stephon Castle Over 16,5 Punti"
+    ],
+    "p": 0.3864895649999999,
+    "minOdds": 2.59,
+    "bookOdds": null
+   }
+  ],
+  [
+   {
+    "legs": [
+     "tennis|186546|Over 19,5 giochi",
+     "tennis|186552|T. Fritz +3,5 giochi",
+     "calcio|401875007|Cartellini gialli partita Over 2,5",
+     "nba|401937079|Payton Pritchard Under 0,5 Stoppate"
+    ],
+    "p": 0.322239794725954,
+    "minOdds": 3.1,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186552|Over 18,5 giochi",
+     "calcio|401874761|Cartellini gialli partita Under 5,5",
+     "calcio|401875028|Cartellini gialli partita Under 5,5",
+     "nba|401937079|Neemias Queta Under 0,5 Triple"
+    ],
+    "p": 0.31868764216169754,
+    "minOdds": 3.14,
+    "bookOdds": null
+   },
+   {
+    "legs": [
+     "tennis|186546|A. Tabilo +4,5 giochi",
+     "tennis|186547|T. Fritz +3,5 giochi",
+     "calcio|401874761|Tiri in porta partita Under 11,5",
+     "nba|X1|Stephon Castle Over 16,5 Punti"
+    ],
+    "p": 0.2917924130415,
+    "minOdds": 3.43,
+    "bookOdds": null
+   }
   ]
  ]
 }

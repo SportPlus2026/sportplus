@@ -41,6 +41,11 @@ jobs:
           if [ "${{ inputs.next }}" = "true" ]; then ARGS="$ARGS --next"; fi
           if [ "${{ inputs.photos }}" = "true" ]; then ARGS="$ARGS --photos-only"; fi
           python pipeline/run_nba.py $ARGS
+          # schedine del giorno: con le linee NBA appena uscite si aggiunge la schedina mista (le altre non cambiano)
+          if [ "${{ inputs.photos }}" != "true" ] && [ -z "${{ inputs.date }}" ]; then
+            SARGS="--data data"; if [ "${{ inputs.dry_run }}" = "true" ]; then SARGS="$SARGS --dry-run"; fi
+            python pipeline/run_slips.py $SARGS || echo "schedine non aggiornate"
+          fi
           rm -f "$RUNNER_TEMP/sa.json"
       - name: Salva l'archivio
         if: always()
@@ -49,4 +54,6 @@ jobs:
           git config user.name "Sport+ bot"; git config user.email "bot@users.noreply.github.com"
           git add -A
           git commit -qm "Archivio NBA $(date -u +%F)" || exit 0
+          # la verifica immediata può aver salvato nel frattempo: si riparte da lì, a parità di file vale questo lavoro
+          git pull -q --rebase -X theirs origin data || true
           git push -q origin data

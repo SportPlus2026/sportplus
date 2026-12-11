@@ -573,7 +573,14 @@ with sync_playwright() as pw:
     check('schedine: 3 proposte da 3 selezioni', n_cards == 3 and all(len(x) == 3 for x in legs), legs)
     check('schedine: una selezione per partita', all(len({l.split(' · ')[0] for l in x}) == 3 for x in legs), legs)
     tags = {p.inner_text(f'.sl-card:not(.daily) .sl-tag >> nth={i}') for i in range(p.locator('.sl-card:not(.daily) .sl-tag').count())}
-    check('schedine: sport mescolati (le più probabili: calcio e tennis)', {t.upper() for t in tags} == {'CALCIO', 'TENNIS'}, tags)
+    cards_sports = [{p.inner_text(f'.sl-card:not(.daily) >> nth={i} >> .sl-tag >> nth={j}').upper() for j in range(p.locator(f'.sl-card:not(.daily) >> nth={i} >> .sl-tag').count())}
+                    for i in range(p.locator('.sl-card:not(.daily)').count())]
+    # nei dati di prova ci sono solo 2 selezioni NBA: entrano nelle prime due proposte, la terza mescola gli sport rimasti
+    check('schedine: sport mescolati (ogni sport finché ce ne sono)', len(cards_sports) == 3 and cards_sports[0] == cards_sports[1] == {'CALCIO', 'TENNIS', 'NBA'} and cards_sports[2] == {'CALCIO', 'TENNIS'}, cards_sports)
+    p.tap('.sl-opts >> text=Mescola gli sport'); p.wait_for_timeout(150)
+    tags2 = {p.inner_text(f'.sl-card:not(.daily) .sl-tag >> nth={i}').upper() for i in range(p.locator('.sl-card:not(.daily) .sl-tag').count())}
+    check('schedine: senza "Mescola" le più probabili (calcio e tennis)', tags2 == {'CALCIO', 'TENNIS'} and 'qualsiasi sport' in p.inner_text('.sl-opts'), tags2)
+    p.tap('.sl-opts >> text=Mescola gli sport'); p.wait_for_timeout(150)
     check('schedine: probabilità e quota minima della schedina', 'probabilità' in p.inner_text('.sl-card:not(.daily) .sl-head >> nth=0') and 'quota minima' in p.inner_text('.sl-card:not(.daily) .sl-head >> nth=0'))
     no_started = all('Musetti – U. Humbert' not in x and 'Inter Milan – Torino' not in x for c in legs for x in c)
     check('schedine: niente partite già iniziate', no_started, legs)

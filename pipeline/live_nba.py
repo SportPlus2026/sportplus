@@ -115,6 +115,16 @@ def settle_game(g, date, base, tries, store, get, notify, now):
     return res
 
 
+def report_closed(out):
+    """Se in questo giro si è chiusa almeno una partita, lo dice al flusso di GitHub (parte la verifica immediata)."""
+    closed = any('error' not in f for f in out.get('finals') or [])
+    path = os.environ.get('GITHUB_OUTPUT')
+    if closed and path:
+        with open(path, 'a') as fh:
+            fh.write('closed=1\n')
+    return closed
+
+
 # ── Collegamenti reali (Firestore, ESPN, notifiche) ──────────
 SITE = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba'
 
@@ -165,6 +175,7 @@ def main():
             R.push_send(db, uid, u['tokens'], msg)
 
     out = run(now, store, R.get, R.all_props, notify)
+    report_closed(out)
     print(json.dumps(out, default=str), f"richieste ESPN {R.STATS['requests']}, errori {R.STATS['errors']}", flush=True)
 
 

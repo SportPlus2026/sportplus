@@ -79,7 +79,8 @@ function draw(box, ctx, st, pool, daily = {}) {
   }
   const chosenGroups = st.groups ? new Set(st.groups.filter((g) => groups.has(g))) : null;
   const style = STYLES.find((s) => s[0] === st.style);
-  const slips = propose(pool, { now, windowH: st.windowH, sports, groups: chosenGroups && chosenGroups.size ? chosenGroups : null, n: st.n,
+  const mixOn = st.mix !== false && sports.size > 1;
+  const slips = propose(pool, { now, windowH: st.windowH, sports, groups: chosenGroups && chosenGroups.size ? chosenGroups : null, n: st.n, mix: mixOn ? true : null,
     mode: style[2] ? 'target' : 'safe', lo: style[2]?.[0], hi: style[2]?.[1], count: 3 });
   const redraw = () => draw(box, ctx, st, pool, daily);
   const chip = (on, label, onclick) => h('button', { class: 'vw-chip', 'aria-pressed': String(on), onclick }, label);
@@ -93,7 +94,8 @@ function draw(box, ctx, st, pool, daily = {}) {
         st.sports = sports.has(k) ? st.sports.filter((x) => x !== k) : [...st.sports, k];
         if (!st.sports.length) st.sports = [k];
         redraw();
-      })))),
+      }))), sports.size > 1 ? h('div', { class: 'vw-row' }, chip(mixOn, 'Mescola gli sport', () => { st.mix = !mixOn; redraw(); }),
+        h('span', { class: 'sl-hint' }, mixOn ? 'almeno una giocata per ogni sport scelto' : 'le più probabili, di qualsiasi sport')) : null),
       h('div', { class: 'sl-row' }, h('small', {}, 'Competizioni'),
         h('div', { class: 'vw-row' }, chip(!chosenGroups || !chosenGroups.size, 'Tutte', () => { st.groups = null; redraw(); }),
           h('button', { class: 'sp-link', onclick: () => { st.showGroups = !st.showGroups; redraw(); } }, st.showGroups ? 'Chiudi elenco' : `Scegli (${groups.size})`)),

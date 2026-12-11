@@ -288,10 +288,9 @@ def summary(f, b):
             'p': {k: g[k] for k in ('1', 'X', '2', 'o2_5', 'gg')}}
 
 
-def settle_and_verify(store, by_lg, dry):
-    """Chiude le giocate di calcio aperte e verifica i consigliati dei giorni passati."""
-    matches = {m['id']: m for ms in by_lg.values() for m in ms}
-    picks = store.read('soccer', 'picks.json', default={}) or {}
+def verify_picks(picks, matches):
+    """Esito dei consigliati delle partite finite (matches: id → partita dell'archivio). Restituisce quanti sono cambiati."""
+    n = 0
     for date, lst in picks.items():
         for p in lst:
             if p.get('result'):
@@ -300,7 +299,15 @@ def settle_and_verify(store, by_lg, dry):
                    'key': p['key'], 'side': p['side'] if p['kind'] != 'goals' else p['side'], 'line': p['line'], 'playerId': p.get('playerId')}
             res, val = SS.settle(leg, matches.get(p['matchId']))
             if res:
-                p['result'] = res; p['actual'] = val
+                p['result'] = res; p['actual'] = val; n += 1
+    return n
+
+
+def settle_and_verify(store, by_lg, dry):
+    """Chiude le giocate di calcio aperte e verifica i consigliati dei giorni passati."""
+    matches = {m['id']: m for ms in by_lg.values() for m in ms}
+    picks = store.read('soccer', 'picks.json', default={}) or {}
+    verify_picks(picks, matches)
     store.write(picks, 'soccer', 'picks.json')
     if dry:
         return picks, []

@@ -104,21 +104,28 @@ def summarize(legs):
             'ev': p * book - 1 if book else None}
 
 
-def safest(cands, n):
+def safest(cands, n, req=()):
     best = {}
     for x in sorted(cands, key=by_p):
         best.setdefault(x['sport'] + x['matchId'], x)
-    legs = sorted(best.values(), key=by_p)[:n]
+    ranked = sorted(best.values(), key=by_p)
+    # sport richiesti (schedina mista): prima la selezione migliore di ognuno, poi le più probabili
+    must = sorted([next(x for x in ranked if x['sport'] == s) for s in req], key=by_p)[:n]
+    legs = sorted(must + [x for x in ranked if x not in must][:n - len(must)], key=by_p)
     return legs if len(legs) == n else None
 
 
-def targeted(cands, n, lo, hi):
+def targeted(cands, n, lo, hi, req=()):
     ideal = (1 / math.sqrt(lo * hi)) ** (1 / n)
     near = sorted(cands, key=lambda x: (abs(math.log(x['p'] / ideal)), -x['p'], x['label']))
     best = {}
     for x in near:
         best.setdefault(x['sport'] + x['matchId'], x)
-    top = sorted(list(best.values())[:30], key=by_p)
+    top = list(best.values())[:30]
+    for s in req:                       # sport richiesti: anche le loro 6 selezioni più adatte
+        top += [x for x in best.values() if x['sport'] == s and x not in top][:6]
+    top = sorted(top, key=by_p)
+    need = set(req) if len(req) <= n else set()
     win = None
     pick = []
 
@@ -126,7 +133,7 @@ def targeted(cands, n, lo, hi):
         nonlocal win
         if len(pick) == n:
             o = 1 / prod
-            if o < lo or o > hi:
+            if o < lo or o > hi or not need <= {x['sport'] for x in pick}:
                 return
             weakest = pick[-1]['p']
             if win is None or weakest > win[0] + 1e-12 or (abs(weakest - win[0]) <= 1e-12 and prod > win[1] + 1e-12):
@@ -141,11 +148,29 @@ def targeted(cands, n, lo, hi):
     return win[2] if win else None
 
 
-def propose(pool, now, n=3, mode='safe', lo=2, hi=3, count=3, window_h=24, sports=None, groups=None):
+def required(cands, mix):
+    """Sport che devono esserci tutti (schedina mista): mix=True → tutti quelli disponibili; mix=lista → quelli
+    (None se uno manca). Con un solo sport non serve nulla."""
+    have = sorted({x['sport'] for x in cands})
+    if mix is True:
+        req = have
+    elif mix:
+        if any(s not in have for s in mix):
+            return None
+        req = sorted(mix)
+    else:
+        req = []
+    return req if len(req) > 1 else []
+
+
+def propose(pool, now, n=3, mode='safe', lo=2, hi=3, count=3, window_h=24, sports=None, groups=None, mix=None):
     cands = eligible(pool, now, window_h, sports, groups)
     out = []
     for _ in range(count):
-        legs = safest(cands, n) if mode == 'safe' else targeted(cands, n, lo, hi)
+        req = required(cands, mix)
+        if req is None:
+            break
+        legs = safest(cands, n, req) if mode == 'safe' else targeted(cands, n, lo, hi, req)
         if not legs:
             break
         out.append(summarize(sorted(legs, key=lambda x: (when(x['start']), -x['p'], x['label']))))

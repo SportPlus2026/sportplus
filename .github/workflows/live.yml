@@ -3,13 +3,15 @@ name: Dati live (NBA, calcio, tennis)
 # partite vicine, in corso o da chiudere (pipeline/live_nba.py).
 on:
   workflow_dispatch:
+    inputs:
+      verify: { description: 'Esegui comunque la verifica immediata', type: boolean, default: false }
 permissions:
-  contents: read
+  contents: write      # verifica immediata: salva gli esiti nel ramo data
 concurrency: { group: nba-live, cancel-in-progress: false }
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: pipeline }
@@ -17,6 +19,7 @@ jobs:
         with: { python-version: '3.12', cache: pip, cache-dependency-path: pipeline/requirements-live.txt }
       - run: pip install -r pipeline/requirements-live.txt
       - name: Giro live
+        id: giro
         env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
         run: |
           echo "$SA" > "$RUNNER_TEMP/sa.json"; export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
@@ -26,3 +29,18 @@ jobs:
           python pipeline/live_tennis.py || ok=1
           rm -f "$RUNNER_TEMP/sa.json"
           exit $ok
+      - name: Verifica subito (a fine partita)
+        if: always() && (steps.giro.outputs.closed == '1' || inputs.verify)
+        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
+        run: |
+          echo "$SA" > "$RUNNER_TEMP/sa.json"; export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          git clone -q --depth 1 --filter=blob:none --sparse --branch data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" data
+          (cd data && git sparse-checkout set --no-cone /nba/suggestions/ /soccer/picks.json /slips/daily.json)
+          python pipeline/verify_now.py --data data
+          rm -f "$RUNNER_TEMP/sa.json"
+          cd data
+          git config user.name "Sport+ bot"; git config user.email "bot@users.noreply.github.com"
+          git add -A
+          git commit -qm "Verifica immediata $(date -u +%FT%H:%M)" || exit 0
+          # se nel frattempo un lavoro giornaliero ha toccato gli stessi file, vale il suo (ricalcola gli stessi esiti)
+          git pull -q --rebase origin data && git push -q origin data || echo "salvataggio lasciato al lavoro giornaliero"

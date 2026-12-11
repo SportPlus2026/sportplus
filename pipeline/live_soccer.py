@@ -154,6 +154,8 @@ def main():
             R.push_send(db, uid, u['tokens'], msg)
 
     out = run(now, store, R.get, notify)
+    from live_nba import report_closed
+    report_closed(out)
     print('calcio:', json.dumps(out, default=str), flush=True)
 
 

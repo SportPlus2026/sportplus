@@ -64,6 +64,23 @@ class DailySlips(unittest.TestCase):
         self.assertEqual(v['30']['byStyle']['safe'], {'n': 1, 'won': 1, 'name': 'Più sicura', 'rate': 1.0})
 
 
+    def test_mixed_soccer_nba(self):
+        """Schedina mista: almeno una giocata NBA e una di calcio, nient'altro; se l'NBA manca non si fa (si aggiunge dopo)."""
+        now = dt.datetime(2026, 12, 6, 16, 10, tzinfo=dt.timezone.utc)           # 17:10 italiane, lavoro NBA
+        start = lambda h: (now + dt.timedelta(hours=h)).strftime('%Y-%m-%dT%H:%MZ')
+        x = lambda sport, mid, label, p, h: {'sport': sport, 'group': 'ita.1' if sport == 'calcio' else sport, 'groupName': sport, 'matchId': mid,
+                                             'start': start(h), 'match': 'M', 'label': label, 'p': p, 'odds': None, 'book': None, 'leg': {}}
+        soccer = [x('calcio', 's1', 'Inter vince', 0.86, 3), x('calcio', 's2', 'Over 1,5', 0.84, 4), x('calcio', 's3', 'Milan o pareggio', 0.83, 3)]
+        tennis = [x('tennis', 't1', 'Sinner vince', 0.95, 2)]
+        nba = [x('nba', 'n1', 'Rossi Over 20,5 Punti', 0.68, 9)]
+        self.assertNotIn('mix', [s['style'] for s in RS.build_daily(soccer + tennis, now)])      # niente NBA: niente mista
+        r = {s['style']: s for s in RS.build_daily(soccer + tennis + nba, now)}
+        self.assertEqual({l['sport'] for l in r['safe']['legs']}, {'calcio', 'tennis'})        # la più sicura resta la più probabile
+        self.assertEqual(r['mix']['name'], 'Mista calcio + NBA')
+        self.assertEqual(sorted(l['label'] for l in r['mix']['legs']), ['Inter vince', 'Over 1,5', 'Rossi Over 20,5 Punti'])
+        self.assertAlmostEqual(r['mix']['p'], 0.86 * 0.84 * 0.68, places=6)
+
+
 if __name__ == '__main__':
     unittest.main()
 
