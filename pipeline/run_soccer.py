@@ -172,6 +172,9 @@ def dob_photos(store, today, pids, league_of, mp, cap=3000):
             continue
         if dobs.get(p) and (not t.get('t') or (today - dt.date.fromisoformat(t['t'])).days >= PH.RETRY_DAYS):
             ask.append(p)
+    # le ricerche su Wikidata per anno di nascita sono lente: una volta al giorno basta (i nuovi giocatori aspettano domani)
+    if (tried.get('_giro') or {}).get('d') == today.isoformat():
+        ask = []
     years = sorted({int(dobs[p][:4]) for p in ask})
     index, ok_years = {}, set()
     for i, y in enumerate(years):
@@ -192,9 +195,10 @@ def dob_photos(store, today, pids, league_of, mp, cap=3000):
         tried[p] = {'f': f or '', 't': today.isoformat()}
         new += bool(f)
     if ask:
+        tried['_giro'] = {'d': today.isoformat()}
         store.write(tried, 'soccer', 'photos', 'dob_match.json')
         print(f'foto calcio per data di nascita: {new} nuove su {len(ask)} cercate', flush=True)
-    return {p: t['f'] for p, t in tried.items() if t.get('f')}
+    return {p: t['f'] for p, t in tried.items() if p != '_giro' and t.get('f')}
 
 
 def player_photos(store, today, pids, league_of=None, cap=1500):
