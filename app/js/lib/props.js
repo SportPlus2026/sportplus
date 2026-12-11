@@ -68,3 +68,14 @@ export function starFails(c) {
   if ((c.games || 0) < STAR.games) f.push('meno di 8 partite giocate');
   return f;
 }
+
+// Modello v2 (mercati principali, tarato sulle linee vere DraftKings): curva normale sulla proiezione,
+// fusa a metà con il mercato (quota DraftKings senza margine se c'è, spostata come il modello se la linea è
+// diversa; altrimenti la frequenza storica dell'Over). IDENTICO a pipeline/sportplus/model2.py (p_over).
+const clip2 = (p) => Math.min(0.97, Math.max(0.03, p));
+export const pLineV2 = (proj, sd, line) => 1 - normCdf((line - proj) / sd);
+export function pOverV2(line, v2, dk) {
+  const pl = pLineV2(v2.projection, v2.sd, line);
+  const prior = dk && dk.pOverMarket != null ? clip2(dk.pOverMarket + pl - pLineV2(v2.projection, v2.sd, dk.line)) : v2.prior;
+  return clip2(v2.wm * pl + (1 - v2.wm) * prior);
+}

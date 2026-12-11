@@ -126,8 +126,10 @@ class TestDifesaNellaProiezione(unittest.TestCase):
         # DvP 28 su una lega di media 15,43: fattore 1,81; squadra neutra 1,0
         # → difesa = 1 + ((0,5 + 0,905) − 1)/2 = 1,2026 → 25 × 1,2026
         b = build(gl(25), dvp=dvp_tab(28.0))
-        f = 28.0 / ((435 + 28) / 30)
-        self.assertAlmostEqual(b['markets']['pts']['projection'], 25 * (1 + ((0.5 + 0.5 * f) - 1) / 2), places=2)
+        # i mercati principali usano il modello v2 (tarato sulle linee vere): la difesa avversaria entra già
+        # nella linea e nei punti attesi dal mercato, non si conta due volte → 25 punti al minuto × minuti = 25
+        self.assertAlmostEqual(b['markets']['pts']['projection'], 25.0, places=2)
+        self.assertIn('v2', b['markets']['pts'])
         self.assertEqual(b['markets']['pts']['dvp']['rank'], 29)  # 28 è il 2° valore più alto su 30
 
 

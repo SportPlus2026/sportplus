@@ -4,6 +4,7 @@ Funzioni pure: tutti i dati arrivano già scaricati."""
 from __future__ import annotations
 import math
 from . import model as M
+from . import model2 as M2
 from . import season as S
 
 # Mercati dell'app: chiave → (gruppo, etichetta, statistiche di base per difesa/DvP)
@@ -35,7 +36,7 @@ def rotation(games: list[dict], min_minutes: float = 10.0, window: int = 10) -> 
 def build_player(player: dict, games: list[dict], *, season_games: list[dict], q1_games: list[dict],
                  opp_id: str, home: bool, props: dict | None, status: str | None,
                  pace: float, tables: dict, dvp_tab: dict, absence: dict, b2b: bool,
-                 career_vs_opp: list[dict] | None = None) -> dict:
+                 career_vs_opp: list[dict] | None = None, ctx2: dict | None = None) -> dict:
     """Scheda di un giocatore per stasera.
 
     games: ultime partite (stagione in corso + precedente), dalla più recente.
@@ -59,9 +60,18 @@ def build_player(player: dict, games: list[dict], *, season_games: list[dict], q
         if not proj:
             continue
         dk = (props or {}).get(mk)
+        # modello v2 (tarato sulle linee vere DraftKings) per i mercati principali
+        v2 = M2.project(src, mk, b2b=b2b, **(ctx2 or {})) if mk in M2.MARKETS2 else None
+        if v2:
+            v2 = {'projection': v2['projection'], 'sd': v2['sd'], 'wm': M2.PARAMS['wm'], 'prior': M2.PARAMS['prior'][mk]}
+            proj = dict(proj, projection=v2['projection'], sd=v2['sd'])
         line = dk['line'] if dk else estimate_line(proj['projection'])
-        p_model = M.p_over_model(vals, line, proj['projection'], proj['base'], proj['sd'])
-        fin = M.p_over_final(p_model, dk, line, p_model)
+        if v2:
+            p_model = M2.p_line(v2['projection'], v2['sd'], line)
+            fin = {'p': M2.p_over(line, v2, dk), 'pMarket': dk.get('pOverMarket') if dk else None}
+        else:
+            p_model = M.p_over_model(vals, line, proj['projection'], proj['base'], proj['sd'])
+            fin = M.p_over_final(p_model, dk, line, p_model)
         p_fin = _r(fin['p'])  # tutti i numeri mostrati partono dalla stessa probabilità arrotondata
         season_vals = M.series(season_games, mk) if mk not in Q1 else vals
         h2h_src = career_vs_opp if career_vs_opp is not None else [g for g in games if g.get('oppId') == opp_id]
@@ -73,6 +83,10 @@ def build_player(player: dict, games: list[dict], *, season_games: list[dict], q
                    'line': line, 'l10': rates['L10'], 'season': rates['season'], 'dvpRank': d['rank'] if d else None,
                    'status': status, 'games': out['gamesSeason']}
         fails = M.star_fails(star_in)
+        under_in = {'pUnder': _r(1 - p_fin) if p_fin is not None else None, 'hasDK': bool(dk), 'odds': dk['under'] if dk else None,
+                    'projection': proj['projection'], 'line': line, 'l10': _under_rate(vals, line, 10),
+                    'season': _under_rate(season_vals, line), 'dvpRank': d['rank'] if d else None, 'status': status, 'games': out['gamesSeason']}
+        ufails = M.under_star_fails(under_in) if v2 else ['solo mercati principali']
         out['markets'][mk] = {
             'projection': proj['projection'], 'base': proj['base'], 'sd': proj['sd'], 'seasonAvg': proj['seasonAvg'],
             'factors': proj['factors'], 'line': line, 'lineSource': 'dk' if dk else 'stima', 'dk': dk,
@@ -80,15 +94,25 @@ def build_player(player: dict, games: list[dict], *, season_games: list[dict], q
             'minOdds': M.min_odds(p_fin), 'ev': _r(M.ev(p_fin, dk['over'])) if dk else None,
             'rates': {k: _r(v) for k, v in rates.items()}, 'h2hGames': len(h2h_vals),
             'dvp': {k: v for k, v in d.items() if k != 'factor'} if d else None,
-            'star': not fails, 'starFails': fails,
+            'star': not fails, 'starFails': fails, 'starUnder': not ufails, 'underFails': ufails,
+            'evUnder': _r(M.ev(1 - p_fin, dk['under'])) if dk and p_fin is not None else None,
+            **({'v2': v2} if v2 else {}),
         }
-    # al massimo un suggerimento per giocatore: il mercato con il valore migliore
-    stars = [(mk, m) for mk, m in out['markets'].items() if m['star']]
-    best = max(stars, key=lambda x: ((x[1]['ev'] if x[1]['ev'] is not None else -1), x[1]['p'])) if stars else None
+    # al massimo un suggerimento per giocatore (Over o Under): quello con il valore migliore
+    stars = [(mk, 'over', m['ev'], m['p']) for mk, m in out['markets'].items() if m['star']]
+    stars += [(mk, 'under', m['evUnder'], 1 - m['p']) for mk, m in out['markets'].items() if m.get('starUnder')]
+    best = max(stars, key=lambda x: ((x[2] if x[2] is not None else -1), x[3])) if stars else None
     for mk, m in out['markets'].items():
-        m['star'] = bool(best and mk == best[0])
+        m['star'] = bool(best and mk == best[0] and best[1] == 'over')
+        m['starUnder'] = bool(best and mk == best[0] and best[1] == 'under')
     out['bestStar'] = best[0] if best else None
+    out['bestSide'] = best[1] if best else None
     return out
+
+
+def _under_rate(vals, line, n=None):
+    xs = vals[:n] if n else vals
+    return (sum(1 for v in xs if v < line) / len(xs)) if xs else None
 
 def team_absence(season_archive: list[dict], team_id: str, out_ids: set[str],
                  recent_games: int = 10, min_played: int = 5, min_minutes: float = 20.0) -> dict:

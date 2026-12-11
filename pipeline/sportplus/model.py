@@ -173,6 +173,39 @@ def hit_rate(vals: list[float], line: float, n: int | None = None):
         return None
     return sum(1 for v in xs if v > line) / len(xs)
 
+UNDER_STAR = {'p_with_dk': 0.55, 'ev_with_dk': 0.04, 'p_without_dk': 0.60, 'l10': 0.60, 'season': 0.55, 'dvp_rank': 18}
+
+
+def under_star_fails(c: dict) -> list[str]:
+    """Motivi per cui un Under NON è suggerito (lista vuota = ★). Stessi controlli dell'Over, al contrario:
+    c: {pUnder, hasDK, odds (Under), projection, line, l10 (quota Under), season (quota Under), dvpRank, status, games}"""
+    f = []
+    p = c.get('pUnder')
+    if p is None:
+        return ['probabilità assente']
+    if c.get('hasDK'):
+        if p < UNDER_STAR['p_with_dk']:
+            f.append('probabilità sotto 55%')
+        e = ev(p, c.get('odds'))
+        if e is None or e < UNDER_STAR['ev_with_dk']:
+            f.append('valore atteso sotto +4%')
+    elif p < UNDER_STAR['p_without_dk']:
+        f.append('probabilità sotto 60% (senza linea DraftKings)')
+    if c.get('projection') is None or c['projection'] >= c['line']:
+        f.append('proiezione non sotto la linea')
+    if c.get('l10') is None or c['l10'] < UNDER_STAR['l10']:
+        f.append('meno di 6 su 10 sotto la linea')
+    if c.get('season') is None or c['season'] < UNDER_STAR['season']:
+        f.append('stagione sotto il 55%')
+    if c.get('dvpRank') is not None and c['dvpRank'] > UNDER_STAR['dvp_rank']:
+        f.append('la difesa avversaria concede molto al ruolo')
+    if (c.get('status') or '').strip().lower() in DOUBTFUL or (c.get('status') or '').lower() == 'out':
+        f.append('giocatore in dubbio o fuori')
+    if (c.get('games') or 0) < STAR['games']:
+        f.append('meno di 8 partite giocate')
+    return f
+
+
 def star_fails(c: dict) -> list[str]:
     """Motivi per cui un Over NON è suggerito (lista vuota = ★).
     c: {p, hasDK, odds, projection, line, l10, season, dvpRank, status, games}"""

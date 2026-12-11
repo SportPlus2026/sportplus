@@ -42,7 +42,7 @@ def js_round4(x):
 
 def nba_pool(day, games):
     """Selezioni NBA: Over/Under sulle linee di riferimento con probabilità nella fascia (le ★ sempre), max 2 per partita."""
-    stars = {f"{x['gameId']}|{x['playerId']}|{x['market']}" for x in (day or {}).get('picks') or []}
+    stars = {f"{x['gameId']}|{x['playerId']}|{x['market']}": x.get('side') or 'over' for x in (day or {}).get('picks') or []}
     out = []
     for g in games or []:
         gm = g.get('game')
@@ -56,18 +56,19 @@ def nba_pool(day, games):
             for mk, m in (p.get('markets') or {}).items():
                 if m.get('p') is None:
                     continue
-                star = f"{gm['id']}|{p['id']}|{mk}" in stars
+                star_side = stars.get(f"{gm['id']}|{p['id']}|{mk}")
+                star = star_side is not None
                 ref = bool(m.get('dk')) and m['dk'].get('line') == m.get('line')
                 if not ref and not star:
                     continue          # senza linea di riferimento solo gli Over ★ (linea stimata, già verificati)
-                sides = (('over', m['p'], m['dk'].get('over')), ('under', 1 - m['p'], m['dk'].get('under'))) if ref else (('over', m['p'], None),)
+                sides = (('over', m['p'], m['dk'].get('over')), ('under', 1 - m['p'], m['dk'].get('under'))) if ref else ((star_side, m['p'] if star_side == 'over' else 1 - m['p'], None),)
                 for side, prob, odds in sides:
-                    if not (NBA_BAND[0] <= prob <= NBA_BAND[1]) and not (star and side == 'over'):
+                    if not (NBA_BAND[0] <= prob <= NBA_BAND[1]) and not (star and side == star_side):
                         continue
                     label = f"{p['name']} {'Over' if side == 'over' else 'Under'} {num1(m['line'])} {SHORT_NBA.get(mk, mk)}"
                     cands.append({'sport': 'nba', 'group': 'nba', 'groupName': 'NBA', 'matchId': gm['id'], 'start': gm['date'], 'match': match,
                                   'label': label, 'p': js_round4(prob), 'odds': odds or None, 'book': 'DraftKings' if odds else None,
-                                  'star': bool(star and side == 'over'), 'player': p['id'],
+                                  'star': bool(star and side == star_side), 'player': p['id'],
                                   'leg': {'gameId': gm['id'], 'playerId': p['id'], 'name': p['name'], 'team': p.get('team'), 'opp': p.get('opp'),
                                           'market': mk, 'line': m['line'], 'side': side, 'gameLabel': match}})
         cands.sort(key=lambda c: (-int(c['star']), -c['p']))   # ordinamento stabile come in JavaScript

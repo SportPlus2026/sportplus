@@ -12,7 +12,7 @@ import argparse, datetime as dt, json, os, sys, time, urllib.request, urllib.err
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(__file__))
-from sportplus import parse as P, season as S, board as B
+from sportplus import parse as P, season as S, board as B, model as M, model2 as M2
 
 SITE = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba'
 CORE = 'https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba'
@@ -250,6 +250,7 @@ def build_day(store: Store, day: dt.date, archive: list[dict], playing_yesterday
             out_ids = {a['id'] for a in ath if (injuries.get(a['id']) or {}).get('status') == 'Out'}
             absence = B.team_absence(archive, team['id'], out_ids)
             b2b = B.played_yesterday(archive, team['id'], yesterday) or team['id'] in (playing_yesterday or set())
+            ctx2 = context_v2(archive, gm, side, out_ids)
             logs = pmap(lambda a: (a, player_logs(store, a['id'])), ath)
             for a, lg in logs:
                 if not lg:
@@ -267,7 +268,7 @@ def build_day(store: Store, day: dt.date, archive: list[dict], playing_yesterday
                 st = (injuries.get(a['id']) or {}).get('status')
                 b = B.build_player(a, recent, season_games=cur, q1_games=q1_games, opp_id=opp['id'], home=(side == 'home'),
                                    props=props.get(a['id']), status=st, pace=pace, tables=tables, dvp_tab=dvp_tab,
-                                   absence=absence, b2b=b2b, career_vs_opp=vs_opp)
+                                   absence=absence, b2b=b2b, career_vs_opp=vs_opp, ctx2=ctx2)
                 b['team'] = team['abbr']; b['teamId'] = team['id']; b['opp'] = opp['abbr']; b['home'] = side == 'home'
                 b['injury'] = injuries.get(a['id'])
                 cur_ids = {r['eventId'] for r in cur}
@@ -318,15 +319,33 @@ def key_absences(out_games, injuries, archive, min_minutes=15.0):
     out.sort(key=lambda x: (x['status'].lower() != 'out', -x['ppg']))
     return out
 
+def context_v2(archive, gm, side, out_ids):
+    """Contesto della partita per il modello v2: punti attesi della squadra (totale e spread), sua media recente,
+    spread dal suo punto di vista, volume dei titolari fuori stasera."""
+    tid = gm[side]['id']
+    odds = gm.get('odds') or {}
+    sp, total = odds.get('spreadLine'), odds.get('totalLine')
+    spread = None if sp is None else (sp if side == 'home' else -sp)
+    implied = None if (spread is None or total is None) else total / 2 - spread / 2
+    pts = [g['teams'][tid].get('pts') or 0 for g in sorted([g for g in archive if tid in (g.get('teams') or {})],
+                                                          key=lambda g: (g['date'], g['id']))[-15:]]
+    return {'implied': implied, 'team_avg_pts': (sum(pts) / len(pts)) if len(pts) >= 5 else None, 'spread': spread,
+            'freed': M2.freed_by_absent(archive, tid, out_ids)}
+
+
 def summarize(day, out_games, injuries, archive=()):
     picks = []
     for og in out_games:
         for p in og['players']:
             if p['bestStar']:
                 m = p['markets'][p['bestStar']]
+                under = p.get('bestSide') == 'under'
+                pu = round(1 - m['p'], 4)
                 picks.append({'gameId': og['game']['id'], 'playerId': p['id'], 'nbaId': p.get('nbaId'), 'name': p['name'], 'team': p['team'],
-                              'opp': p['opp'], 'market': p['bestStar'], 'line': m['line'], 'p': m['p'], 'ev': m['ev'],
-                              'minOdds': m['minOdds']})
+                              'opp': p['opp'], 'market': p['bestStar'], 'line': m['line'], 'side': 'under' if under else 'over',
+                              'p': pu if under else m['p'], 'ev': m.get('evUnder') if under else m['ev'],
+                              'minOdds': M.min_odds(pu) if under else m['minOdds'],
+                              'odds': (m['dk'] or {}).get('under' if under else 'over') if m.get('dk') and m['dk'].get('line') == m['line'] else None})
     picks.sort(key=lambda x: -(x['ev'] or 0))
     return {'date': day.isoformat(), 'games': [og['game'] for og in out_games], 'picks': picks,
             'absences': key_absences(out_games, injuries, archive),
@@ -362,7 +381,8 @@ def verify_suggestions(store: Store, archive: list[dict], extra: dict | None = N
             else:
                 v = M.market_value(M.add_derived(row), p['market'])
                 p['actual'] = v
-                p['result'] = 'vinto' if v is not None and v > p['line'] else 'perso'
+                won = v is not None and (v < p['line'] if p.get('side') == 'under' else v > p['line'])
+                p['result'] = 'vinto' if won else 'perso'
             changed = True
         if changed:
             store.write(d, 'nba', 'suggestions', fn)
@@ -377,10 +397,24 @@ def summarize_verification(days: list[dict]) -> dict:
         done = [p for p in picks if p.get('result') in ('vinto', 'perso')]
         won = sum(1 for p in done if p['result'] == 'vinto')
         return {'n': len(done), 'won': won, 'rate': round(won / len(done), 4) if done else None}
+
+    def quality(picks):
+        """Rendimento alla quota DraftKings (1 unità a giocata) e fedeltà delle probabilità per fascia."""
+        done = [p for p in picks if p.get('result') in ('vinto', 'perso')]
+        wo = [p for p in done if p.get('odds')]
+        profit = sum((p['odds'] - 1) if p['result'] == 'vinto' else -1 for p in wo)
+        bands = []
+        for lo in (0.5, 0.55, 0.6, 0.65, 0.7):
+            b = [p for p in done if lo <= (p.get('p') or 0) < lo + 0.05 or (lo == 0.7 and (p.get('p') or 0) >= 0.7)]
+            if b:
+                bands.append({'from': lo, 'n': len(b), 'expected': round(sum(p['p'] for p in b) / len(b), 4),
+                              'real': round(sum(p['result'] == 'vinto' for p in b) / len(b), 4)})
+        return {'nOdds': len(wo), 'roi': round(profit / len(wo), 4) if wo else None, 'bands': bands}
     out = {}
     for label, n_days in (('7', 7), ('30', 30), ('tutto', 100000)):
         sel = [p for d in days if (today - _dt.date.fromisoformat(d['date'])).days <= n_days for p in d['picks']]
-        out[label] = {'total': agg(sel), 'byMarket': {mk: agg([p for p in sel if p['market'] == mk]) for mk in sorted({p['market'] for p in sel})}}
+        out[label] = {'total': agg(sel), 'byMarket': {mk: agg([p for p in sel if p['market'] == mk]) for mk in sorted({p['market'] for p in sel})},
+                      'bySide': {s: agg([p for p in sel if (p.get('side') or 'over') == s]) for s in ('over', 'under')}, **quality(sel)}
     out['days'] = [{'date': d['date'], 'picks': d['picks']} for d in days[-30:]]
     return out
 

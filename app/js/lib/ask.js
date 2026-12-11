@@ -199,7 +199,8 @@ function playerAnswer(q, { g, p }, data) {
     text.push(`Con la tua quota ${n2(userOdds)} il valore atteso è ${evv >= 0 ? '+' : ''}${n1(evv * 100)}%: ${evv >= 0.04 ? 'la giocata ha valore' : evv >= 0 ? 'margine minimo' : 'la quota è troppo bassa, non conviene'}.`);
   }
   if (!wantUnder) {
-    if (p.bestStar === mk && (line === m.line || r.star)) text.push('★ È uno degli Over consigliati di oggi.');
+    if (p.bestStar === mk && p.bestSide === 'under' && line === m.line) text.push('★ L’Under è una delle giocate consigliate di oggi.');
+    else if (p.bestStar === mk && p.bestSide !== 'under' && (line === m.line || r.star)) text.push('★ È uno degli Over consigliati di oggi.');
     else if (r.fails.length) text.push(`Non è ★ perché: ${r.fails.join(', ')}.`);
   }
   if (st && st !== 'active') text.push('Attenzione: il giocatore è in dubbio, controlla prima dell’inizio.');
@@ -209,14 +210,14 @@ function playerAnswer(q, { g, p }, data) {
 function stars(day, games, market) {
   let picks = day.picks || [];
   if (market) picks = picks.filter((x) => x.market === market);
-  if (!picks.length) return { text: [market ? `Oggi nessun Over ★ su ${SHORT[market]}.` : 'Oggi nessun Over supera tutti i controlli per la ★. Meglio non forzare: guarda le probabilità più alte o le giocate con la tua quota.'],
+  if (!picks.length) return { text: [market ? `Oggi nessuna giocata ★ su ${SHORT[market]}.` : 'Oggi nessuna giocata supera tutti i controlli per la ★. Meglio non forzare: guarda le probabilità più alte o le giocate con la tua quota.'],
     items: [], chips: ['Probabilità più alte', 'Come scegliete le ★?'] };
   // prima quelle con linea di riferimento (per valore), poi quelle su linea stimata (per probabilità)
   const items = picks.slice().sort((a, b) => (b.ev != null) - (a.ev != null) || (b.ev ?? 0) - (a.ev ?? 0) || b.p - a.p).map((x) => ({
-    label: `${x.name} Over ${n1(x.line)} ${SHORT[x.market]}`,
+    label: `${x.name} ${x.side === 'under' ? 'Under' : 'Over'} ${n1(x.line)} ${SHORT[x.market]}`,
     sub: `${x.team} contro ${x.opp} · probabilità ${pct(x.p)} · quota minima ${n2(x.minOdds)} · ${x.ev != null ? `valore ${x.ev >= 0 ? '+' : ''}${n1(x.ev * 100)}%` : 'linea stimata'}`,
     player: { gameId: x.gameId, playerId: x.playerId, market: x.market } }));
-  return { text: [`${picks.length} Over ★ ${market ? 'su ' + SHORT[market] + ' ' : ''}per ${games.length ? 'questa giornata' : 'oggi'}. Giocali solo se il tuo sito paga almeno la quota minima.`], items, chips: ['Come scegliete le ★?'] };
+  return { text: [`${picks.length} giocate ★ ${market ? 'su ' + SHORT[market] + ' ' : ''}per ${games.length ? 'questa giornata' : 'oggi'}. Giocali solo se il tuo sito paga almeno la quota minima.`], items, chips: ['Come scegliete le ★?'] };
 }
 
 function top(games, market, side, teams) {
@@ -238,7 +239,7 @@ function top(games, market, side, teams) {
   return {
     text: [`${side === 'over' ? 'Over' : 'Under'} con la probabilità più alta${market ? ' su ' + SHORT[market] : ''}${want.size ? ' per ' + [...want].join(', ') : ''} (solo linee di riferimento). Probabilità alta non vuol dire valore: confronta sempre la tua quota con la quota minima.`],
     items: best.map(({ g, p, k, m, ps }) => ({ label: `${p.name} ${side === 'over' ? 'Over' : 'Under'} ${n1(m.line)} ${SHORT[k]}`,
-      sub: `${p.team} ${p.home ? 'vs' : '@'} ${p.opp} · ${pct(ps)} · quota minima ${n2(Math.floor(100 / ps + 0.5) / 100)}${side === 'over' && p.bestStar === k ? ' · ★' : ''}`,
+      sub: `${p.team} ${p.home ? 'vs' : '@'} ${p.opp} · ${pct(ps)} · quota minima ${n2(Math.floor(100 / ps + 0.5) / 100)}${(p.bestSide || 'over') === side && p.bestStar === k ? ' · ★' : ''}`,
       player: { gameId: g.game.id, playerId: p.id, market: k } })),
     chips: side === 'over' ? ['Migliori under'] : ['Probabilità più alte']
   };

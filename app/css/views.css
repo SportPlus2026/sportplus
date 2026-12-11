@@ -383,3 +383,14 @@ button.ak-item { cursor: pointer; } button.ak-item:active { border-color: rgba(0
 .sc-others-h { display: flex; flex-direction: column; gap: 2px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.14); }
 .sc-others-h b { font-size: 13.5px; color: var(--text-hi); } .sc-others-h small { font-size: 11px; color: var(--muted); }
 .sc-other { display: inline-block; margin-top: 3px; font-size: 10px; color: var(--warn, #FFB86B); background: rgba(255,184,107,0.12); }
+/* Verifica: qualità delle giocate */
+.vq { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.vq-roi { display: flex; flex-direction: column; } .vq-roi small, .vq-cap { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+.vq-roi b { font-family: var(--display); font-size: 24px; } .vq-roi b.up { color: var(--over); } .vq-roi b.dn { color: var(--under); }
+.vq-roi span { font-size: 11.5px; color: var(--muted); }
+.vq-sides { display: flex; gap: 14px; font-size: 13px; color: var(--text-hi); font-weight: 600; }
+.vq-band { display: grid; grid-template-columns: 70px 1fr 86px; gap: 8px; align-items: center; font-size: 12px; }
+.vq-band .tr { position: relative; height: 10px; border-radius: 5px; background: rgba(255,255,255,0.07); overflow: hidden; }
+.vq-band .tr i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; }
+.vq-band .tr i.exp { background: rgba(255,255,255,0.18); } .vq-band .tr i.real { background: var(--brand-hi); height: 4px; top: 3px; }
+.vq-band b { text-align: right; color: var(--text-hi); }

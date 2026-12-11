@@ -18,7 +18,7 @@ export const minOdds = (p) => Math.floor(100 / p + 0.5) / 100;
 
 // Selezioni NBA: Over/Under sulle linee di riferimento (DraftKings) con probabilità nella fascia; al massimo 2 per partita
 export function nbaPool(day, games) {
-  const stars = new Set((day?.picks || []).map((x) => `${x.gameId}|${x.playerId}|${x.market}`));
+  const stars = new Map((day?.picks || []).map((x) => [`${x.gameId}|${x.playerId}|${x.market}`, x.side || 'over']));
   const out = [];
   for (const g of games || []) {
     const gm = g.game;
@@ -29,14 +29,15 @@ export function nbaPool(day, games) {
       if (['out', 'doubtful'].includes(String(p.status || '').toLowerCase())) continue;
       for (const [mk, m] of Object.entries(p.markets || {})) {
         if (m.p == null) continue;
-        const star = stars.has(`${gm.id}|${p.id}|${mk}`);
+        const starSide = stars.get(`${gm.id}|${p.id}|${mk}`);
+        const star = starSide != null;
         const ref = m.dk && m.dk.line === m.line;
         if (!ref && !star) continue;   // senza linea di riferimento solo gli Over ★ (linea stimata, già verificati)
-        for (const [side, prob, odds] of ref ? [['over', m.p, m.dk.over], ['under', 1 - m.p, m.dk.under]] : [['over', m.p, null]]) {
-          if (!(prob >= NBA_BAND[0] && prob <= NBA_BAND[1]) && !(star && side === 'over')) continue;
+        for (const [side, prob, odds] of ref ? [['over', m.p, m.dk.over], ['under', 1 - m.p, m.dk.under]] : [[starSide, starSide === 'over' ? m.p : 1 - m.p, null]]) {
+          if (!(prob >= NBA_BAND[0] && prob <= NBA_BAND[1]) && !(star && side === starSide)) continue;
           const label = `${p.name} ${side === 'over' ? 'Over' : 'Under'} ${num1(m.line)} ${SHORT_NBA[mk] || mk}`;
           cands.push({ sport: 'nba', group: 'nba', groupName: 'NBA', matchId: gm.id, start: gm.date, match, label, p: Math.round(prob * 1e4) / 1e4,
-            odds: odds || null, book: odds ? 'DraftKings' : null, star: star && side === 'over', player: p.id,
+            odds: odds || null, book: odds ? 'DraftKings' : null, star: star && side === starSide, player: p.id,
             leg: { gameId: gm.id, playerId: p.id, name: p.name, team: p.team, opp: p.opp, market: mk, line: m.line, side, gameLabel: match } });
         }
       }

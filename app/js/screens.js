@@ -74,16 +74,16 @@ export function renderHome(box, ctx) {
     const colors = teamColors(day);
     const picks = day.picks || [];
     fill(box, 
-      h('div', { class: 'vw-h2' }, h('h2', {}, 'Over consigliati'), h('span', {}, picks.length ? `${picks.length} · 1 per giocatore` : '')),
+      h('div', { class: 'vw-h2' }, h('h2', {}, 'Giocate consigliate'), h('span', {}, picks.length ? `${picks.length} · 1 per giocatore` : '')),
       picks.length ? picks.map((p) => h('button', { class: 'sp-card vw-pick', onclick: () => ctx.openPlayer(p.gameId, p.playerId, p.market) },
         avatar(p.name, colors[p.team], 46, p.nbaId),
         h('div', { style: { flex: '1', minWidth: '0', display: 'flex', flexDirection: 'column', gap: '3px' } },
           h('div', { class: 'nm' }, p.name, ' ', h('span', { class: 'vw-star' }, '★')),
-          h('div', { class: 'mk' }, `Over ${num(p.line)} ${MARKETS[p.market][1]}`),
+          h('div', { class: 'mk' }, `${p.side === 'under' ? 'Under' : 'Over'} ${num(p.line)} ${MARKETS[p.market][1]}`),
           h('div', { class: 'sub' }, `${p.team} vs ${p.opp} · quota min ${odds(p.minOdds)}`)),
         h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' } },
           h('span', { class: 'vw-prob' }, pct(p.p)), h('span', { class: 'sub' }, p.ev != null ? 'EV ' + evTxt(p.ev) : 'senza linea DK'))))
-        : h('div', { class: 'sp-card vw-msg' }, 'Oggi nessun Over supera tutti i controlli. Meglio nessun suggerimento che uno sbagliato.'),
+        : h('div', { class: 'sp-card vw-msg' }, 'Oggi nessuna giocata supera tutti i controlli. Meglio nessun suggerimento che uno sbagliato.'),
       h('div', { class: 'vw-h2' }, h('h2', {}, 'Assenze da tenere d’occhio')),
       (day.absences || []).length ? day.absences.slice(0, 12).map((a) => {
         const st = statusIt(a.status) || { label: a.status, cls: 'doubt' };
@@ -310,14 +310,15 @@ function propRow({ g, p, m }, ctx, colors) {
     const over = r.p >= 0.5;
     // la stella è la stessa ovunque: quella del server sulla sua linea; se l'utente
     // sposta la linea resta solo se l'Over supera ancora tutti i controlli
-    const star = p.bestStar === mk && (line === m.line || r.star);
+    const underStar = p.bestStar === mk && p.bestSide === 'under' && line === m.line;
+    const star = underStar || (p.bestStar === mk && p.bestSide !== 'under' && (line === m.line || r.star));
     card.classList.toggle('star', !!star);
     const st = statusIt(p.status);
     fill(body, 
       h('button', { class: 'top', onclick: () => ctx.openPlayer(g.game.id, p.id, mk) },
         avatar(p.name, colors[p.team], 40, p.nbaId),
         h('div', { style: { flex: '1', minWidth: '0' } },
-          h('div', { style: { fontSize: '14px', fontWeight: '600', color: 'var(--text-hi)' } }, p.name, star ? h('span', { class: 'vw-star' }, ' ★') : null),
+          h('div', { style: { fontSize: '14px', fontWeight: '600', color: 'var(--text-hi)' } }, p.name, star ? h('span', { class: 'vw-star' }, underStar ? ' ★ Under' : ' ★') : null),
           h('div', { style: { fontSize: '11px', color: 'var(--muted-2)' } }, `${p.team} ${p.home ? 'vs' : '@'} ${p.opp} · ${p.role || p.pos || ''} · ${num(p.min)} min`,
             st ? h('span', { class: `vw-tag ${st.cls}`, style: { marginLeft: '6px' } }, st.label) : null)),
         h('span', { class: `vw-side ${over ? 'o' : 'u'}` }, `${over ? 'Over' : 'Under'} ${pct(over ? r.p : 1 - r.p)}`)),
@@ -462,7 +463,8 @@ function drawPlayer(box, ctx, g, p, color) {
     live.style.minHeight = live.offsetHeight + 'px';
     fill(live, 
       h('section', { class: 'sp-card pl-sec' },
-        h('h2', {}, 'La giocata', p.bestStar === mk && (ui.line === m.line || r.star) ? h('small', { style: { color: 'var(--over)' } }, '★ Over suggerito') : null),
+        h('h2', {}, 'La giocata', p.bestStar === mk && p.bestSide === 'under' && ui.line === m.line ? h('small', { style: { color: 'var(--over)' } }, '★ Under suggerito')
+          : p.bestStar === mk && p.bestSide !== 'under' && (ui.line === m.line || r.star) ? h('small', { style: { color: 'var(--over)' } }, '★ Over suggerito') : null),
         h('div', { class: 'pl-box' },
           h('div', { class: 'pl-ou' + (bestOver ? ' best' : '') },
             h('div', { class: 't', style: { color: 'var(--over)' } }, `OVER ${num(ui.line)}`),
@@ -586,11 +588,27 @@ function roleName(r, singular) {
 }
 
 // ── Verifica dei suggerimenti ────────────────────────────────
+// Qualità delle giocate: rendimento alla quota vera, Over e Under, probabilità dette contro risultati
+function verifyQuality(x) {
+  const sides = Object.entries(x.bySide || {}).filter(([, s]) => s.n);
+  const bands = (x.bands || []).filter((b) => b.n >= 3);
+  if (!x.nOdds && !sides.length && !bands.length) return null;
+  return h('div', { class: 'sp-card vq' },
+    x.nOdds ? h('div', { class: 'vq-roi' }, h('small', {}, 'Rendimento alla quota DraftKings'),
+      h('b', { class: x.roi >= 0 ? 'up' : 'dn' }, `${x.roi >= 0 ? '+' : ''}${num(x.roi * 100, 1)}%`),
+      h('span', {}, `${x.nOdds} giocate con quota vera, 1 unità ciascuna`)) : null,
+    sides.length ? h('div', { class: 'vq-sides' }, sides.map(([s, a]) => h('span', {}, `${s === 'over' ? 'Over' : 'Under'}: ${a.won}/${a.n} (${pct(a.rate)})`))) : null,
+    bands.length ? [h('small', { class: 'vq-cap' }, 'Probabilità detta → risultato vero'),
+      bands.map((b) => h('div', { class: 'vq-band' }, h('span', {}, `${Math.round(b.from * 100)}%${b.from >= 0.7 ? '+' : '–' + Math.round(b.from * 100 + 5) + '%'}`),
+        h('div', { class: 'tr' }, h('i', { class: 'exp', style: { width: (b.expected * 100) + '%' } }), h('i', { class: 'real', style: { width: (b.real * 100) + '%' } })),
+        h('b', {}, `${pct(b.real)} su ${b.n}`)))] : null);
+}
+
 export function renderVerify(box, ctx) {
   loading(box);
   import('./nba.js').then(({ loadVerification }) => loadVerification()).then((v) => {
     const period = ctx.state.verifyPeriod || '30';
-    if (!v || !v[period]) return message(box, 'Ancora nessun suggerimento verificato. Ogni giorno registriamo gli Over ★ e il giorno dopo controlliamo com’è andata.');
+    if (!v || !v[period]) return message(box, 'Ancora nessun suggerimento verificato. Ogni giorno registriamo le giocate ★ e a fine partita controlliamo com’è andata.');
     const t = v[period].total;
     const rate = t.rate;
     const circ = 2 * Math.PI * 40;
@@ -604,9 +622,10 @@ export function renderVerify(box, ctx) {
       h('div', { class: 'sp-card', style: { padding: '18px', display: 'flex', alignItems: 'center', gap: '18px', borderColor: 'rgba(61,255,154,0.35)' } },
         h('div', { style: { position: 'relative', width: '96px', height: '96px', flexShrink: '0' } }, h('div', { html: ring }),
           h('div', { style: { position: 'absolute', inset: '0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--display)', fontSize: '22px', fontWeight: '700', color: 'var(--over)' } }, pct(rate))),
-        h('div', {}, h('div', { style: { fontSize: '13px', color: 'var(--muted)' } }, 'Over ★ suggeriti'),
+        h('div', {}, h('div', { style: { fontSize: '13px', color: 'var(--muted)' } }, 'Giocate ★ suggerite'),
           h('div', { style: { fontFamily: 'var(--display)', fontSize: '22px', fontWeight: '700', color: 'var(--text-hi)' } }, `${t.won} su ${t.n}`),
           h('div', { style: { fontSize: '12px', color: 'var(--muted)' } }, 'riusciti (i giocatori non scesi in campo non contano)'))),
+      verifyQuality(v[period]),
       h('div', { class: 'vw-h2' }, h('h2', {}, 'Per mercato')),
       Object.entries(v[period].byMarket).filter(([, x]) => x.n).sort((a, b) => b[1].n - a[1].n).map(([mk, x]) =>
         h('div', { class: 'pl-dvp', style: { fontSize: '13px' } }, h('span', { class: 'nm' }, SHORT[mk] || mk),
@@ -616,7 +635,7 @@ export function renderVerify(box, ctx) {
       days.length ? days.map((d) => h('div', { class: 'sp-card', style: { padding: '12px', display: 'flex', flexDirection: 'column', gap: '6px' } },
         h('b', { style: { fontSize: '13px' } }, dayLabel(d.date)),
         d.picks.length ? d.picks.map((p) => h('div', { class: 'bt-leg' },
-          h('span', {}, `${p.name} Over ${num(p.line)} ${SHORT[p.market] || p.market}`),
+          h('span', {}, `${p.name} ${p.side === 'under' ? 'Under' : 'Over'} ${num(p.line)} ${SHORT[p.market] || p.market}`),
           h('span', { class: `bt-res ${{ vinto: 'won', perso: 'lost', 'non giocato': 'void' }[p.result] || ''}` },
             p.result ? `${p.result}${p.actual != null ? ' (' + num(p.actual, 0) + ')' : ''}` : 'da giocare'))) : h('span', { class: 'bt-sub' }, 'Nessun suggerimento.')))
         : null);

@@ -318,7 +318,7 @@ with sync_playwright() as pw:
     check('con/senza: compagno fuori stasera, 5 partite con e 5 senza', 'Compagno Prova' in ww and 'Fuori stasera' in ww and ww.count('/5') == 2, ww)
     p.tap('button[aria-label=Indietro]')
     # Verifica (dati di esempio con esiti)
-    p.evaluate("""window.__MOCK.docs['sports/nba/meta/verification'] = {'30': {total: {n: 4, won: 3, rate: 0.75}, byMarket: {pts: {n: 3, won: 2, rate: 0.6667}, pra: {n: 1, won: 1, rate: 1}}},
+    p.evaluate("""window.__MOCK.docs['sports/nba/meta/verification'] = {'30': {total: {n: 4, won: 3, rate: 0.75}, byMarket: {pts: {n: 3, won: 2, rate: 0.6667}, pra: {n: 1, won: 1, rate: 1}}, bySide: {over: {n: 3, won: 2, rate: 0.6667}, under: {n: 1, won: 1, rate: 1}}, nOdds: 3, roi: 0.1233, bands: [{from: 0.55, n: 4, expected: 0.58, real: 0.75}]},
       '7': {total: {n: 0, won: 0, rate: null}, byMarket: {}}, tutto: {total: {n: 4, won: 3, rate: 0.75}, byMarket: {}},
       days: [{date: '2026-12-07', picks: [{name: 'Prova Uno', market: 'pts', line: 20.5, result: 'vinto', actual: 24}, {name: 'Prova Due', market: 'pts', line: 10.5, result: 'non giocato', actual: null}]}]}""")
     p.tap('nav.ap-tabs >> text=Verifica')
@@ -326,6 +326,8 @@ with sync_playwright() as pw:
     check('verifica: totale e percentuale', p.is_visible('text=3 su 4') and p.is_visible('text=75%'))
     check('verifica: esiti giorno per giorno', p.is_visible('text=vinto (24)') and p.is_visible('text=non giocato'))
     check('verifica: niente selettore data', p.locator('.vw-date').count() == 0)
+    vq = p.inner_text('.vq')
+    check('verifica: rendimento alla quota vera, Over/Under, probabilità contro risultati', '+12,3%' in vq and 'Under: 1/1' in vq and '75% su 4' in vq, vq)
     p.tap('nav.ap-tabs >> text=Home')
     # partite
     p.tap('nav.ap-tabs >> text=Partite')

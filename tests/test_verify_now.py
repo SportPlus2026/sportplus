@@ -26,7 +26,9 @@ class TestVerifyNow(unittest.TestCase):
         self.st.write({'date': '2026-12-07', 'picks': [
             {'gameId': GID, 'playerId': self.p0['id'], 'name': self.p0['name'], 'market': 'pts', 'line': self.p0['pts'] - 0.5, 'p': 0.6},
             {'gameId': GID, 'playerId': 'nessuno', 'name': 'Fuori', 'market': 'pts', 'line': 10.5, 'p': 0.6},
-            {'gameId': '401937079', 'playerId': self.p0['id'], 'name': self.p0['name'], 'market': 'pts', 'line': 10.5, 'p': 0.6}]},
+            {'gameId': '401937079', 'playerId': self.p0['id'], 'name': self.p0['name'], 'market': 'pts', 'line': 10.5, 'p': 0.6},
+            {'gameId': GID, 'playerId': self.p0['id'], 'name': self.p0['name'], 'market': 'pts', 'line': self.p0['pts'] + 0.5, 'side': 'under', 'p': 0.6},
+            {'gameId': GID, 'playerId': self.p0['id'], 'name': self.p0['name'], 'market': 'pts', 'line': self.p0['pts'] - 0.5, 'side': 'under', 'p': 0.6}]},
             'nba', 'suggestions', '2026-12-07.json')
         m = SP.compact_match(SOC, 'ita.1')
         self.st.write({'2026-12-06': [
@@ -58,8 +60,8 @@ class TestVerifyNow(unittest.TestCase):
                                                       'slips': lambda d, v: pub.update(slips=v)})
         self.assertEqual(set(out), {'nba', 'soccer', 'slips'})
         nba = self.st.read('nba', 'suggestions', '2026-12-07.json')['picks']
-        self.assertEqual([p.get('result') for p in nba], ['vinto', 'non giocato', None])     # la partita non finita resta da giocare
-        self.assertEqual(pub['nba']['tutto']['total'], {'n': 1, 'won': 1, 'rate': 1.0})
+        self.assertEqual([p.get('result') for p in nba], ['vinto', 'non giocato', None, 'vinto', 'perso'])   # Under: vinto sotto la linea
+        self.assertEqual(pub['nba']['tutto']['total'], {'n': 3, 'won': 2, 'rate': round(2 / 3, 4)})
         soc = self.st.read('soccer', 'picks.json')['2026-12-06']
         self.assertEqual(soc[0]['result'], 'won'); self.assertNotIn('result', soc[1])
         self.assertFalse(any('event=999' in u for u in self.asked))                         # iniziata da poco: nemmeno chiesta
