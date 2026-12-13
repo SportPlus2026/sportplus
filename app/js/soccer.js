@@ -476,19 +476,25 @@ function giocatori(ctx, f, b, pre = true) {
     const k = kit(T.color, T.alt);
     const ps = (b.players[side] || []).filter((p) => p.role !== 'POR');
     const others = (b.others?.[side] || []).filter((p) => p.role !== 'POR');
+    const oppT = f[side === 'home' ? 'away' : 'home'];
+    const oppName = oppT.short || oppT.name;
     const card = (p) => {
+        const h2h = v === 'h2h';
         const fo = p.form?.[v];
+        const last = h2h ? p.form?.h2h?.last || [] : p.form?.last || [];
         return h('div', { class: 'sc-player', 'data-id': p.id },
           h('div', { class: 'sc-ph' }, playerFace({ ...p, no: '' }, k, 36),
             h('div', { class: 'nm' }, p.name, h('small', { class: 'sc-pmeta' }, `${p.pos ? p.pos + ' · ' : ''}titolare ${p.starts} · ~${p.mins}'`),
               p.other ? h('span', { class: 'vw-tag sc-other' }, 'titolare nell’ultima partita') : null,
               offIds ? (offIds.has(p.id) ? h('span', { class: 'vw-tag sc-in' }, 'titolare ufficiale') : h('span', { class: 'vw-tag sc-bench' }, 'in panchina')) : null)),
           fo?.n ? h('div', { class: 'sc-form' }, FORM_TILES.map(([s, l]) => h('div', {}, h('small', {}, l), h('b', {}, num(fo[s])),
-            h('span', {}, fo[s + '90'] != null ? `${num(fo[s + '90'])} /90'` : '')))) : p.form ? note('Nessuna presenza con statistiche in questo gruppo.') : null,
-          fo?.n ? note(`${fo.n === 1 ? '1 presenza' : fo.n + ' presenze'} · ${num(fo.min, 0)}' di media`) : null,
-          p.form?.last?.length ? h('details', { class: 'sc-plast' }, h('summary', {}, p.form.last.length === 1 ? 'Ultima partita' : `Ultime ${p.form.last.length} partite`),
+            h('span', {}, fo[s + '90'] != null ? `${num(fo[s + '90'])} /90'` : ''))))
+            : p.form ? note(h2h ? (p.form.h2h ? `Nessun precedente contro ${oppName} nell’archivio.` : 'Testa a testa disponibile dal prossimo aggiornamento.') : 'Nessuna presenza con statistiche in questo gruppo.') : null,
+          fo?.n ? note(`${fo.n === 1 ? '1 presenza' : fo.n + ' presenze'}${h2h ? ` contro ${oppName}` : ''} · ${num(fo.min, 0)}' di media`) : null,
+          last.length ? h('details', { class: 'sc-plast', open: h2h },
+            h('summary', {}, h2h ? (last.length === 1 ? `La partita contro ${oppName}` : `Le ${last.length} partite contro ${oppName}`) : last.length === 1 ? 'Ultima partita' : `Ultime ${last.length} partite`),
             h('div', { class: 'sc-plast-t' }, h('span', {}, ''), ...['Min', 'Tiri', 'Porta', 'F.fatti', 'F.subiti'].map((x) => h('small', {}, x)),
-              p.form.last.map((r) => [h('span', { class: 'opp' }, h('b', {}, r[9] || r[1]), h('small', {}, `${shortDate(r[0])} · ${r[2] ? 'in casa' : 'fuori'}${r[8] ? ' · ' + '⚽'.repeat(Math.min(r[8], 3)) : ''}`)),
+              last.map((r) => [h('span', { class: 'opp' }, h('b', {}, r[9] || r[1]), h('small', {}, `${shortDate(r[0])} · ${r[2] ? 'in casa' : 'fuori'}${r[8] ? ' · ' + '⚽'.repeat(Math.min(r[8], 3)) : ''}`)),
                 ...[r[3], r[4], r[5], r[6], r[7]].map((x) => h('b', {}, num(x, 0)))]).flat())) : null,
           pre ? h('div', { class: 'sc-pm' }, PLAYER_MARKETS.map(([s, n, label]) => {
             const pr = p.p?.[`${s}_${n}`] ?? playerProb(p.exp[s], s, n);
@@ -502,9 +508,9 @@ function giocatori(ctx, f, b, pre = true) {
   };
   const hasForm = ['home', 'away'].some((s) => [...(b.players[s] || []), ...(b.others?.[s] || [])].some((p) => p.form));
   return [
-    hasForm ? h('div', { class: 'vw-row' }, VENUES.map(([k, l]) => h('button', { class: 'vw-chip sq', 'aria-pressed': String(v === k),
+    hasForm ? h('div', { class: 'vw-row' }, [...VENUES, ['h2h', 'Testa a testa']].map(([k, l]) => h('button', { class: 'vw-chip sq', 'aria-pressed': String(v === k),
       onclick: (e) => { ctx.state.splayerVenue = k; const sec = e.target.closest('.sc-body'); if (sec) keepScroll(sec, () => fill(sec, giocatori(ctx, f, b, pre))); } }, l))) : null,
-    note(`Medie a partita nelle ultime 10 presenze${v === 'home' ? ' in casa' : v === 'away' ? ' in trasferta' : ''} (tutte le competizioni); /90' = ogni 90 minuti giocati.${pre ? ' Probabilità se il giocatore parte titolare, calibrate sulle partite passate; se non gioca la selezione si rimborsa.' : ''}`),
+    note(`${v === 'h2h' ? 'Testa a testa: medie a partita del giocatore contro la squadra che affronta stasera (ultime 10 sfide, tutte le stagioni e le competizioni)' : `Medie a partita nelle ultime 10 presenze${v === 'home' ? ' in casa' : v === 'away' ? ' in trasferta' : ''} (tutte le competizioni)`}; /90' = ogni 90 minuti giocati.${pre ? ' Probabilità se il giocatore parte titolare, calibrate sulle partite passate; se non gioca la selezione si rimborsa.' : ''}`),
     team('home'), team('away')];
 }
 

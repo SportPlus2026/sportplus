@@ -92,9 +92,10 @@ def player_index(matches, pids):
     return out
 
 
-def player_form(apps, now_iso, n=10, max_days=400):
+def player_form(apps, now_iso, n=10, max_days=400, opp_id=None):
     """Medie del giocatore nelle ultime n presenze (tiri, tiri in porta, falli fatti e subiti...), anche ogni 90 minuti,
-    in casa e in trasferta (ultime n per parte) e le ultime 5 partite."""
+    in casa e in trasferta (ultime n per parte) e le ultime 5 partite. Con opp_id anche il testa a testa ('h2h'):
+    le sue partite contro quella squadra in tutte le stagioni dell'archivio (ultime n), con le righe partita per partita."""
     recent = [(m, p) for m, p in apps if _days(m['date'], now_iso) <= max_days and m['date'] <= now_iso
               and (p[I['min_out']] or 0) - (p[I['min_in']] or 0) > 0 and (p[I['sh']] is not None or p[I['fo']] is not None)]
     recent.reverse()
@@ -111,15 +112,25 @@ def player_form(apps, now_iso, n=10, max_days=400):
         return out
 
     side_of = lambda p: p[I['side']]
+    opp_of = lambda m, p: m['away' if side_of(p) == 'home' else 'home']
     home = [x for x in recent if side_of(x[1]) == 'home' and not x[0].get('neutral')][:n]
     away = [x for x in recent if side_of(x[1]) == 'away' and not x[0].get('neutral')][:n]
-    last = []
-    for m, p in recent[:5]:
-        opp = m['away' if side_of(p) == 'home' else 'home']
-        last.append([m['date'][:10], opp.get('abbr') or (opp.get('name') or '')[:3].upper(), 1 if side_of(p) == 'home' else 0,
-                     (p[I['min_out']] or 0) - (p[I['min_in']] or 0), p[I['sh']] or 0, p[I['sot']] or 0, p[I['fo']] or 0, p[I['fs']] or 0, p[I['g']] or 0,
-                     opp.get('name') or ''])
-    return {'all': block(recent[:n]), 'home': block(home), 'away': block(away), 'last': last}
+
+    def rows(items):
+        out = []
+        for m, p in items:
+            opp = opp_of(m, p)
+            out.append([m['date'][:10], opp.get('abbr') or (opp.get('name') or '')[:3].upper(), 1 if side_of(p) == 'home' else 0,
+                        (p[I['min_out']] or 0) - (p[I['min_in']] or 0), p[I['sh']] or 0, p[I['sot']] or 0, p[I['fo']] or 0, p[I['fs']] or 0, p[I['g']] or 0,
+                        opp.get('name') or ''])
+        return out
+    out = {'all': block(recent[:n]), 'home': block(home), 'away': block(away), 'last': rows(recent[:5])}
+    if opp_id:
+        h2h = [(m, p) for m, p in apps if m['date'] <= now_iso and opp_of(m, p).get('id') == opp_id
+               and (p[I['min_out']] or 0) - (p[I['min_in']] or 0) > 0 and (p[I['sh']] is not None or p[I['fo']] is not None)]
+        h2h.reverse()
+        out['h2h'] = dict(block(h2h[:n]), last=rows(h2h[:n]))
+    return out
 
 
 def last_lineup(team_id, matches):

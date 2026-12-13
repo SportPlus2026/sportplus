@@ -134,7 +134,9 @@ service cloud.firestore {
       allow read: if isOwner(uid);
       allow create, update: if isOwner(uid) && canUseApp()
         && request.resource.data.keys().hasOnly(['email', 'sites', 'lastSite', 'lastStake',
-              'bankrollStart', 'sessionId', 'notify', 'updatedAt'])
+              'bankrollStart', 'siteCapital', 'sessionId', 'notify', 'updatedAt'])
+        && (!('siteCapital' in request.resource.data)
+            || (request.resource.data.siteCapital is map && request.resource.data.siteCapital.size() <= 14))
         && (!('sites' in request.resource.data)
             || (request.resource.data.sites is list && request.resource.data.sites.size() <= 12))
         && (!('notify' in request.resource.data)

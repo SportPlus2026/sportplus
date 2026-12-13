@@ -40,4 +40,16 @@ export function profitSeries(bets) {
 export const comboOdds = (legs) => round2(legs.reduce((t, l) => t * (l.odds || 1), 1));
 export const possibleWin = (stake, odds) => round2((stake || 0) * (odds || 0));
 
+// Bilancio sito per sito (ogni sito ha le sue quote, le sue linee e il suo capitale): giocate, puntato, profitto,
+// rendimento, vincenti, aperte, saldo. Le giocate senza sito finiscono in "Senza sito". In ordine di giocate.
+export const NO_SITE = 'Senza sito';
+export const siteOf = (b) => (b.site && String(b.site).trim()) || NO_SITE;
+export function bySite(bets, capitals = {}, sites = []) {
+  const names = [...new Set([...sites, ...bets.map(siteOf)])];
+  return names.map((site) => {
+    const mine = bets.filter((b) => siteOf(b) === site);
+    return { site, n: mine.length, ...stats(mine, capitals?.[site] || 0), capital: capitals?.[site] || 0 };
+  }).filter((x) => x.n || x.capital).sort((a, b) => b.n - a.n || a.site.localeCompare(b.site));
+}
+
 function round2(x) { return Math.round(x * 100) / 100; }

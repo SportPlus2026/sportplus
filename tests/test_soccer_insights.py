@@ -81,6 +81,11 @@ class TestPlayerForm(unittest.TestCase):
         self.assertEqual(f['home']['n'], 1); self.assertEqual(f['away']['n'], 0)
         self.assertEqual(f['last'][0][:3], [M1['date'][:10], M1['away']['abbr'], 1]); self.assertEqual(f['last'][0][9], M1['away']['name'])   # nome intero dell'avversario
         self.assertEqual(IN.player_form([], NOW)['all'], {'n': 0})
+        # testa a testa contro l'avversaria di stasera (tutte le stagioni)
+        h = IN.player_form(idx['275444'], NOW, opp_id=M1['away']['id'])['h2h']
+        self.assertEqual(h['n'], 1); self.assertEqual(h['sh'], row[I['sh']] or 0); self.assertEqual(h['last'][0][9], M1['away']['name'])
+        self.assertEqual(IN.player_form(idx['275444'], NOW, opp_id='nessuna')['h2h'], {'n': 0, 'last': []})
+        self.assertNotIn('h2h', IN.player_form(idx['275444'], NOW))
 
     def test_per90(self):
         mk = lambda d, mins, sh: ({'date': d, 'home': {'id': 'x', 'abbr': 'X'}, 'away': {'id': 'y', 'abbr': 'Y'}},

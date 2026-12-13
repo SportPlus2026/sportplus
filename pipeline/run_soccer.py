@@ -431,7 +431,7 @@ def enrich_boards(extras, allm, by_lg, by_team, tl, now_iso, photos_fn, fd, ref_
             b['teams'] = {s: dict(IN.team_profile(f[s]['id'], by_team.get(f[s]['id'], []), now_iso), lgAvg=lg_avg[lg]) for s in ('home', 'away')}
             for s in ('home', 'away'):
                 for pl in b['players'].get(s, []):
-                    pl['form'] = IN.player_form(pidx.get(pl['id'], []), now_iso)
+                    pl['form'] = IN.player_form(pidx.get(pl['id'], []), now_iso, opp_id=f['away' if s == 'home' else 'home']['id'])
                     if pl['id'] in photos:
                         pl['ph'] = photos[pl['id']]
             b['lineups'] = {s: IN.lineup_view(*lus[f[s]['id']], photos) if lus[f[s]['id']][0] else None for s in ('home', 'away')}
@@ -442,7 +442,7 @@ def enrich_boards(extras, allm, by_lg, by_team, tl, now_iso, photos_fn, fd, ref_
                 rows = SB.other_starters(f[s]['id'], by_team.get(f[s]['id'], []), [x['id'] for x in lu['xi']] if lu else [],
                                          {p['id'] for p in b['players'].get(s, [])}, rates) if (lu and rates) else []
                 for pl in rows:
-                    pl['form'] = IN.player_form(pidx.get(pl['id'], []), now_iso)
+                    pl['form'] = IN.player_form(pidx.get(pl['id'], []), now_iso, opp_id=f['away' if s == 'home' else 'home']['id'])
                     if pl['id'] in photos:
                         pl['ph'] = photos[pl['id']]
                 b['others'][s] = rows

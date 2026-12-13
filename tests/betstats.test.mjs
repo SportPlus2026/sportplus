@@ -33,3 +33,20 @@ test('schedina', () => {
   assert.equal(comboOdds([{ odds: 1.9 }, { odds: 1.9 }]), 3.61);
   assert.equal(possibleWin(10, 3.61), 36.1);
 });
+
+import { bySite, NO_SITE } from '../app/js/lib/betstats.js';
+test('bilancio per sito: ogni sito il suo conto', () => {
+  const bets = [
+    { site: 'BGame', stake: 10, status: 'won', payout: 19, date: '2026-12-01' },
+    { site: 'BGame', stake: 10, status: 'lost', payout: 0, date: '2026-12-02' },
+    { site: 'EPlay', stake: 20, status: 'won', payout: 50, date: '2026-12-02' },
+    { site: 'EPlay', stake: 5, status: 'open', date: '2026-12-03' },
+    { stake: 4, status: 'void', payout: 4, date: '2026-12-03' }];
+  const r = bySite(bets, { BGame: 100, Fastbet: 50 }, ['BGame', 'EPlay', 'Fastbet', 'Vuoto']);
+  const g = Object.fromEntries(r.map((x) => [x.site, x]));
+  assert.deepEqual(r.map((x) => x.site), ['BGame', 'EPlay', NO_SITE, 'Fastbet']);   // senza giocate e senza capitale: non c'è
+  assert.equal(g.BGame.profit, -1); assert.equal(g.BGame.staked, 20); assert.equal(g.BGame.bankroll, 99); assert.equal(g.BGame.winRate, 0.5);
+  assert.equal(g.EPlay.profit, 30); assert.equal(g.EPlay.roi, 1.5); assert.equal(g.EPlay.openCount, 1); assert.equal(g.EPlay.openStake, 5);
+  assert.equal(g[NO_SITE].profit, 0); assert.equal(g[NO_SITE].roi, null);
+  assert.equal(g.Fastbet.n, 0); assert.equal(g.Fastbet.bankroll, 50);
+});

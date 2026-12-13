@@ -4,7 +4,7 @@ import { auth, db } from './fb.js';
 import { h, fill, toast } from './lib/dom.js';
 import { MARKETS } from './lib/calc.js';
 import { sideProb } from './lib/teammk.js';
-import { stats, profitSeries, profitOf, comboOdds, possibleWin } from './lib/betstats.js';
+import { stats, profitSeries, profitOf, comboOdds, possibleWin, bySite, siteOf } from './lib/betstats.js';
 import { dayLabel, currentSlate, shiftDay } from './nba.js';
 import { dateLabel } from './lib/dates.js';
 
@@ -252,21 +252,34 @@ export function renderBets(box, ctx) {
 }
 
 function drawBets(box, ctx, bets, tab) {
-  const s = stats(bets, profile.bankrollStart || 0);
+  const caps = profile.siteCapital || {};
+  const sites = bySite(bets, caps, profile.sites);
+  let site = ctx.state.betsSite || null;
+  if (site && !sites.some((x) => x.site === site)) site = ctx.state.betsSite = null;
+  const all = bets;
+  bets = site ? bets.filter((b) => siteOf(b) === site) : bets;
+  const s = stats(bets, site ? caps[site] || 0 : profile.bankrollStart || 0);
   const series = profitSeries(bets);
   const shown = bets.filter((b) => (tab === 'open' ? b.status === 'open' : b.status !== 'open'));
+  const redraw = () => drawBets(box, ctx, all, ctx.state.betsTab || 'open');
   fill(box,
+    sites.length > 1 || (sites.length === 1 && site) ? h('div', { class: 'vw-row bt-sites', role: 'tablist', 'aria-label': 'Sito' },
+      h('button', { class: 'vw-chip', 'aria-pressed': String(!site), onclick: () => { ctx.state.betsSite = null; redraw(); } }, 'Tutti i siti'),
+      sites.map((x) => h('button', { class: 'vw-chip', 'aria-pressed': String(site === x.site), onclick: () => { ctx.state.betsSite = x.site; redraw(); } }, x.site))) : null,
+    site ? h('div', { class: 'bt-site-h' }, h('b', {}, site), h('span', {}, 'bilancio solo delle giocate su questo sito')) : null,
     h('div', { class: 'bt-kpis' },
       kpi('Bankroll', eur(s.bankroll)), kpi('Profitto', (s.profit >= 0 ? '+' : '') + eur(s.profit), s.profit >= 0 ? 'var(--over)' : 'var(--under)'),
       kpi('Rendimento', s.roi == null ? '—' : `${s.roi >= 0 ? '+' : ''}${num(s.roi * 100, 1)}%`, s.roi == null ? '' : s.roi >= 0 ? 'var(--over)' : 'var(--under)'),
       kpi('Vincenti', s.winRate == null ? '—' : `${Math.round(s.winRate * 100)}%`)),
     series.length > 1 ? chart(series) : null,
     h('div', { class: 'bt-row2' },
-      h('button', { class: 'sp-btn', onclick: () => setCapital(ctx) }, profile.bankrollStart ? `Capitale iniziale ${eur(profile.bankrollStart)}` : 'Imposta capitale iniziale'),
+      site ? h('button', { class: 'sp-btn', onclick: () => setCapital(site).then(redraw) }, caps[site] ? `Capitale su ${site} ${eur(caps[site])}` : `Imposta capitale su ${site}`)
+        : h('button', { class: 'sp-btn', onclick: () => setCapital().then(redraw) }, profile.bankrollStart ? `Capitale iniziale ${eur(profile.bankrollStart)}` : 'Imposta capitale iniziale'),
       h('button', { class: 'sp-btn', onclick: () => openManual(ctx) }, '+ Giocata a mano')),
+    !site && sites.length > 1 ? siteTable(sites, (x) => { ctx.state.betsSite = x; redraw(); }) : null,
     h('div', { class: 'ap-seg', style: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } },
-      h('button', { 'aria-pressed': String(tab === 'open'), onclick: () => { ctx.state.betsTab = 'open'; drawBets(box, ctx, bets, 'open'); } }, `Aperte (${s.openCount})`),
-      h('button', { 'aria-pressed': String(tab !== 'open'), onclick: () => { ctx.state.betsTab = 'closed'; drawBets(box, ctx, bets, 'closed'); } }, `Storico (${s.closedCount})`)),
+      h('button', { 'aria-pressed': String(tab === 'open'), onclick: () => { ctx.state.betsTab = 'open'; drawBets(box, ctx, all, 'open'); } }, `Aperte (${s.openCount})`),
+      h('button', { 'aria-pressed': String(tab !== 'open'), onclick: () => { ctx.state.betsTab = 'closed'; drawBets(box, ctx, all, 'closed'); } }, `Storico (${s.closedCount})`)),
     shown.length ? shown.map((b) => betCard(b, ctx)) : h('div', { class: 'sp-card vw-msg' },
       tab === 'open' ? 'Nessuna giocata aperta. Per salvarne una tocca una probabilità nella scheda di una partita o di un giocatore, un consigliato oppure una schedina.' : 'Ancora nessuna giocata chiusa.'));
 }
@@ -321,11 +334,24 @@ function betCard(b, ctx) {
         h('button', { class: 'sp-btn sm danger', onclick: () => { if (confirm('Eliminare questa giocata?')) deleteDoc(ref).then(() => toast('Eliminata.')); } }, 'Elimina')));
 }
 
-async function setCapital() {
-  const v = parseNum(prompt('Capitale iniziale (€):', profile.bankrollStart ? num(profile.bankrollStart) : '') || '');
+async function setCapital(site) {
+  const cur = site ? profile.siteCapital?.[site] : profile.bankrollStart;
+  const v = parseNum(prompt(site ? `Capitale iniziale su ${site} (€):` : 'Capitale iniziale (€):', cur ? num(cur) : '') || '');
   if (v == null || v < 0) return;
-  await saveProfile({ bankrollStart: Math.round(v * 100) / 100 });
+  const r = Math.round(v * 100) / 100;
+  await saveProfile(site ? { siteCapital: { ...(profile.siteCapital || {}), [site]: r } } : { bankrollStart: r });
   toast('Capitale salvato.');
+}
+
+// Bilancio sito per sito: giocate, profitto, rendimento, saldo; tocco → solo quel sito
+function siteTable(sites, pick) {
+  return h('div', { class: 'sp-card bt-sitetab' },
+    h('div', { class: 'bt-st-h' }, h('span', {}, 'Sito'), h('span', {}, 'Giocate'), h('span', {}, 'Profitto'), h('span', {}, 'Rend.'), h('span', {}, 'Saldo')),
+    sites.map((x) => h('button', { class: 'bt-st-r', onclick: () => pick(x.site), 'aria-label': `${x.site}: dettaglio` },
+      h('b', {}, x.site), h('span', {}, `${x.n}${x.openCount ? ` (${x.openCount} aperte)` : ''}`),
+      h('span', { class: x.profit > 0 ? 'up' : x.profit < 0 ? 'dn' : '' }, `${x.profit >= 0 ? '+' : ''}${eur(x.profit)}`),
+      h('span', {}, x.roi == null ? '—' : `${x.roi >= 0 ? '+' : ''}${num(x.roi * 100, 1)}%`),
+      h('span', {}, x.capital ? eur(x.bankroll) : '—'))));
 }
 
 // Giocata scritta a mano (anche di un giorno passato: "giocata dimenticata")
