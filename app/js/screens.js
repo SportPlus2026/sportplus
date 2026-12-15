@@ -84,6 +84,7 @@ export function renderHome(box, ctx) {
         h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' } },
           h('span', { class: 'vw-prob' }, pct(p.p)), h('span', { class: 'sub' }, p.ev != null ? 'EV ' + evTxt(p.ev) : 'senza linea DK'))))
         : h('div', { class: 'sp-card vw-msg' }, 'Oggi nessuna giocata supera tutti i controlli. Meglio nessun suggerimento che uno sbagliato.'),
+      safeSection(day, colors, ctx),
       h('div', { class: 'vw-h2' }, h('h2', {}, 'Assenze da tenere d’occhio')),
       (day.absences || []).length ? day.absences.slice(0, 12).map((a) => {
         const st = statusIt(a.status) || { label: a.status, cls: 'doubt' };
@@ -92,6 +93,22 @@ export function renderHome(box, ctx) {
             h('div', { class: 'sub' }, `${num(a.ppg)} punti · ${num(a.mpg, 0)} min a partita${a.detail ? ' · ' + a.detail : ''}${a.returnDate ? ' · rientro previsto ' + dateLabel(a.returnDate.slice(0, 10)) : ''}`)));
       }) : h('div', { class: 'sp-card vw-msg' }, 'Nessuna assenza importante segnalata.'));
   });
+}
+
+// NBA sicure: linee basse che nel test sul passato hanno vinto circa 9 volte su 10.
+// Rendono solo se il sito paga almeno la quota minima (di solito vanno bene come pezzi di schedina).
+function safeSection(day, colors, ctx) {
+  const safe = day.safe || [];
+  if (!safe.length) return null;
+  return [h('div', { class: 'vw-h2' }, h('h2', {}, 'NBA sicure'), h('span', {}, `${safe.length} · ~9 su 10 nel test`)),
+    h('div', { class: 'sp-card vw-msg vw-safe-note' }, 'Linee basse che nel test sul passato hanno vinto circa 9 volte su 10. Giocale solo se il tuo sito paga almeno la quota minima: sotto quella si perde anche vincendo spesso.'),
+    safe.map((p) => h('button', { class: 'sp-card vw-pick vw-safe', onclick: () => ctx.openPlayer(p.gameId, p.playerId, p.market) },
+      avatar(p.name, colors[p.team], 46, p.nbaId),
+      h('div', { style: { flex: '1', minWidth: '0', display: 'flex', flexDirection: 'column', gap: '3px' } },
+        h('div', { class: 'nm' }, p.name, ' ', h('span', { class: 'vw-safe-tag' }, '✓')),
+        h('div', { class: 'mk' }, `Over ${num(p.line)} ${MARKETS[p.market][1]}`),
+        h('div', { class: 'sub' }, `${p.team} vs ${p.opp} · quota min ${odds(p.minOdds)}`)),
+      h('span', { class: 'vw-prob' }, pct(p.p))))];
 }
 
 // ── Partite ──────────────────────────────────────────────────
@@ -641,6 +658,8 @@ export function renderVerify(box, ctx) {
           h('div', { style: { fontFamily: 'var(--display)', fontSize: '22px', fontWeight: '700', color: 'var(--text-hi)' } }, `${t.won} su ${t.n}`),
           h('div', { style: { fontSize: '12px', color: 'var(--muted)' } }, 'riusciti (i giocatori non scesi in campo non contano)'))),
       verifyQuality(v[period]),
+      v[period].safe && v[period].safe.n ? h('div', { class: 'sp-card vq' }, h('div', { class: 'vq-sides' },
+        h('span', {}, `NBA sicure: ${v[period].safe.won}/${v[period].safe.n} (${pct(v[period].safe.rate)})`))) : null,
       h('div', { class: 'vw-h2' }, h('h2', {}, 'Per mercato')),
       Object.entries(v[period].byMarket).filter(([, x]) => x.n).sort((a, b) => b[1].n - a[1].n).map(([mk, x]) =>
         h('div', { class: 'pl-dvp', style: { fontSize: '13px' } }, h('span', { class: 'nm' }, SHORT[mk] || mk),
@@ -652,7 +671,11 @@ export function renderVerify(box, ctx) {
         d.picks.length ? d.picks.map((p) => h('div', { class: 'bt-leg' },
           h('span', {}, `${p.name} ${p.side === 'under' ? 'Under' : 'Over'} ${num(p.line)} ${SHORT[p.market] || p.market}`),
           h('span', { class: `bt-res ${{ vinto: 'won', perso: 'lost', 'non giocato': 'void' }[p.result] || ''}` },
-            p.result ? `${p.result}${p.actual != null ? ' (' + num(p.actual, 0) + ')' : ''}` : 'da giocare'))) : h('span', { class: 'bt-sub' }, 'Nessun suggerimento.')))
+            p.result ? `${p.result}${p.actual != null ? ' (' + num(p.actual, 0) + ')' : ''}` : 'da giocare'))) : h('span', { class: 'bt-sub' }, 'Nessun suggerimento.'),
+        (d.safe || []).map((p) => h('div', { class: 'bt-leg' },
+          h('span', {}, `✓ ${p.name} Over ${num(p.line)} ${SHORT[p.market] || p.market}`),
+          h('span', { class: `bt-res ${{ vinto: 'won', perso: 'lost', 'non giocato': 'void' }[p.result] || ''}` },
+            p.result ? `${p.result}${p.actual != null ? ' (' + num(p.actual, 0) + ')' : ''}` : 'da giocare')))))
         : null);
   }).catch(() => message(box, 'Non riesco a leggere la verifica.'));
 }

@@ -1,5 +1,5 @@
 // Ricalcolo sul telefono a partire dalle partite del giocatore (stesso risultato del server).
-import { pOverModel, pOverFinal, minOdds, ev, hitRate, starFails, pOverV2, pLineV2 } from './props.js';
+import { pOverModel, pOverFinal, minOdds, ev, hitRate, starFails, pOverV2, pLineV2, pCal, CAL } from './props.js';
 
 // Colonne delle righe compatte inviate dal server (run_nba.compact_rows)
 export const COL = { date: 0, opp: 1, home: 2, min: 3, pts: 4, reb: 5, ast: 6, stl: 7, blk: 8, fga: 9, fgm: 10,
@@ -65,7 +65,10 @@ export function evaluate(player, market, line, { overOdds = null, filter = 'all'
   const h2hVals = Q1.has(market) ? [] : series(rowsFor(h2hLog, market), market);
   const dk = m.dk;
   let pModel, fin;
-  if (m.v2) {          // modello v2 (mercati principali): stessa formula del server
+  if (!dk && CAL[market]) {   // senza linea DraftKings: probabilità calibrata sul passato (come il server)
+    pModel = pCal(market, m.projection, m.sd, line, hitRate(vals, line, 20));
+    fin = { p: pModel, pMarket: null };
+  } else if (m.v2) {          // modello v2 (mercati principali): stessa formula del server
     pModel = pLineV2(m.v2.projection, m.v2.sd, line);
     fin = { p: pOverV2(line, m.v2, dk), pMarket: dk && dk.pOverMarket != null ? dk.pOverMarket : null };
   } else {

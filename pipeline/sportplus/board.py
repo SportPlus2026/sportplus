@@ -66,7 +66,11 @@ def build_player(player: dict, games: list[dict], *, season_games: list[dict], q
             v2 = {'projection': v2['projection'], 'sd': v2['sd'], 'wm': M2.PARAMS['wm'], 'prior': M2.PARAMS['prior'][mk]}
             proj = dict(proj, projection=v2['projection'], sd=v2['sd'])
         line = dk['line'] if dk else estimate_line(proj['projection'])
-        if v2:
+        if not dk and mk in M2.CAL:
+            # senza linea DraftKings: probabilità calibrata sul passato (stesso calcolo sul telefono)
+            p_model = M2.p_cal(mk, proj['projection'], proj['sd'], line, M.hit_rate(vals, line, 20))
+            fin = {'p': p_model, 'pMarket': None}
+        elif v2:
             p_model = M2.p_line(v2['projection'], v2['sd'], line)
             fin = {'p': M2.p_over(line, v2, dk), 'pMarket': dk.get('pOverMarket') if dk else None}
         else:
@@ -98,6 +102,9 @@ def build_player(player: dict, games: list[dict], *, season_games: list[dict], q
             'evUnder': _r(M.ev(1 - p_fin, dk['under'])) if dk and p_fin is not None else None,
             **({'v2': v2} if v2 else {}),
         }
+        safe = M2.safe_line(mk, proj['projection'], proj['sd'], estimate_line(proj['projection']), vals)
+        if safe:
+            out['markets'][mk]['safe'] = dict(safe, minOdds=M.min_odds(safe['p']))
     # al massimo un suggerimento per giocatore (Over o Under): quello con il valore migliore
     stars = [(mk, 'over', m['ev'], m['p']) for mk, m in out['markets'].items() if m['star']]
     stars += [(mk, 'under', m['evUnder'], 1 - m['p']) for mk, m in out['markets'].items() if m.get('starUnder')]

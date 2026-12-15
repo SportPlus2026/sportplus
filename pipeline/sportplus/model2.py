@@ -102,3 +102,42 @@ def p_over(line: float, v2: dict, dk: dict | None) -> float:
     else:
         prior = v2['prior']
     return _clip(v2['wm'] * pl + (1 - v2['wm']) * prior)
+
+
+# ── Linee senza DraftKings: probabilità calibrata sul passato (pipeline/backtest_markets.py) ──
+# Tarata su 580.755 casi (stagioni 2026 e 2027, tutte le linee dalla stimata in giù): p = sigmoide(a + b·logit(curva)
+# + c·logit(quota nelle ultime 20)). Verifica sulla seconda metà di questa stagione: previsto e reale entro 1–3 punti.
+# Identica in app/js/lib/props.js (pCal).
+CAL = {"pts": [-0.2305, 2.0365, 0.3111], "reb": [-0.2491, 3.2253, 0.3722], "ast": [-0.2794, 2.816, 0.2751], "pr": [-0.1968, 1.9011, 0.3186], "pa": [-0.2042, 2.0062, 0.3064], "ra": [-0.2813, 3.2097, 0.3395], "pra": [-0.1726, 1.816, 0.3152], "q1pts": [-0.1594, 0.4352, 0.4787], "q1reb": [-0.2659, 0.9161, 0.1238], "q1ast": [-0.3043, 0.8852, 0.1359], "stl": [-0.2535, 0.7006, 0.3754], "blk": [-0.3049, 0.5021, 0.4997], "sb": [-0.2374, 2.2401, 0.319], "fga": [-0.1049, 0.8278, 0.2092], "fgm": [-0.1618, 0.8771, 0.1898], "fg2a": [-0.1488, 0.8536, 0.2047], "fg2m": [-0.2056, 0.8907, 0.1987], "tpa": [-0.1997, 0.942, 0.2238], "tpm": [-0.2746, 2.1198, 0.3333], "fta": [-0.2237, 0.4699, 0.474], "ftm": [-0.3003, 0.5831, 0.378]}
+SAFE_P, SAFE_MAX = 0.90, 0.95   # giocate "sicure": nel test (seconda metà di questa stagione) 10 al giorno → 90,7% vinte
+SAFE_MARKETS = ('pts', 'reb', 'ast', 'pr', 'pa', 'ra', 'pra', 'tpm')
+
+
+def _logit(p):
+    p = min(0.995, max(0.005, p))
+    return math.log(p / (1 - p))
+
+
+def p_cal(mk: str, proj: float, sd: float, line: float, hit20: float | None) -> float | None:
+    if mk not in CAL or proj is None or sd is None:
+        return None
+    a, b, c = CAL[mk]
+    h = 0.5 if hit20 is None else hit20
+    x = a + b * _logit(p_line(proj, sd, line)) + c * _logit(0.05 + 0.9 * h)
+    return min(0.99, max(0.01, 1 / (1 + math.exp(-x))))
+
+
+def safe_line(mk: str, proj: float, sd: float, start: float, vals: list[float]) -> dict | None:
+    """La linea più alta (dalla stimata in giù, un punto alla volta) con probabilità calibrata ≥ 90%."""
+    if mk not in SAFE_MARKETS:
+        return None
+    line = start
+    while line >= 0.5:
+        last = vals[:20]
+        h = sum(1 for v in last if v > line) / len(last) if last else None
+        p = p_cal(mk, proj, sd, line, h)
+        if p is not None and p >= SAFE_P:
+            # oltre il 95% la quota sarebbe sotto 1,05: nessun sito la paga, non serve
+            return {'line': line, 'p': round(p, 4)} if p <= SAFE_MAX else None
+        line -= 1
+    return None

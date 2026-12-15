@@ -194,15 +194,19 @@ with sync_playwright() as pw:
     p.goto(BASE + '/app/')
     p.wait_for_selector('text=Julian Champagnie')
     p.wait_for_selector('.vw-pick .vw-av.ph img')
-    av = p.locator('.vw-pick .vw-av')
-    names = [p.locator('.vw-pick .nm').nth(i).inner_text() for i in range(av.count())]
+    av = p.locator('.vw-pick:not(.vw-safe) .vw-av')
+    names = [p.locator('.vw-pick:not(.vw-safe) .nm').nth(i).inner_text() for i in range(av.count())]
     ci = next(i for i, n in enumerate(names) if 'Champagnie' in n); hi = next(i for i, n in enumerate(names) if 'Harper' in n)
     check('foto: giocatore con codice NBA mostra la foto', av.nth(ci).locator('img').count() == 1)
     pw = p.evaluate("(() => { const b = document.querySelector('.vw-pick .vw-av.ph'), i = b.querySelector('img'); return i.getBoundingClientRect().width / b.getBoundingClientRect().width; })()")
     check('foto: la foto riempie il cerchio', pw >= 0.9, pw)
     check('foto: foto non trovata → restano le iniziali', av.nth(hi).inner_text() == 'DH' and av.nth(hi).locator('img').count() == 0)
     check('foto: senza codice → iniziali', all(av.nth(i).locator('img').count() == 0 for i in range(av.count()) if i not in (ci,)))
-    check('home: Over consigliati reali (4)', p.locator('.vw-pick').count() == 4, p.locator('.vw-pick').count())
+    check('home: Over consigliati reali (4)', p.locator('.vw-pick:not(.vw-safe)').count() == 4, p.locator('.vw-pick:not(.vw-safe)').count())
+    sf = p.locator('.vw-safe')
+    check('home: NBA sicure (10) con quota minima', sf.count() == len(day['safe']) == 10 and p.is_visible('text=NBA sicure')
+          and 'Over 5,5 Punti' in sf.nth(0).inner_text() and 'quota min 1,11' in sf.nth(0).inner_text() and '90%' in sf.nth(0).inner_text(), sf.count() and sf.nth(0).inner_text())
+    check('home: le sicure stanno dopo i consigliati', p.evaluate("document.querySelector('.vw-pick:not(.vw-safe)').compareDocumentPosition(document.querySelector('.vw-safe')) & 4") == 4)
     check('home: giornata con la data italiana della notte', p.is_visible('text=mer 9 dic · Stanotte'))
     # lo stile delle schermate deve esserci davvero (bug del telefono con pagina in cache)
     check('home: stile delle schede applicato', p.evaluate("getComputedStyle(document.querySelector('.vw-pick')).display") == 'flex'
@@ -334,12 +338,15 @@ with sync_playwright() as pw:
     # Verifica (dati di esempio con esiti)
     p.evaluate("""window.__MOCK.docs['sports/nba/meta/verification'] = {'30': {total: {n: 4, won: 3, rate: 0.75}, byMarket: {pts: {n: 3, won: 2, rate: 0.6667}, pra: {n: 1, won: 1, rate: 1}}, bySide: {over: {n: 3, won: 2, rate: 0.6667}, under: {n: 1, won: 1, rate: 1}}, nOdds: 3, roi: 0.1233, bands: [{from: 0.55, n: 4, expected: 0.58, real: 0.75}]},
       '7': {total: {n: 0, won: 0, rate: null}, byMarket: {}}, tutto: {total: {n: 4, won: 3, rate: 0.75}, byMarket: {}},
-      days: [{date: '2026-12-07', picks: [{name: 'Prova Uno', market: 'pts', line: 20.5, result: 'vinto', actual: 24}, {name: 'Prova Due', market: 'pts', line: 10.5, result: 'non giocato', actual: null}]}]}""")
+      days: [{date: '2026-12-07', picks: [{name: 'Prova Uno', market: 'pts', line: 20.5, result: 'vinto', actual: 24}, {name: 'Prova Due', market: 'pts', line: 10.5, result: 'non giocato', actual: null}],
+        safe: [{name: 'Sicura Tre', market: 'reb', line: 4.5, result: 'vinto', actual: 7}]}]}""")
+    p.evaluate("window.__MOCK.docs['sports/nba/meta/verification']['30'].safe = {n: 9, won: 8, rate: 0.8889}")
     p.tap('nav.ap-tabs >> text=Verifica')
     p.wait_for_selector('text=Per mercato')
     check('verifica: totale e percentuale', p.is_visible('text=3 su 4') and p.is_visible('text=75%'))
     check('verifica: esiti giorno per giorno', p.is_visible('text=vinto (24)') and p.is_visible('text=non giocato'))
     check('verifica: niente selettore data', p.locator('.vw-date').count() == 0)
+    check('verifica: NBA sicure contate a parte', p.is_visible('text=NBA sicure: 8/9') and p.is_visible('text=✓ Sicura Tre Over 4,5 Rimbalzi') and p.is_visible('text=vinto (7)'))
     vq = p.inner_text('.vq')
     check('verifica: rendimento alla quota vera, Over/Under, probabilità contro risultati', '+12,3%' in vq and 'Under: 1/1' in vq and '75% su 4' in vq, vq)
     p.tap('nav.ap-tabs >> text=Home')

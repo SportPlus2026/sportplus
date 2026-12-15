@@ -79,3 +79,13 @@ export function pOverV2(line, v2, dk) {
   const prior = dk && dk.pOverMarket != null ? clip2(dk.pOverMarket + pl - pLineV2(v2.projection, v2.sd, dk.line)) : v2.prior;
   return clip2(v2.wm * pl + (1 - v2.wm) * prior);
 }
+
+// Linee senza DraftKings: probabilità calibrata sul passato. IDENTICA a model2.py (p_cal, CAL).
+export const CAL = {"pts": [-0.2305, 2.0365, 0.3111], "reb": [-0.2491, 3.2253, 0.3722], "ast": [-0.2794, 2.816, 0.2751], "pr": [-0.1968, 1.9011, 0.3186], "pa": [-0.2042, 2.0062, 0.3064], "ra": [-0.2813, 3.2097, 0.3395], "pra": [-0.1726, 1.816, 0.3152], "q1pts": [-0.1594, 0.4352, 0.4787], "q1reb": [-0.2659, 0.9161, 0.1238], "q1ast": [-0.3043, 0.8852, 0.1359], "stl": [-0.2535, 0.7006, 0.3754], "blk": [-0.3049, 0.5021, 0.4997], "sb": [-0.2374, 2.2401, 0.319], "fga": [-0.1049, 0.8278, 0.2092], "fgm": [-0.1618, 0.8771, 0.1898], "fg2a": [-0.1488, 0.8536, 0.2047], "fg2m": [-0.2056, 0.8907, 0.1987], "tpa": [-0.1997, 0.942, 0.2238], "tpm": [-0.2746, 2.1198, 0.3333], "fta": [-0.2237, 0.4699, 0.474], "ftm": [-0.3003, 0.5831, 0.378]};
+const logit = (p) => { const q = Math.min(0.995, Math.max(0.005, p)); return Math.log(q / (1 - q)); };
+export function pCal(mk, proj, sd, line, hit20) {
+  if (!CAL[mk] || proj == null || sd == null) return null;
+  const [a, b, c] = CAL[mk];
+  const x = a + b * logit(pLineV2(proj, sd, line)) + c * logit(0.05 + 0.9 * (hit20 == null ? 0.5 : hit20));
+  return clip(1 / (1 + Math.exp(-x)));
+}
