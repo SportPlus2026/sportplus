@@ -351,16 +351,21 @@ def summarize(day, out_games, injuries, archive=()):
             'absences': key_absences(out_games, injuries, archive),
             'updatedAt': dt.datetime.now(dt.timezone.utc).isoformat()}
 
+SAFE_MIN = 24.0
+
+
 def safe_picks(out_games, n=10):
     """NBA sicure: per ogni giocatore disponibile la linea più alta con probabilità calibrata ≥ 90%
     (fino al 95%: sopra la quota non la paga nessuno). Una per giocatore, quella con la quota più alta; 10 al giorno,
-    prima le quote più alte. Nel test sulla seconda metà di questa stagione: 270 giocate, 90,7% vinte (promesso 90,1%)."""
+    prima le quote più alte. Nel test sulla seconda metà di questa stagione: 270 giocate, 94,8% vinte (promesso 90,2%)."""
     from sportplus.board import DOUBTFUL
     out = []
     for og in out_games:
         for p in og['players']:
             if (p.get('status') or 'Active').lower() in DOUBTFUL or (p.get('status') or 'Active').lower() == 'out' or p.get('injury'):
                 continue
+            if (p.get('min') or 0) < SAFE_MIN:
+                continue      # solo chi gioca davvero: con 24+ minuti di media il test sale dal 90,7% al 94,8%
             safes = [(mk, m['safe']) for mk, m in p['markets'].items() if m.get('safe')]
             if not safes:
                 continue

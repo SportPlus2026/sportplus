@@ -46,6 +46,8 @@ class TestSicure(unittest.TestCase):
             self.assertTrue(M2.SAFE_P <= x['p'] <= M2.SAFE_MAX)
             self.assertEqual(x['side'], 'over')
             self.assertIn(x['market'], M2.SAFE_MARKETS)
+        mins = {p['id']: p['min'] for g in games for p in g['players']}
+        self.assertTrue(all(mins[x['playerId']] >= R.SAFE_MIN for x in safe))            # solo chi gioca 24+ minuti
         # un giocatore in dubbio non entra mai
         g = json.loads(json.dumps(games[0]))
         for p in g['players']:

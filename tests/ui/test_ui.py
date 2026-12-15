@@ -205,7 +205,7 @@ with sync_playwright() as pw:
     check('home: Over consigliati reali (4)', p.locator('.vw-pick:not(.vw-safe)').count() == 4, p.locator('.vw-pick:not(.vw-safe)').count())
     sf = p.locator('.vw-safe')
     check('home: NBA sicure (10) con quota minima', sf.count() == len(day['safe']) == 10 and p.is_visible('text=NBA sicure')
-          and 'Over 5,5 Punti' in sf.nth(0).inner_text() and 'quota min 1,11' in sf.nth(0).inner_text() and '90%' in sf.nth(0).inner_text(), sf.count() and sf.nth(0).inner_text())
+          and 'Over 20,5 Punti + Rimbalzi + Assist' in sf.nth(0).inner_text() and 'quota min 1,11' in sf.nth(0).inner_text() and '90%' in sf.nth(0).inner_text(), sf.count() and sf.nth(0).inner_text())
     check('home: le sicure stanno dopo i consigliati', p.evaluate("document.querySelector('.vw-pick:not(.vw-safe)').compareDocumentPosition(document.querySelector('.vw-safe')) & 4") == 4)
     check('home: giornata con la data italiana della notte', p.is_visible('text=mer 9 dic · Stanotte'))
     # lo stile delle schermate deve esserci davvero (bug del telefono con pagina in cache)

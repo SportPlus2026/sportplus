@@ -90,7 +90,7 @@ def cases(games):
                                 app = M.p_over_model(vals, line, proj, pr['base'], sd)
                             hit20 = M.hit_rate(vals, line, 20)
                             rows.append((k, line, round(raw, 4), round(app, 4), round(hit20, 3), actual > line))
-                        out.append((season, g['date'], g['id'], p['id'], mk, round(proj, 2), rows))
+                        out.append((season, g['date'], g['id'], p['id'], mk, round(proj, 2), rows, round(sum(r['min'] for r in pl[:10]) / len(pl[:10]), 1)))
         for tid in tids:
             team_games.setdefault(tid, []).append((g['date'], {p['id']: p.get('min') or 0 for p in g['players'] if p['team'] == tid}))
             team_pts.setdefault(tid, []).append(g['teams'][tid].get('pts') or 0)
