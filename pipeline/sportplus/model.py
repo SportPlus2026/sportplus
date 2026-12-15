@@ -219,8 +219,9 @@ def star_fails(c: dict) -> list[str]:
         e = ev(c['p'], c.get('odds'))
         if e is None or e < STAR['ev_with_dk']:
             f.append('valore atteso sotto +4%')
-    elif c['p'] < STAR['p_without_dk']:
-        f.append('probabilità sotto 65% (senza linea DraftKings)')
+    else:
+        # senza linea vera il consiglio non è mai stato provato sul passato (8–14 dic: 18 su 44 contro il 70% promesso)
+        f.append('serve la linea DraftKings (mercato non ancora provato)')
     if c.get('projection') is None or c['projection'] <= c['line']:
         f.append('proiezione non sopra la linea')
     if c.get('l10') is None or c['l10'] < STAR['l10']:

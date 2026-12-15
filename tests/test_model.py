@@ -155,9 +155,9 @@ class TestStella(unittest.TestCase):
             self.assertEqual(M.star_fails(c), [], k)
 
     def test_senza_draftkings(self):
-        c = {**self.OK, 'hasDK': False, 'odds': None, 'p': 0.64}
-        self.assertIn('probabilità sotto 65% (senza linea DraftKings)', M.star_fails(c))
-        self.assertEqual(M.star_fails({**c, 'p': 0.65}), [])
+        # senza linea vera niente ★, anche con probabilità alta (mercato non ancora provato sul passato)
+        c = {**self.OK, 'hasDK': False, 'odds': None, 'p': 0.9}
+        self.assertEqual(M.star_fails(c), ['serve la linea DraftKings (mercato non ancora provato)'])
 
 def mean(xs):
     return sum(xs) / len(xs)

@@ -58,7 +58,7 @@ export function starFails(c) {
     if (c.p < STAR.pWithDk) f.push('probabilità sotto 55%');
     const e = ev(c.p, c.odds);
     if (e == null || e < STAR.evWithDk) f.push('valore atteso sotto +4%');
-  } else if (c.p < STAR.pWithoutDk) f.push('probabilità sotto 65% (senza linea DraftKings)');
+  } else f.push('serve la linea DraftKings (mercato non ancora provato)');
   if (c.projection == null || c.projection <= c.line) f.push('proiezione non sopra la linea');
   if (c.l10 == null || c.l10 < STAR.l10) f.push('meno di 6 su 10 sopra la linea');
   if (c.season == null || c.season < STAR.season) f.push('stagione sotto il 55%');
