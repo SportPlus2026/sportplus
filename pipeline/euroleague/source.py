@@ -15,9 +15,14 @@ ROLE = {'guard': 'G', 'forward': 'F', 'center': 'C'}
 Q1_ZERO = {'q1pts': 0.0, 'q1reb': 0.0, 'q1ast': 0.0}    # nei tabellini non c'è il 1° quarto per giocatore
 
 
-def get(url: str, tries: int = 3):
+PAUSE = 0.4         # tra una richiesta e l'altra: il sito limita chi chiede troppo in fretta (errore 429)
+
+
+def get(url: str, tries: int = 4):
+    import urllib.error
     for i in range(tries):
         STATS['requests'] += 1
+        time.sleep(PAUSE)
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=H), timeout=40) as r:
                 return json.loads(r.read())
@@ -26,7 +31,8 @@ def get(url: str, tries: int = 3):
                 STATS['errors'] += 1
                 print(f'ATTENZIONE {url}: {str(e)[:120]}', flush=True)
                 return None
-            time.sleep(2 * (i + 1))
+            limited = isinstance(e, urllib.error.HTTPError) and e.code == 429
+            time.sleep(30 * (i + 1) if limited else 2 * (i + 1))
 
 
 def season_code(day: dt.date) -> str:

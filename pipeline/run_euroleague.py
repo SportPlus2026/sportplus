@@ -55,7 +55,7 @@ def update_archive(store: Store, day: dt.date) -> tuple[list[dict], dict, dict]:
         new = 0
         todo = [g for g in sched if g['played'] and not store.exists('euroleague', 'games', season, f"{g['id']}.json")]
         from concurrent.futures import ThreadPoolExecutor
-        with ThreadPoolExecutor(6) as ex:        # tabellini mancanti in parallelo (il primo giro scarica tre stagioni)
+        with ThreadPoolExecutor(2) as ex:        # tabellini mancanti, due alla volta (il sito limita chi chiede troppo in fretta)
             for g, got in zip(todo, ex.map(lambda g: E.boxscore(g, roles), todo)):
                 if got:
                     store.write(got, 'euroleague', 'games', season, f"{g['id']}.json"); new += 1
