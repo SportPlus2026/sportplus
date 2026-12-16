@@ -118,16 +118,17 @@ def _logit(p):
     return math.log(p / (1 - p))
 
 
-def p_cal(mk: str, proj: float, sd: float, line: float, hit20: float | None) -> float | None:
-    if mk not in CAL or proj is None or sd is None:
+def p_cal(mk: str, proj: float, sd: float, line: float, hit20: float | None, cal: dict | None = None) -> float | None:
+    cal = CAL if cal is None else cal      # Eurolega: taratura sua (pipeline/euroleague/calib.py)
+    if mk not in cal or proj is None or sd is None:
         return None
-    a, b, c = CAL[mk]
+    a, b, c = cal[mk]
     h = 0.5 if hit20 is None else hit20
     x = a + b * _logit(p_line(proj, sd, line)) + c * _logit(0.05 + 0.9 * h)
     return min(0.99, max(0.01, 1 / (1 + math.exp(-x))))
 
 
-def safe_line(mk: str, proj: float, sd: float, start: float, vals: list[float]) -> dict | None:
+def safe_line(mk: str, proj: float, sd: float, start: float, vals: list[float], cal: dict | None = None) -> dict | None:
     """La linea più alta (dalla stimata in giù, un punto alla volta) con probabilità calibrata ≥ 90%."""
     if mk not in SAFE_MARKETS:
         return None
@@ -135,7 +136,7 @@ def safe_line(mk: str, proj: float, sd: float, start: float, vals: list[float]) 
     while line >= 0.5:
         last = vals[:20]
         h = sum(1 for v in last if v > line) / len(last) if last else None
-        p = p_cal(mk, proj, sd, line, h)
+        p = p_cal(mk, proj, sd, line, h, cal)
         if p is not None and p >= SAFE_P:
             # oltre il 95% la quota sarebbe sotto 1,05: nessun sito la paga, non serve
             return {'line': line, 'p': round(p, 4)} if p <= SAFE_MAX else None

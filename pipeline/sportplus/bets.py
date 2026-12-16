@@ -73,6 +73,8 @@ def game_sport(g: dict | None) -> str | None:
         return 'tennis'
     if 'league' in g and 'score' in g:
         return 'soccer'
+    if 'phase' in g and str(g.get('id', '')).startswith('E'):
+        return 'euroleague'
     return 'nba'
 
 

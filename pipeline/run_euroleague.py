@@ -53,15 +53,16 @@ def update_archive(store: Store, day: dt.date) -> tuple[list[dict], dict, dict]:
         if season == E.season_code(day):
             cur_sched, cur_people = sched, roles
         new = 0
+        todo = [g for g in sched if g['played'] and not store.exists('euroleague', 'games', season, f"{g['id']}.json")]
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(6) as ex:        # tabellini mancanti in parallelo (il primo giro scarica tre stagioni)
+            for g, got in zip(todo, ex.map(lambda g: E.boxscore(g, roles), todo)):
+                if got:
+                    store.write(got, 'euroleague', 'games', season, f"{g['id']}.json"); new += 1
         for g in sched:
             if not g['played']:
                 continue
-            path = ('euroleague', 'games', season, f"{g['id']}.json")
-            got = store.read(*path)
-            if not got:
-                got = E.boxscore(g, roles)
-                if got:
-                    store.write(got, *path); new += 1
+            got = store.read('euroleague', 'games', season, f"{g['id']}.json")
             if got:
                 # ruoli aggiornati (un giocatore senza ruolo all'inizio può averlo dopo)
                 for p in got['players']:

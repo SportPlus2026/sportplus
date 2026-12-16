@@ -36,12 +36,15 @@ def rotation(games: list[dict], min_minutes: float = 10.0, window: int = 10) -> 
 def build_player(player: dict, games: list[dict], *, season_games: list[dict], q1_games: list[dict],
                  opp_id: str, home: bool, props: dict | None, status: str | None,
                  pace: float, tables: dict, dvp_tab: dict, absence: dict, b2b: bool,
-                 career_vs_opp: list[dict] | None = None, ctx2: dict | None = None) -> dict:
+                 career_vs_opp: list[dict] | None = None, ctx2: dict | None = None,
+                 use_v2: bool = True, cal: dict | None = None) -> dict:
     """Scheda di un giocatore per stasera.
 
     games: ultime partite (stagione in corso + precedente), dalla più recente.
     season_games: solo stagione in corso. q1_games: partite con statistiche del 1° quarto.
-    absence: {stat: effetto} per i compagni assenti. props: linee DraftKings del giocatore."""
+    absence: {stat: effetto} per i compagni assenti. props: linee DraftKings del giocatore.
+    Eurolega: use_v2=False (il modello v2 è tarato sulle linee DraftKings NBA) e cal = taratura dell'Eurolega."""
+    cal = M2.CAL if cal is None else cal
     role = S.role(player.get('pos'))
     out = {'id': player['id'], 'name': player['name'], 'pos': player.get('pos'), 'role': role,
            'status': status or 'Active', 'headshot': player.get('headshot'),
@@ -61,14 +64,14 @@ def build_player(player: dict, games: list[dict], *, season_games: list[dict], q
             continue
         dk = (props or {}).get(mk)
         # modello v2 (tarato sulle linee vere DraftKings) per i mercati principali
-        v2 = M2.project(src, mk, b2b=b2b, **(ctx2 or {})) if mk in M2.MARKETS2 else None
+        v2 = M2.project(src, mk, b2b=b2b, **(ctx2 or {})) if use_v2 and mk in M2.MARKETS2 else None
         if v2:
             v2 = {'projection': v2['projection'], 'sd': v2['sd'], 'wm': M2.PARAMS['wm'], 'prior': M2.PARAMS['prior'][mk]}
             proj = dict(proj, projection=v2['projection'], sd=v2['sd'])
         line = dk['line'] if dk else estimate_line(proj['projection'])
-        if not dk and mk in M2.CAL:
+        if not dk and mk in cal:
             # senza linea DraftKings: probabilità calibrata sul passato (stesso calcolo sul telefono)
-            p_model = M2.p_cal(mk, proj['projection'], proj['sd'], line, M.hit_rate(vals, line, 20))
+            p_model = M2.p_cal(mk, proj['projection'], proj['sd'], line, M.hit_rate(vals, line, 20), cal)
             fin = {'p': p_model, 'pMarket': None}
         elif v2:
             p_model = M2.p_line(v2['projection'], v2['sd'], line)
@@ -107,8 +110,9 @@ def build_player(player: dict, games: list[dict], *, season_games: list[dict], q
             'evUnder': _r(M.ev(1 - p_fin, dk['under'])) if dk and p_fin is not None else None,
             **({'v2': v2} if v2 else {}),
             **({'suspended': sus} if sus else {}),
+            **({'cal': cal[mk]} if cal is not M2.CAL and mk in cal else {}),     # il telefono ricalcola con la stessa taratura
         }
-        safe = M2.safe_line(mk, proj['projection'], proj['sd'], estimate_line(proj['projection']), vals)
+        safe = M2.safe_line(mk, proj['projection'], proj['sd'], estimate_line(proj['projection']), vals, cal)
         if safe:
             out['markets'][mk]['safe'] = dict(safe, minOdds=M.min_odds(safe['p']))
     # al massimo un suggerimento per giocatore (Over o Under): quello con il valore migliore
