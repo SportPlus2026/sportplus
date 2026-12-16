@@ -1,7 +1,7 @@
 // Schermate NBA con i dati reali: Home, Partite, Props, scheda giocatore.
 import { h, clear, fill, toast } from './lib/dom.js';
 import { itDetail } from './lib/livetext.js';
-import { withWithout, MARKETS, GROUPS, SHORT, evaluate, value, rowsFor, COL, vsOpponent, VS_STATS, logWithout, roleVsOpp, series } from './lib/calc.js';
+import { withWithout, MARKETS, GROUPS, SHORT, evaluate, value, rowsFor, COL, vsOpponent, VS_STATS, logWithout, logWith, roleVsOpp, series } from './lib/calc.js';
 import { logoUrl } from './lib/teams.js';
 import { courtSpots } from './lib/court.js';
 import { loadIndex, loadDay, loadGame, loadAllGames, currentSlate, shiftDay, dayLabel, dateLabel, tipTime, tipDay, statusIt } from './nba.js';
@@ -85,6 +85,7 @@ export function renderHome(box, ctx) {
           h('span', { class: 'vw-prob' }, pct(p.p)), h('span', { class: 'sub' }, p.ev != null ? 'EV ' + evTxt(p.ev) : 'senza linea DK'))))
         : h('div', { class: 'sp-card vw-msg' }, 'Oggi nessuna giocata supera tutti i controlli. Meglio nessun suggerimento che uno sbagliato.'),
       safeSection(day, colors, ctx),
+      bestMatchups(day, colors, ctx),
       h('div', { class: 'vw-h2' }, h('h2', {}, 'Assenze da tenere d’occhio')),
       (day.absences || []).length ? day.absences.slice(0, 12).map((a) => {
         const st = statusIt(a.status) || { label: a.status, cls: 'doubt' };
@@ -93,6 +94,15 @@ export function renderHome(box, ctx) {
             h('div', { class: 'sub' }, `${num(a.ppg)} punti · ${num(a.mpg, 0)} min a partita${a.detail ? ' · ' + a.detail : ''}${a.returnDate ? ' · rientro previsto ' + dateLabel(a.returnDate.slice(0, 10)) : ''}`)));
       }) : h('div', { class: 'sp-card vw-msg' }, 'Nessuna assenza importante segnalata.'));
   });
+}
+
+// Matchup migliori della serata: i ruoli che l'avversario concede di più (tutte le partite)
+function bestMatchups(day, colors, ctx) {
+  const all = (day.games || []).filter((g) => g.state !== 'post').flatMap((g) => (g.matchups || []).map((x) => ({ x, gid: g.id })))
+    .sort((a, b) => b.x.diffPct - a.x.diffPct).slice(0, 8);
+  if (!all.length) return null;
+  return [h('div', { class: 'vw-h2' }, h('h2', {}, 'Matchup migliori'), h('span', {}, 'ruolo concesso di più dall’avversario')),
+    h('div', { class: 'sp-card mt-card mt-home' }, all.map(({ x, gid }) => matchupRow(x, ctx, gid, colors)))];
 }
 
 // NBA sicure: linee basse che nel test sul passato hanno vinto circa 9 volte su 10.
@@ -130,7 +140,9 @@ export function renderGames(box, ctx) {
             g.away.b2b ? h('span', { class: 'vw-tag b2b' }, `${g.away.abbr} 2ª sera di fila`) : null,
             g.home.b2b ? h('span', { class: 'vw-tag b2b' }, `${g.home.abbr} 2ª sera di fila`) : null,
             stars[g.id] ? h('span', { class: 'vw-tag', style: { color: 'var(--over)', background: 'rgba(61,255,154,0.12)' } }, `★ ${stars[g.id]} Over consigliati`) : null)),
-        g.home.five?.five?.length || g.away.five?.five?.length ? fiveToggle(g, ctx) : null,
+        h('div', { class: 'bk-btns' },
+          g.home.five?.five?.length || g.away.five?.five?.length ? fiveToggle(g, ctx) : null,
+          g.paceInfo || g.roleD || (g.matchups || []).length ? matchToggle(g, ctx) : null),
         g.state === 'pre' ? teamMarkets(g, ctx) : null);
     }), h('p', { class: 'vw-msg', style: { padding: '4px 8px', fontSize: '12px' } }, 'Tocca una partita per vedere i giocatori.'));
   });
@@ -191,6 +203,61 @@ function fiveToggle(g, ctx) {
   const pick = (p) => { ctx.state.props.scrollTo = p.id; ctx.state.props.search = ''; ctx.openProps(g.id); };
   if (open) box.append(courtCard(g, ctx, pick));
   return h('div', { class: 'bk-sec' }, btn, box);
+}
+
+// ── Ritmo e matchup ──
+function matchToggle(g, ctx) {
+  const open = !!ctx.state.openMatch?.[g.id];
+  const box = h('div', { class: 'bk-box' });
+  const btn = h('button', { class: 'vw-chip mt-btn', 'aria-expanded': String(open), 'aria-pressed': String(open),
+    onclick: () => {
+      const st = (ctx.state.openMatch ||= {});
+      st[g.id] = !st[g.id];
+      btn.setAttribute('aria-expanded', String(st[g.id])); btn.setAttribute('aria-pressed', String(st[g.id]));
+      fill(box, st[g.id] ? matchCard(g, ctx) : null);
+    } }, '⚡ Ritmo e matchup');
+  if (open) box.append(matchCard(g, ctx));
+  return h('div', { class: 'bk-sec' }, btn, box);
+}
+
+const ROLE_ROWS = [['G', 'Guardie'], ['F', 'Ali'], ['C', 'Centri']];
+const MATCH_COLS = [['pts', 'Punti'], ['reb', 'Rimb.'], ['ast', 'Assist'], ['tpm', 'Triple']];
+const rankCls = (r) => (r >= 20 ? 'good' : r <= 10 ? 'bad' : '');
+
+function matchupRow(x, ctx, gameId, colors) {
+  return h('button', { class: 'mt-row', onclick: () => ctx.openPlayer(gameId, x.playerId, x.market) },
+    avatar(x.name, colors?.[x.team], 34, x.nbaId),
+    h('span', { class: 'mt-who' }, h('b', {}, x.name), h('small', {}, `${x.team} · ${roleName(x.role, true)} contro ${x.opp}`)),
+    h('span', { class: 'mt-what' }, h('b', {}, `${SHORT[x.market] || MARKETS[x.market][1]} +${num(x.diffPct, 0)}%`),
+      h('small', {}, `${x.opp} concede ${num(x.perGame)}`), h('small', {}, `media ${num(x.leaguePerGame)} · ${x.rank}ª`)));
+}
+
+function matchCard(g, ctx) {
+  const pi = g.paceInfo;
+  const pace = pi ? h('div', { class: 'mt-pace' },
+    [['away', g.away], ['home', g.home]].map(([k, t]) => h('div', {},
+      h('small', {}, t.abbr), h('b', {}, num(pi[k].pace)), h('span', {}, `possessi · ${pi[k].rank}ª più veloce`))),
+    h('div', { class: 'mt-exp' }, h('small', {}, 'Partita prevista'), h('b', {}, num(pi.expected)),
+      h('span', {}, `${pi.expected >= pi.league ? '+' : ''}${num(pi.expected - pi.league)} sulla media (${num(pi.league)})`))) : null;
+  const table = (def, att) => {
+    const d = g.roleD?.[def.id];
+    if (!d) return null;
+    return h('div', { class: 'mt-tab' },
+      h('div', { class: 'mt-cap' }, `Cosa concede ${def.abbr} ai ruoli di ${att.abbr}`),
+      h('div', { class: 'mt-grid' },
+        h('span', {}), MATCH_COLS.map(([, l]) => h('small', {}, l)),
+        ROLE_ROWS.map(([r, l]) => [h('small', { class: 'mt-role' }, l),
+          MATCH_COLS.map(([k]) => {
+            const c = d[r]?.[k];
+            return c ? h('span', { class: `mt-cell ${rankCls(c.rank)}`, title: `media lega ${num(c.lg)}` }, h('b', {}, num(c.v)), h('i', {}, `${c.rank}ª`)) : h('span', {}, '—');
+          })])));
+  };
+  const ms = g.matchups || [];
+  return h('div', { class: 'mt-card' }, pace,
+    ms.length ? [h('div', { class: 'mt-cap' }, 'Matchup migliori'), ms.map((x) => matchupRow(x, ctx, g.id, { [g.home.abbr]: g.home.color, [g.away.abbr]: g.away.color }))]
+      : h('div', { class: 'mt-cap' }, 'Nessun matchup nettamente favorevole stasera.'),
+    table(g.home, g.away), table(g.away, g.home),
+    h('p', { class: 'vw-tm-note' }, 'Possessi a partita in questa stagione. Concesso = media a partita a giocatori di quel ruolo; posizione 1–30: 30 = la squadra che concede di più (verde, matchup favorevole), 1 = la più dura (rosso).'));
 }
 
 const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -387,10 +454,11 @@ function vsSection(p, mk, line) {
 // Stesso ruolo contro l'avversario: cosa hanno fatto contro questa squadra i giocatori del suo ruolo, con la loro linea
 // elenco giocatore per giocatore: chiuso, si apre con il pulsante (a fine stagione sarebbe lunghissimo)
 let roleListOpen = false;
-function roleList(rows) {
+function roleList(rows, line) {
   const list = h('div', { class: 'vs-last rv-list', hidden: !roleListOpen },
     rows.map((x) => h('div', { class: 'vs-row rv-row' },
-      h('span', {}, h('b', { class: 'nm' }, x.name), ` ${x.team} · ${dateLabel(x.date)}`),
+      h('span', {}, h('b', { class: `rv-mine ${x.overMine ? 'over' : 'under'}`, title: `Sulla tua linea ${num(line)}` }, x.overMine ? '✓' : '✗'), ' ',
+        h('b', { class: 'nm' }, x.name), ` ${x.team} · ${dateLabel(x.date)}`),
       h('span', { class: 'm' }, x.line == null ? `fatto ${num(x.v)} · linea non disponibile` : `linea ${num(x.line)} · fatto ${num(x.v)}`),
       h('b', { class: `rv-res ${x.result || ''}` }, x.result === 'over' ? 'OVER' : x.result === 'under' ? 'UNDER' : x.result === 'push' ? 'PARI' : '—'))));
   const label = () => (roleListOpen ? 'Nascondi l’elenco' : `Vedi giocatore per giocatore (${rows.length})`);
@@ -409,16 +477,21 @@ function roleSection(g, p, mk, line) {
   if (!rows) return null;
   const r = roleVsOpp(rows, mk, line, p.id);
   const who = roleName(p.role);
-  const head = h('h2', {}, `${who[0].toUpperCase()}${who.slice(1)} contro ${p.opp}`, h('small', {}, 'ultime 15 partite di ' + p.opp));
+  const head = h('h2', {}, `${who[0].toUpperCase()}${who.slice(1)} contro ${p.opp}`, h('small', {}, 'questa stagione'));
   if (!r.n) return h('section', { class: 'sp-card pl-sec rv-sec' }, head, h('div', { class: 'pl-fails' }, `Nessun dato su questo mercato per le ${who} che hanno affrontato ${p.opp}.`));
+  const mkName = MARKETS[mk][1].toLowerCase();
   return h('section', { class: 'sp-card pl-sec rv-sec' }, head,
+    h('div', { class: `rv-big ${r.rate >= 0.6 ? 'good' : r.rate < 0.4 ? 'bad' : ''}` },
+      h('b', {}, `${r.hitters} su ${r.n}`),
+      h('span', {}, `${who} che contro ${p.opp} hanno fatto Over ${num(line)} ${mkName}: ${pct(r.rate)}`),
+      h('small', {}, `${r.games} partite di ${p.opp} in questa stagione · media ${num(r.avg)} ${mkName}`)),
     h('div', { class: 'vs-main' },
       h('div', {}, h('small', {}, 'Over sulla loro linea'), h('b', {}, r.withLine ? `${r.overTheirs} su ${r.withLine}` : '—'),
         h('span', {}, r.withLine ? `${pct(r.overTheirs / r.withLine)} delle volte` : 'linee non disponibili')),
       h('div', {}, h('small', {}, `Sulla linea ${num(line)} di ${p.name.split(' ').slice(-1)[0]}`), h('b', {}, `${r.overMine} su ${r.n}`),
-        h('span', {}, `media ${num(r.avg)} ${MARKETS[mk][1].toLowerCase()}`))),
-    roleList(r.rows),
-    h('div', { class: 'pl-fails' }, `${MARKETS[mk][1]}: ${who} avversarie (con almeno 10 minuti) nelle ultime partite di ${p.opp} in questa stagione. Linea = linea di riferimento DraftKings di quella partita. Ruoli come li indica ESPN: guardie, ali, centri.`));
+        h('span', {}, `media ${num(r.avg)} ${mkName}`))),
+    roleList(r.rows, line),
+    h('div', { class: 'pl-fails' }, `${MARKETS[mk][1]}: ${who} avversarie (con almeno 10 minuti) in tutte le partite di ${p.opp} di questa stagione. ✓ = Over sulla linea che hai scelto. Linea = linea di riferimento DraftKings di quella partita. Ruoli come li indica ESPN: guardie, ali, centri.`));
 }
 
 function chip(label, v) {
@@ -443,7 +516,7 @@ function drawPlayer(box, ctx, g, p, color) {
   const mk = st.market;
   const m = p.markets[mk];
   const saved = getLine(ctx.state.date, p.id, mk) || {};
-  const ui = { line: saved.line ?? m.line, over: saved.over ?? null, under: saved.under ?? null, filter: st.filter || 'all', sample: st.sample || 'L10', without: st.without || '' };
+  const ui = { line: saved.line ?? m.line, over: saved.over ?? null, under: saved.under ?? null, filter: st.filter || 'all', sample: st.sample || 'L10', without: st.without || '', mateMode: st.mateMode || 'without' };
   const status = statusIt(p.status);
   const group = MARKETS[mk][0];
   const out = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' } });
@@ -480,7 +553,8 @@ function drawPlayer(box, ctx, g, p, color) {
     const samples = { L5: 5, L10: 10, L20: 20, L30: 30, L50: 50 };
     const pres = g.presence?.[p.teamId];
     const mates = (pres?.mates || []).filter((x) => x.id !== p.id);
-    const woLog = ui.without ? logWithout(p, pres, ui.without) : null;
+    const withMode = ui.mateMode === 'with';
+    const woLog = ui.without ? (withMode ? logWith : logWithout)(p, pres, ui.without) : null;
     const baseLog = woLog || p.log;
     const rows = rowsFor(ui.filter === 'all' ? baseLog : baseLog.filter((x) => x[COL.home] === (ui.filter === 'home' ? 1 : 0)), mk);
     const woMate = mates.find((x) => x.id === ui.without);
@@ -531,13 +605,16 @@ function drawPlayer(box, ctx, g, p, color) {
           h('button', { class: 'vw-chip sq', 'aria-pressed': String(ui.filter === k), onclick: () => { ui.filter = st.filter = k; paint(); } }, l))),
         h('div', { class: 'vw-row' }, ['L5', 'L10', 'L20', 'L30', 'L50', 'H2H'].map((k) =>
           h('button', { class: 'vw-chip sq', 'aria-pressed': String(ui.sample === k), onclick: () => { ui.sample = st.sample = k; paint(); } }, k))),
-        mates.length ? h('label', { class: 'wo-pick' }, h('span', {}, 'Senza il compagno'),
-          h('select', { class: 'sp-input vw-sel', 'aria-label': 'Partite senza il compagno', onchange: (e) => { ui.without = st.without = e.target.value; paint(); } },
+        mates.length ? h('div', { class: 'wo-mode vw-row', role: 'group', 'aria-label': 'Con o senza il compagno' },
+          [['without', 'Senza il compagno'], ['with', 'Con il compagno']].map(([k, l]) =>
+            h('button', { class: 'vw-chip sq', 'aria-pressed': String(ui.mateMode === k), onclick: () => { ui.mateMode = st.mateMode = k; paint(); } }, l))) : null,
+        mates.length ? h('label', { class: 'wo-pick' }, h('span', {}, withMode ? 'Con il compagno' : 'Senza il compagno'),
+          h('select', { class: 'sp-input vw-sel', 'aria-label': withMode ? 'Partite con il compagno' : 'Partite senza il compagno', onchange: (e) => { ui.without = st.without = e.target.value; paint(); } },
             h('option', { value: '' }, 'Nessuno (tutte le partite)'),
             mates.map((x) => h('option', { value: x.id, selected: ui.without === x.id }, `${x.name}${x.status === 'Out' ? ' · fuori stasera' : x.status && x.status !== 'Active' ? ' · in dubbio' : ''}`)))) : null,
         woMate ? h('div', { class: 'wo-sum' }, woVals.length
-          ? `Senza ${woMate.name}: ${woVals.length} partite in questa stagione, media ${num(woVals.reduce((a, b) => a + b, 0) / woVals.length)}, Over ${num(ui.line)} in ${woVals.filter((v) => v > ui.line).length} su ${woVals.length}.${ui.sample === 'H2H' ? ' (Il grafico H2H mostra le partite contro l’avversario, senza questo filtro.)' : ''}`
-          : `In questa stagione ${p.name} non ha mai giocato senza ${woMate.name}.`) : null,
+          ? `${withMode ? 'Con' : 'Senza'} ${woMate.name}: ${woVals.length} partite in questa stagione, media ${num(woVals.reduce((a, b) => a + b, 0) / woVals.length)}, Over ${num(ui.line)} in ${woVals.filter((v) => v > ui.line).length} su ${woVals.length}.${ui.sample === 'H2H' ? ' (Il grafico H2H mostra le partite contro l’avversario, senza questo filtro.)' : ''}`
+          : `In questa stagione ${p.name} non ha mai giocato ${withMode ? 'insieme a' : 'senza'} ${woMate.name}.`) : null,
         vals.length ? h('div', { class: 'pl-chart', role: 'img', 'aria-label': `Grafico: ${above} partite su ${vals.length} sopra la linea` },
           h('div', { class: 'lineh', style: { bottom: (ui.line / vmax * 150) + 'px' } }),
           h('span', { class: 'linel', style: { bottom: (ui.line / vmax * 150 + 4) + 'px' } }, num(ui.line)),

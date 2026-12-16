@@ -135,13 +135,15 @@ export function vsOpponent(player, market, line) {
   };
 }
 
-// Registro del giocatore senza un compagno: solo le partite della stagione in cui la squadra ha giocato e il compagno no
-export function logWithout(player, presence, mateId) {
+// Registro del giocatore senza (o con) un compagno: solo le partite della stagione in cui la squadra ha giocato
+// e il compagno no (con: e il compagno sì)
+export function logWithout(player, presence, mateId, withMate = false) {
   const mate = presence?.mates?.find((m) => m.id === mateId);
   if (!mate || !Array.isArray(player.ev)) return null;
   const team = new Set(presence.games || []), on = new Set(mate.ev);
-  return player.log.filter((r, i) => player.ev[i] && team.has(player.ev[i]) && !on.has(player.ev[i]));
+  return player.log.filter((r, i) => player.ev[i] && team.has(player.ev[i]) && on.has(player.ev[i]) === withMate);
 }
+export const logWith = (player, presence, mateId) => logWithout(player, presence, mateId, true);
 
 // Stesso ruolo contro l'avversario: chi ha affrontato quella squadra nel ruolo del giocatore, con la sua linea di
 // riferimento di quella partita (se c'era) e il risultato; e il confronto con la linea scelta ora.
@@ -157,7 +159,8 @@ export function roleVsOpp(rows, market, line, exceptId = null) {
       overMine: v > line });
   }
   const withLine = out.filter((x) => x.line != null);
-  return { rows: out, n: out.length, avg: out.length ? out.reduce((a, x) => a + x.v, 0) / out.length : null,
+  return { rows: out, n: out.length, games: new Set(out.map((x) => x.date)).size, rate: out.length ? out.filter((x) => x.overMine).length / out.length : null,
+    hitters: out.filter((x) => x.overMine).length, avg: out.length ? out.reduce((a, x) => a + x.v, 0) / out.length : null,
     withLine: withLine.length, overTheirs: withLine.filter((x) => x.result === 'over').length,
     overMine: out.filter((x) => x.overMine).length };
 }

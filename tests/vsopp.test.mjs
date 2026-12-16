@@ -32,12 +32,20 @@ test('combo, nessun precedente', () => {
   assert.equal(e.n, 0); assert.equal(e.avg.pts, null); assert.equal(e.market.rate, null); assert.deepEqual(e.last, []);
 });
 
-import { logWithout, roleVsOpp } from '../app/js/lib/calc.js';
+import { logWithout, logWith, roleVsOpp } from '../app/js/lib/calc.js';
 test('senza un compagno: solo le partite in cui mancava', () => {
   const pl = { log: [['d1'], ['d2'], ['d3'], ['d4']], ev: ['e1', 'e2', 'e3', null] };
   const presence = { games: ['e1', 'e2', 'e3'], mates: [{ id: 'm', ev: ['e2'] }] };
   assert.deepEqual(logWithout(pl, presence, 'm'), [['d1'], ['d3']]);
   assert.equal(logWithout(pl, presence, 'x'), null);
+});
+test('con un compagno: solo le partite in cui c’era anche lui (mai quelle fuori stagione)', () => {
+  const pl = { log: [['d1'], ['d2'], ['d3'], ['d4']], ev: ['e1', 'e2', 'e3', null] };
+  const presence = { games: ['e1', 'e2', 'e3'], mates: [{ id: 'm', ev: ['e2', 'e3', 'e9'] }] };
+  assert.deepEqual(logWith(pl, presence, 'm'), [['d2'], ['d3']]);
+  assert.deepEqual(logWithout(pl, presence, 'm'), [['d1']]);
+  assert.equal(logWith(pl, presence, 'x'), null);
+  assert.equal(logWith({ log: [['d1']] }, presence, 'm'), null);
 });
 test('stesso ruolo contro l’avversario: linea loro, risultato, confronto con la mia linea', () => {
   const row = (d, pts, reb = 5, min = 30) => [d, 'TOR', 0, min, pts, reb, 2, 1, 0, 10, 5, 3, 1, 2, 2, 4, 1, 0, 1];
@@ -51,4 +59,11 @@ test('stesso ruolo contro l’avversario: linea loro, risultato, confronto con l
   assert.deepEqual(r.rows.map((x) => [x.name, x.line, x.v, x.result]), [['Giannis', 27.5, 35, 'over'], ['Reid', 15.5, 23, 'over'], ['Randle', 18.5, 12, 'under'], ['Senza linea', null, 20, null]]);
   assert.equal(r.avg, (35 + 23 + 12 + 20) / 4);
   assert.equal(roleVsOpp(rows, 'pr', 20).rows[0].v, 40);
+  // quanti hanno fatto Over sulla mia linea, su quante partite dell'avversario
+  assert.equal(r.hitters, 3); assert.equal(r.rate, 0.75); assert.equal(r.games, 4);
+  assert.deepEqual(r.rows.map((x) => x.overMine), [true, true, false, true]);
+  const two = [...rows, { n: 'Stessa sera', t: 'MIL', id: '5', r: row('2026-11-01', 8), l: {} }];
+  const r2 = roleVsOpp(two, 'pts', 17.5, '9');
+  assert.equal(r2.n, 5); assert.equal(r2.games, 4); assert.equal(r2.hitters, 3);
+  assert.equal(roleVsOpp([], 'pts', 10).rate, null);
 });

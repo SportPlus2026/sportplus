@@ -216,8 +216,8 @@ def league_index(season_archive: list[dict], team_abbr: dict, photos: dict, upco
 ROLES = ('G', 'F', 'C')
 
 
-def role_vs_opp(season_archive: list[dict], lines: dict, opp_id: str, team_abbr: dict, max_games: int = 15, min_minutes: float = 10.0) -> dict:
-    """Per ogni ruolo (G, F, C): i giocatori avversari che hanno affrontato questa squadra nelle sue ultime partite
+def role_vs_opp(season_archive: list[dict], lines: dict, opp_id: str, team_abbr: dict, max_games: int = 100, min_minutes: float = 10.0) -> dict:
+    """Per ogni ruolo (G, F, C): i giocatori avversari che hanno affrontato questa squadra in tutte le sue partite
     della stagione, con le statistiche (stesse colonne del registro del giocatore) e le linee di riferimento
     di quella partita, se c'erano. {ruolo: [{'n': nome, 't': squadra, 'r': riga, 'l': {mercato: linea}}]}."""
     games = sorted([g for g in season_archive if opp_id in (g.get('teams') or {})], key=lambda g: (g['date'], g['id']), reverse=True)[:max_games]
@@ -256,3 +256,60 @@ def probable_five(archive: list[dict], team_id: str, roster: list[dict], injurie
     five = [{'id': a['id'], 'name': a['name'], 'pos': a.get('pos'), 'no': a.get('jersey'), 'nbaId': (photos or {}).get(str(a['id'])),
              'status': st or 'Active', 'starts': s, 'min': round(m, 1)} for s, m, a, st in cands[:5]]
     return {'n': len(games), 'five': five}
+
+
+# ── Ritmo e matchup della partita ────────────────────────────
+MATCH_STATS = (('pts', 'Punti'), ('reb', 'Rimbalzi'), ('ast', 'Assist'), ('tpm', 'Triple'))
+MATCH_MARKETS = ('pts', 'reb', 'ast', 'tpm', 'pra')
+MATCH_MIN_AVG = {'pts': 10, 'reb': 4, 'ast': 3, 'tpm': 1.2, 'pra': 18}   # solo mercati in cui il giocatore conta davvero
+
+
+def pace_info(tables: dict, home_id: str, away_id: str) -> dict | None:
+    """Possessi medi a partita di ogni squadra (posizione 1–30: 1 = la più veloce) e ritmo previsto della partita."""
+    t = (tables or {}).get('teams') or {}
+    if home_id not in t or away_id not in t:
+        return None
+    order = sorted(t, key=lambda k: (-t[k]['pace'], k))
+    scale = lambda r: round(1 + (r - 1) * 29 / max(len(order) - 1, 1)) if len(order) != 30 else r
+    one = lambda k: {'pace': round(t[k]['pace'], 1), 'rank': scale(order.index(k) + 1)}
+    return {'home': one(home_id), 'away': one(away_id), 'league': round(tables['league']['pace'], 1),
+            'expected': round((t[home_id]['pace'] + t[away_id]['pace']) / 2, 1)}
+
+
+def role_defense(dvp_tab: dict, tables: dict, team_id: str) -> dict | None:
+    """Quanto concede la squadra a ogni ruolo (G, F, C): punti, rimbalzi, assist, triple a partita, con la posizione
+    1–30 (30 = concede di più) e la media di lega."""
+    if team_id not in (dvp_tab or {}).get('teams', {}):
+        return None
+    out = {}
+    for r in S.ROLES:
+        out[r] = {}
+        for k, _ in MATCH_STATS:
+            d = S.dvp(dvp_tab, team_id, r, [k], tables)
+            if d:
+                out[r][k] = {'v': d['perGame'], 'lg': d['leaguePerGame'], 'rank': d['rank']}
+    return out
+
+
+def matchups(players: list[dict], n: int = 6, min_minutes: float = 20.0) -> list[dict]:
+    """Matchup migliori: giocatori con almeno 20 minuti di media il cui ruolo è concesso più della media dall'avversario
+    (difesa contro il ruolo 20ª o peggio, almeno +8%). Un mercato per giocatore, il più favorevole."""
+    out = []
+    for p in players:
+        if (p.get('min') or 0) < min_minutes or (p.get('status') or 'Active') in ('Out', 'Doubtful'):
+            continue
+        best = None
+        for mk in MATCH_MARKETS:
+            m = p['markets'].get(mk)
+            d = m and m.get('dvp')
+            if not d or d['rank'] < 20 or d['diffPct'] < 8 or (m.get('seasonAvg') or 0) < MATCH_MIN_AVG[mk]:
+                continue
+            if not best or d['diffPct'] > best[1]['diffPct']:
+                best = (mk, d, m)
+        if best:
+            mk, d, m = best
+            out.append({'playerId': p['id'], 'name': p['name'], 'team': p['team'], 'teamId': p.get('teamId'), 'opp': p['opp'], 'role': p.get('role'),
+                        'nbaId': p.get('nbaId'), 'market': mk, 'rank': d['rank'], 'diffPct': d['diffPct'], 'perGame': d['perGame'],
+                        'leaguePerGame': d['leaguePerGame'], 'avg': m.get('seasonAvg'), 'line': m.get('line')})
+    out.sort(key=lambda x: -x['diffPct'])
+    return out[:n]

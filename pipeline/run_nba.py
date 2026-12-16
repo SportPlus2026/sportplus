@@ -284,6 +284,9 @@ def build_day(store: Store, day: dt.date, archive: list[dict], playing_yesterday
             presence[team['id']] = B.teammates_presence(archive, team['id'], injuries)
             vs_role[team['id']] = B.role_vs_opp(archive, past_lines or {}, opp['id'], abbrs)
         players_out.sort(key=lambda b: -(b['min'] or 0))
+        gm['paceInfo'] = B.pace_info(tables, gm['home']['id'], gm['away']['id'])
+        gm['roleD'] = {tid: B.role_defense(dvp_tab, tables, tid) for tid in (gm['home']['id'], gm['away']['id'])}
+        gm['matchups'] = B.matchups(players_out)
         from sportplus import team as T
         gm['team'] = T.team_board(ratings, gm['home']['id'], gm['away']['id'], gm.get('odds'),
                                   bool(gm['home'].get('b2b')), bool(gm['away'].get('b2b')))

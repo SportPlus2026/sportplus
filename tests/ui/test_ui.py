@@ -202,6 +202,7 @@ with sync_playwright() as pw:
     check('foto: la foto riempie il cerchio', pw >= 0.9, pw)
     check('foto: foto non trovata → restano le iniziali', av.nth(hi).inner_text() == 'DH' and av.nth(hi).locator('img').count() == 0)
     check('foto: senza codice → iniziali', all(av.nth(i).locator('img').count() == 0 for i in range(av.count()) if i not in (ci,)))
+    check('home: matchup migliori della serata', p.is_visible('text=Matchup migliori') and p.locator('.mt-home .mt-row').count() == 3)
     check('home: Over consigliati reali (4)', p.locator('.vw-pick:not(.vw-safe)').count() == 4, p.locator('.vw-pick:not(.vw-safe)').count())
     sf = p.locator('.vw-safe')
     check('home: NBA sicure (10) con quota minima', sf.count() == len(day['safe']) == 10 and p.is_visible('text=NBA sicure')
@@ -227,6 +228,9 @@ with sync_playwright() as pw:
     vs = p.inner_text('.vs-sec')
     check('scheda: contro l’avversario (medie, linea, ultimi incontri)', vs.startswith('Contro ') and p.locator('.vs-tile').count() == 6
           and 'partite in carriera' in vs and ' su ' in vs and p.locator('.vs-row').count() >= 1 and 'rispetto alla' in vs, vs[:300])
+    big = p.inner_text('.rv-big')
+    check('scheda stesso ruolo: quanti hanno fatto Over sulla mia linea, in questa stagione', ' su 3' in big and 'hanno fatto Over' in big
+          and 'partite di ' in big and 'questa stagione' in p.inner_text('.rv-sec h2'), big)
     check('scheda stesso ruolo: elenco chiuso, si vede il riepilogo', p.is_visible('.rv-toggle') and not p.is_visible('.rv-list')
           and 'Over sulla loro linea' in p.inner_text('.rv-sec') and '(3)' in p.inner_text('.rv-toggle'))
     p.tap('.rv-toggle')
@@ -235,6 +239,8 @@ with sync_playwright() as pw:
     check('scheda: stesso ruolo contro l’avversario (linea, fatto, Over/Under)', 'Giannis Antetokounmpo' in rv and 'linea 37,5 · fatto 44' in rv
           and 'OVER' in rv and 'UNDER' in rv and 'linea non disponibile' in rv and 'Over sulla loro linea\n1 su 2' in rv and 'MIL' in rv, rv[:400])
     check('scheda: nomi delle squadre non tradotti', 'Milwaukee' not in rv and p.locator('.rv-row').count() == 3)
+    check('scheda stesso ruolo: ✓/✗ sulla mia linea per ogni giocatore', p.locator('.rv-row .rv-mine').count() == 3
+          and p.locator('.rv-row .rv-mine.over').count() == int(big.split(' su ')[0]))
     p.tap('.rv-toggle')
     check('scheda stesso ruolo: si richiude', not p.is_visible('.rv-list') and 'Vedi giocatore per giocatore' in p.inner_text('.rv-toggle'))
     p.tap('.vw-chip.sq >> text=Casa')
@@ -329,6 +335,12 @@ with sync_playwright() as pw:
     bars1 = p.locator('.pl-chart .bar, .pl-chart rect').count()
     check('scheda: senza il compagno (5 partite, grafico ridotto)', ws.startswith('Senza Compagno Prova: 5 partite') and ' su 5' in ws and bars1 < bars0, (ws, bars0, bars1))
     p.screenshot(path='/tmp/ui-player-without.png', full_page=True)
+    p.tap('.wo-mode >> text=Con il compagno')
+    wc = p.inner_text('.wo-sum')
+    check('scheda: con il compagno (le altre 5 partite)', wc.startswith('Con Compagno Prova: 5 partite') and ' su 5' in wc
+          and p.get_attribute('.wo-pick select', 'aria-label') == 'Partite con il compagno' and p.locator('.pl-chart .bar, .pl-chart rect').count() == bars1, wc)
+    p.tap('.wo-mode >> text=Senza il compagno')
+    check('scheda: di nuovo senza il compagno', p.inner_text('.wo-sum').startswith('Senza Compagno Prova'))
     p.select_option('.wo-pick select', '')
     check('scheda: senza il compagno → di nuovo tutte le partite', p.locator('.wo-sum').count() == 0 and p.locator('.pl-chart .bar, .pl-chart rect').count() == bars0)
     p.wait_for_selector('text=Con e senza i compagni')
@@ -399,6 +411,20 @@ with sync_playwright() as pw:
           and p.get_attribute('.vw-prop.hl', 'data-pid') == pid0, (inview, pid0))
     p.locator('.bk-props .bk-pl.away >> nth=0').click(); p.wait_for_timeout(700)
     check('props: tocco sul campo → riga del giocatore', p.locator('.vw-prop.hl').count() >= 1)
+    # ritmo e matchup della partita
+    p.tap('nav.ap-tabs >> text=Partite'); p.wait_for_selector('.vw-game')
+    gi = [g['id'] for g in day['games']].index('401937079')
+    p.tap(f'.vw-game >> nth={gi} >> .mt-btn'); p.wait_for_selector(f'.vw-game >> nth={gi} >> .mt-card')
+    mt = p.inner_text(f'.vw-game >> nth={gi} >> .mt-card')
+    check('partita: ritmo (possessi e posizione) e partita prevista', '104,6' in mt and '99,6' in mt and '3ª più veloce' in mt and '102,1' in mt and 'Partita prevista' in mt, mt[:300])
+    check('partita: cosa concede ogni squadra ai ruoli (2 tabelle × 12)', p.locator(f'.vw-game >> nth={gi} >> .mt-cell').count() == 24
+          and 'cosa concede atl ai ruoli di bos' in mt.lower() and 'Centri' in mt, mt[-500:])
+    check('partita: matchup migliori, dal più favorevole', p.locator(f'.vw-game >> nth={gi} >> .mt-row').count() == 3
+          and 'Neemias Queta' in p.inner_text(f'.vw-game >> nth={gi} >> .mt-row >> nth=0') and 'PRA +31%' in mt and 'Jalen Johnson' in p.inner_text(f'.vw-game >> nth={gi} >> .mt-row >> nth=1'), mt[:400])
+    p.locator(f'.vw-game >> nth={gi} >> .mt-card').screenshot(path='/tmp/ui-matchup.png')
+    p.tap(f'.vw-game >> nth={gi} >> .mt-row >> nth=1'); p.wait_for_selector('.pl-ou')
+    check('matchup: tocco → scheda del giocatore sul mercato', p.is_visible('text=Jalen Johnson') and p.locator('.vw-chip.sq[aria-pressed=true] >> text=REB').count() + p.locator('text=Rimbalzi').count() >= 1)
+    p.tap('button[aria-label=Indietro]')
     p.tap('nav.ap-tabs >> text=Partite'); p.wait_for_selector('.vw-game')
     p.tap('.vw-game >> nth=1 >> .vw-game-head')
     p.wait_for_selector('.vw-prop')

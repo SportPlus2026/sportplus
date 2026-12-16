@@ -417,3 +417,46 @@ button.ak-item { cursor: pointer; } button.ak-item:active { border-color: rgba(0
 .bt-st-r { background: none; border: 0; border-top: 1px solid rgba(255,255,255,0.07); padding: 10px 0; color: var(--text); font-size: 12.5px; cursor: pointer; }
 .bt-st-r b { color: var(--text-hi); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bt-st-r .up { color: var(--over); font-weight: 700; } .bt-st-r .dn { color: var(--under); font-weight: 700; }
+
+/* Ritmo e matchup (partite e home) */
+.bk-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.bk-btns > .bk-sec { display: contents; }
+.bk-btns .bk-btn, .bk-btns .mt-btn { order: 1; }
+.bk-btns .bk-box { order: 2; flex-basis: 100%; }
+.bk-btns .bk-box:empty { display: none; }
+.mt-card { display: flex; flex-direction: column; gap: 10px; }
+.mt-pace { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 8px; }
+.mt-pace > div { display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid var(--border); min-width: 0; }
+.mt-pace small { font-size: 11px; color: var(--muted); }
+.mt-pace b { font-family: var(--display); font-size: 20px; color: var(--text-hi); }
+.mt-pace span { font-size: 11px; color: var(--text-2); line-height: 1.3; }
+.mt-pace .mt-exp { border-color: rgba(0,229,255,0.3); }
+.mt-cap { font-size: 12px; font-weight: 700; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; margin-top: 4px; }
+.mt-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 12px;
+  background: rgba(255,255,255,0.04); border: 1px solid var(--border); color: inherit; font: inherit; cursor: pointer; min-height: 48px; }
+.mt-who, .mt-what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mt-who { flex: 1; }
+.mt-who b { font-size: 14px; color: var(--text-hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-what { align-items: flex-end; text-align: right; flex: none; max-width: 46%; }
+.mt-what b { color: var(--over); font-size: 14px; white-space: nowrap; }
+.mt-who small, .mt-what small { font-size: 11px; color: var(--muted); }
+.mt-grid { display: grid; grid-template-columns: 64px repeat(4, 1fr); gap: 4px; align-items: center; }
+.mt-grid > small { font-size: 11px; color: var(--muted); text-align: center; }
+.mt-grid > small.mt-role { text-align: left; color: var(--text-2); }
+.mt-cell { display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: 10px; background: rgba(255,255,255,0.04); }
+.mt-cell b { font-size: 14px; color: var(--text-hi); }
+.mt-cell i { font-style: normal; font-size: 10px; color: var(--muted); }
+.mt-cell.good { background: rgba(61,255,154,0.12); }
+.mt-cell.good i { color: var(--over); }
+.mt-cell.bad { background: rgba(255,77,109,0.12); }
+.mt-cell.bad i { color: var(--under); }
+.mt-tab { display: flex; flex-direction: column; gap: 6px; }
+.rv-big { display: flex; flex-direction: column; gap: 3px; padding: 12px; border-radius: 14px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); }
+.rv-big b { font-family: var(--display); font-size: 28px; color: var(--text-hi); }
+.rv-big.good b { color: var(--over); }
+.rv-big.bad b { color: var(--under); }
+.rv-big span { font-size: 13px; color: var(--text-2); line-height: 1.4; }
+.rv-big small { font-size: 11px; color: var(--muted); }
+.rv-mine.over { color: var(--over); }
+.rv-mine.under { color: var(--under); }
+.wo-mode { margin-top: 2px; }
