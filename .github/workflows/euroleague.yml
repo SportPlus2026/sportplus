@@ -1,0 +1,47 @@
+name: Dati Eurolega
+on:
+  schedule:
+    # ore UTC: 07:23 (archivio di ieri e giornata di oggi), 15:23 (aggiornamento prima delle partite)
+    - cron: '23 7 * * *'
+    - cron: '23 15 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run: { description: 'Modalità prova (non scrive nel database)', type: boolean, default: true }
+      archive_only: { description: 'Solo archivio delle partite', type: boolean, default: false }
+      date: { description: 'Data (AAAA-MM-GG, vuoto = oggi a Roma)', required: false, default: '' }
+      save_raw: { description: 'Salva esempi delle risposte originali', type: boolean, default: false }
+permissions:
+  contents: write
+concurrency: { group: euroleague-data, cancel-in-progress: false }
+jobs:
+  euroleague:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Archivio (ramo data)
+        run: |
+          git clone --depth 1 --branch data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" data
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install firebase-admin==6.*
+      - name: Calcolo
+        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}", ODDS_API_KEY: "${{ secrets.ODDS_API_KEY }}" }
+        run: |
+          echo "$SA" > "$RUNNER_TEMP/sa.json"; export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          ARGS="--data data"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi  # i giri programmati scrivono davvero
+          if [ "${{ inputs.archive_only }}" = "true" ]; then ARGS="$ARGS --archive-only"; fi
+          if [ "${{ inputs.save_raw }}" = "true" ]; then ARGS="$ARGS --save-raw"; fi
+          if [ -n "${{ inputs.date }}" ]; then ARGS="$ARGS --date ${{ inputs.date }}"; fi
+          python pipeline/run_euroleague.py $ARGS
+          rm -f "$RUNNER_TEMP/sa.json"
+      - name: Salva l'archivio
+        if: always()
+        run: |
+          cd data
+          git config user.name "Sport+ bot"; git config user.email "bot@users.noreply.github.com"
+          git add -A
+          git commit -qm "Archivio Eurolega $(date -u +%F)" || exit 0
+          git pull -q --rebase -X theirs origin data || true
+          git push -q origin data
