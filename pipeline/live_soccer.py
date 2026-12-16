@@ -49,6 +49,19 @@ def official_lineups(sm: dict) -> dict | None:
             for s, v in lu.items()}
 
 
+def withdraw_nonstarters(picks: list, mid: str, off: dict) -> tuple[list, list]:
+    """Consigliati sui giocatori: con la formazione ufficiale si ritirano quelli di chi non parte titolare
+    (le probabilità valgono se il giocatore parte titolare; in panchina la giocata finirebbe quasi sempre rimborsata)."""
+    xi = {str(p['id']) for side in off.values() for p in side['xi']}
+    keep, out = [], []
+    for p in picks or []:
+        if p.get('kind') == 'player' and str(p.get('matchId')) == str(mid) and str(p.get('playerId')) not in xi:
+            out.append({**p, 'withdrawn': 'non titolare'})
+        else:
+            keep.append(p)
+    return keep, out
+
+
 def read_lineups(fixtures, done, store, get, now) -> list:
     """Legge le formazioni ufficiali uscite e le scrive nella scheda della partita. Restituisce le partite aggiornate."""
     got = []
@@ -58,6 +71,11 @@ def read_lineups(fixtures, done, store, get, now) -> list:
             continue
         day = when(f['t']).astimezone(ROME).date().isoformat()
         store.set_merge(f'sports/soccer/days/{day}/matches/{mid}', {'official': off, 'officialAt': now.isoformat()})
+        idx = store.get(f'sports/soccer/days/{day}')[0] or {}
+        keep, out = withdraw_nonstarters(idx.get('picks'), mid, off)
+        if out:
+            store.set_merge(f'sports/soccer/days/{day}', {'picks': keep, 'withdrawn': (idx.get('withdrawn') or []) + out})
+            print(f'calcio {mid}: ritirati {len(out)} consigliati (non titolari): ' + ', '.join(p['label'] for p in out), flush=True)
         got.append(mid)
     return got
 

@@ -379,6 +379,32 @@ def live_fixtures(fixtures, now):
     return out
 
 
+def withdrawn_keys(items: list) -> set:
+    return {(str(p['matchId']), str(p.get('playerId'))) for p in items or []}
+
+
+def apply_withdrawn(day: str, picks: list, picks_store: dict, withdrawn: list) -> list:
+    """Consigliati ritirati dal giro live (giocatore non titolare): non tornano nei consigliati del giorno
+    e nel registro non contano (esito 'withdrawn', come un rimborso, ma deciso prima del calcio d'inizio)."""
+    w = withdrawn_keys(withdrawn)
+    if not w:
+        return picks
+    for p in picks_store.get(day, []):
+        if (str(p['matchId']), str(p.get('playerId'))) in w and p.get('result') in (None, 'void'):
+            p['result'] = 'withdrawn'; p['actual'] = None
+    return [p for p in picks if (str(p['matchId']), str(p.get('playerId'))) not in w]
+
+
+def read_withdrawn(dates) -> dict:
+    """Ritirati già scritti dal giro live nei giorni da ripubblicare (si conservano a ogni giro)."""
+    db = R._db()
+    out = {}
+    for d in dates:
+        s = db.collection('sports').document('soccer').collection('days').document(d).get()
+        out[d] = ((s.to_dict() or {}).get('withdrawn') or []) if s.exists else []
+    return out
+
+
 def write_firestore(days_out, verif, live=None):
     db = R._db()
     base = db.collection('sports').document('soccer')
@@ -495,6 +521,14 @@ def main():
     extras = []
     ref_avg0 = {}
     picks_store = store.read('soccer', 'picks.json', default={}) or {}
+    withdrawn = {}
+    if not a.dry_run:
+        try:
+            withdrawn = read_withdrawn(sorted(wanted | {(today - dt.timedelta(days=1)).isoformat()}))
+        except Exception as e:
+            print('ATTENZIONE ritirati non letti:', str(e)[:200], flush=True)
+    for d, w in withdrawn.items():      # anche ieri: chiusi come ritirati, non come rimborsati
+        apply_withdrawn(d, [], picks_store, w)
     for d in sorted(wanted):
         fx = sorted([f for f in fixtures if rome_date(f['date']) == d], key=lambda f: (f['date'], f['league']))
         boards, fb = {}, []
@@ -510,17 +544,19 @@ def main():
             if f['state'] == 'pre':
                 fb.append((f, b))
         extras.append((fx, boards))
-        picks = SB.day_picks(fb)
+        picks = apply_withdrawn(d, SB.day_picks(fb), picks_store, withdrawn.get(d))
         # registro dei consigliati per la verifica: si aggiorna finché le partite non iniziano
         if picks:
             old = {(p['matchId'], p['label']): p for p in picks_store.get(d, [])}
             started = [p for p in picks_store.get(d, []) if any(f['id'] == p['matchId'] and f['state'] != 'pre' for f in fx)]
             picks_store[d] = started + [p for p in picks if (p['matchId'], p['label']) not in {(q['matchId'], q['label']) for q in started}]
+            # i ritirati restano nel registro (esito 'withdrawn'), anche se il nuovo giro non li propone più
+            picks_store[d] += [p for p in old.values() if p.get('result') == 'withdrawn' and p not in picks_store[d]]
         leagues = {}
         for f in fx:
             leagues.setdefault(f['league'], []).append(summary(f, boards[f['id']]))
         pool = [x for f, b in fb for x in SB.slip_pool(f, b, LEAGUES.get(f['league'], f['league']))]
-        index = {'date': d, 'updatedAt': now_iso, 'picks': picks, 'pool': pool,
+        index = {'date': d, 'updatedAt': now_iso, 'picks': picks, 'pool': pool, 'withdrawn': withdrawn.get(d) or [],
                  'leagues': [{'slug': lg, 'name': LEAGUES.get(lg, lg), 'area': AREA.get(lg, 'Altro'), 'matches': ms} for lg, ms in leagues.items()]}
         days_out[d] = (index, boards)
         store.write(pool, 'slips', f'pool_soccer_{d}.json')   # per le schedine del giorno

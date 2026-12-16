@@ -47,8 +47,9 @@ class TestPrePartita(unittest.TestCase):
 
     def test_segno_pre_partita(self):
         doc = {'games': [{'id': 'a', 'date': '2026-12-09T02:00Z', 'state': 'pre'}, {'id': 'b', 'date': '2026-12-09T03:30Z', 'state': 'pre'},
-                         {'id': 'c', 'date': '2026-12-09T01:00Z', 'state': 'in'}, {'id': 'd', 'date': '2026-12-09T01:00Z', 'state': 'pre'}]}
-        self.assertEqual(set(R.mark_pre(doc, NOW)), {'a'})          # entro 75 minuti e non ancora iniziata
+                         {'id': 'c', 'date': '2026-12-09T01:00Z', 'state': 'in'}, {'id': 'd', 'date': '2026-12-09T01:00Z', 'state': 'pre'},
+                         {'id': 'e', 'date': '2026-12-09T02:25Z', 'state': 'pre'}]}
+        self.assertEqual(set(R.mark_pre(doc, NOW)), {'a'})          # entro 50 minuti (e a 55: troppo presto) e non ancora iniziata
 
 
 if __name__ == '__main__':

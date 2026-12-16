@@ -65,10 +65,12 @@ def build(date):
         if f['state'] == 'pre' and f['id'] != fx[1]['id']:
             for x in SB.slip_pool(f, b, 'Serie A'):
                 pool.append({**x, 'start': f'2026-12-09T{13 + i:02d}:00Z'})
-    docs[f'sports/soccer/days/{date}'] = {'date': date, 'picks': picks, 'pool': pool, 'leagues': [{'slug': 'ita.1', 'name': 'Serie A', 'area': 'Italia', 'matches': summ}]}
+    docs[f'sports/soccer/days/{date}'] = {'date': date, 'picks': picks, 'pool': pool, 'leagues': [{'slug': 'ita.1', 'name': 'Serie A', 'area': 'Italia', 'matches': summ}],
+                                          'withdrawn': [{'label': 'Panchinaro almeno 1 tiro', 'home': 'Genoa', 'away': 'Torino', 'withdrawn': 'non titolare'}]}
     docs['sports/soccer/meta/verification'] = {'30': {'total': {'n': 10, 'won': 7, 'rate': 0.7, 'expected': 0.71},
                                                       'byKind': {'player': {'n': 6, 'won': 4, 'rate': 0.6667}, 'stat_sot': {'n': 4, 'won': 3, 'rate': 0.75}}},
-                                               'days': [{'date': '2026-12-07', 'picks': [{'label': 'Rossi almeno 1 tiro in porta', 'home': 'Genoa', 'away': 'Torino', 'result': 'won', 'actual': 2}]}]}
+                                               'days': [{'date': '2026-12-07', 'picks': [{'label': 'Rossi almeno 1 tiro in porta', 'home': 'Genoa', 'away': 'Torino', 'result': 'won', 'actual': 2},
+                                                                                         {'label': 'Bianchi almeno 1 tiro', 'home': 'Genoa', 'away': 'Torino', 'result': 'withdrawn', 'actual': None}]}]}
     live = copy.deepcopy(load('scoreboard_ita1_20261213.json'))
     ev = [e for e in live['events'] if e['id'] == fx[1]['id']][0]
     c = ev['competitions'][0]

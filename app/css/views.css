@@ -116,7 +116,7 @@
 .bt-legs { display: flex; flex-direction: column; gap: 6px; }
 .bt-leg { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,0.04); }
 .bt-leg small { color: var(--muted); }
-.bt-res.won { color: var(--over); } .bt-res.lost { color: var(--under); } .bt-res.void { color: var(--warn); }
+.bt-res.won { color: var(--over); } .bt-res.lost { color: var(--under); } .bt-res.void { color: var(--warn); } .bt-res.withdrawn { color: var(--muted); }
 .bt-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .bt-kpi { padding: 12px; } .bt-kpi small { display: block; font-size: 11px; color: var(--muted); } .bt-kpi b { font-family: var(--display); font-size: 22px; }
 .bt-chart { padding: 12px; display: flex; flex-direction: column; gap: 6px; }
@@ -470,3 +470,6 @@ button.ak-item { cursor: pointer; } button.ak-item:active { border-color: rgba(0
 .rc-st { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-2); }
 .rc-st.on { color: var(--over); }
 .rc-st.off { color: var(--under); }
+.sc-withdrawn { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px 14px; }
+.sc-withdrawn b { color: var(--warn); font-size: 13px; }
+.sc-withdrawn small { font-size: 11px; color: var(--muted); line-height: 1.4; }

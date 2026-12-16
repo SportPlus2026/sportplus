@@ -467,6 +467,9 @@ with sync_playwright() as pw:
     p.tap('.ap-seg >> text=Calcio')
     p.wait_for_selector('.sc-pick')
     check('calcio home: consigliati del giorno', p.locator('.sc-pick').count() == len(spicks), (p.locator('.sc-pick').count(), len(spicks)))
+    wd = p.inner_text('.sc-withdrawn')
+    check('calcio home: ritirati (non titolari) a parte, non tra i consigliati', 'Ritirati' in wd and 'Panchinaro almeno 1 tiro · Genoa – Torino' in wd
+          and 'Panchinaro' not in ' '.join(p.locator('.sc-pick').all_inner_texts()), wd)
     check('calcio home: probabilità e quota minima', f"{round(spicks[0]['p'] * 100)}%" in p.inner_text('.sc-pick >> nth=0') and 'quota minima' in p.inner_text('.sc-pick >> nth=0'))
     p.screenshot(path='/tmp/sc-home.png', full_page=True)
     check('calcio: data del giorno', p.is_visible('text=mar 8 dic · Oggi'))
@@ -602,6 +605,7 @@ with sync_playwright() as pw:
     p.tap('button[aria-label=Indietro]')
     p.tap('nav.ap-tabs >> text=Verifica'); p.wait_for_selector('text=7 su 10')
     check('calcio verifica: riusciti e probabilità prevista', p.is_visible('text=7 su 10 · 70%') and p.is_visible('text=vinto (2)'))
+    check('calcio verifica: ritirato (non titolare) mostrato, non conteggiato', p.is_visible('text=ritirato (non titolare)') and p.is_visible('text=7 su 10 · 70%'))
     p.tap('nav.ap-tabs >> text=Giocate'); p.wait_for_selector('.bt-card')
     p.tap('.ap-seg >> text=Aperte'); p.wait_for_timeout(300)
     cards = [p.inner_text(f'.bt-card >> nth={i}') for i in range(p.locator('.bt-card').count())]

@@ -406,8 +406,8 @@ def freeze_started(store: Store, day_doc: dict, now: dt.datetime | None = None) 
     return day_doc
 
 
-def mark_pre(day_doc: dict, now: dt.datetime | None = None, within_min: int = 75) -> dict:
-    """Partite che iniziano entro 75 minuti: il giro pre-partita le ha aggiornate (l'orologio non lo richiede più)."""
+def mark_pre(day_doc: dict, now: dt.datetime | None = None, within_min: int = 50) -> dict:
+    """Partite che iniziano entro 50 minuti (la finestra dell'orologio): il giro pre-partita le ha aggiornate (l'orologio non lo richiede più)."""
     now = now or dt.datetime.now(dt.timezone.utc)
     out = {}
     for g in day_doc.get('games', []):

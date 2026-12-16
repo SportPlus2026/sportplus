@@ -162,3 +162,39 @@ class OfficialLineups(unittest.TestCase):
         self.assertEqual(LS.lineups_due(f, {}, at(70)), {}); self.assertEqual(LS.lineups_due(f, {}, at(10)), {})
         self.assertEqual(LS.lineups_due(f, {MID: True}, at(40)), {})
         self.assertIsNone(LS.official_lineups({'rosters': []}))
+
+
+class Withdrawn(unittest.TestCase):
+    """Formazione ufficiale: i consigliati su giocatori non titolari si ritirano (e non tornano al giro del giorno)."""
+    def picks(self):
+        pk = lambda pid, label, **k: {'matchId': MID, 'kind': 'player', 'key': 'sh', 'side': 'over', 'line': 1, 'playerId': pid, 'label': label,
+                                      'home': 'Genoa', 'away': 'Torino', 'p': 0.86, **k}
+        return [pk('205653', 'Bijlow almeno 1 tiro'), pk('999999', 'Panchinaro almeno 1 tiro'),
+                {'matchId': MID, 'kind': 'goals', 'key': '1X', 'side': 'yes', 'label': '1X', 'p': 0.8},
+                {**pk('999999', 'Altra partita'), 'matchId': '555'}]
+
+    def test_live_ritira_i_non_titolari(self):
+        st = setup()
+        st.put('sports/soccer/days/2026-12-06', {'date': '2026-12-06', 'picks': self.picks()})
+        LS.run(dt.datetime(2026, 12, 6, 13, 20, tzinfo=UTC), st, getter(scoreboard(), []), lambda *a: None)
+        d = st.docs['sports/soccer/days/2026-12-06']
+        self.assertEqual([p['label'] for p in d['picks']], ['Bijlow almeno 1 tiro', '1X', 'Altra partita'])
+        self.assertEqual([(p['label'], p['withdrawn']) for p in d['withdrawn']], [('Panchinaro almeno 1 tiro', 'non titolare')])
+
+    def test_nessun_ritiro_se_tutti_titolari(self):
+        off = {'home': {'xi': [{'id': '1'}]}, 'away': {'xi': [{'id': '2'}]}}
+        keep, out = LS.withdraw_nonstarters([{'matchId': MID, 'kind': 'player', 'playerId': '1'}], MID, off)
+        self.assertEqual((len(keep), out), (1, []))
+        self.assertEqual(LS.withdraw_nonstarters(None, MID, off), ([], []))
+
+    def test_giro_del_giorno_li_rispetta(self):
+        store = {'2026-12-06': [dict(p) for p in self.picks()[:3]]}
+        store['2026-12-06'][1]['result'] = 'void'                       # già chiuso come rimborso dalla verifica immediata
+        w = [{**self.picks()[1], 'withdrawn': 'non titolare'}]
+        fresh = RS.apply_withdrawn('2026-12-06', self.picks(), store, w)
+        self.assertEqual([p['label'] for p in fresh], ['Bijlow almeno 1 tiro', '1X', 'Altra partita'])
+        self.assertEqual(store['2026-12-06'][1]['result'], 'withdrawn')  # nel registro: ritirato, fuori dai conti
+        self.assertNotIn('result', store['2026-12-06'][0])
+        v = RS.verification(store)
+        self.assertEqual(v['tutto']['total']['n'], 0)                    # nessun vinto/perso: il ritirato non conta
+        self.assertEqual(RS.apply_withdrawn('2026-12-06', self.picks(), store, []), self.picks())

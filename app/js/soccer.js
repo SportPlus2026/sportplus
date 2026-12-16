@@ -125,6 +125,10 @@ export function renderSoccerHome(box, ctx) {
             m && !started ? h('button', { class: 'sp-btn sm over', onclick: () => ctx.openBetSheet({ leg: soccerLeg(m, { ...p, kind: p.kind, scope: 'total' }), prob: p.p }) }, 'Gioca') : null,
             h('button', { class: 'sp-btn sm', onclick: () => ctx.openMatch(p.matchId) }, 'Partita')));
       }) : h('div', { class: 'sp-card vw-msg' }, 'Oggi nessuna selezione supera i controlli.'),
+      (day.withdrawn || []).length ? h('div', { class: 'sp-card vw-msg sc-withdrawn' },
+        h('b', {}, 'Ritirati: non partono titolari'),
+        day.withdrawn.map((p) => h('div', { class: 'sub' }, `${p.label} · ${p.home} – ${p.away}`)),
+        h('small', {}, 'Con la formazione ufficiale (circa un’ora prima) togliamo i consigliati sui giocatori in panchina: se entrano tardi, la giocata va quasi sempre persa o rimborsata.')) : null,
       h('p', { class: 'vw-tm-note' }, 'Le più probabili tra i mercati che hanno superato la verifica sulle partite passate (tiri, tiri in porta, falli, cartellini, e i gol dove il mercato non quota). Probabilità calibrate. Non dicono se la quota del tuo sito conviene: gioca solo se paga più della quota minima.'),
       h('div', { class: 'sp-card vw-msg', style: { padding: '14px' } }, `${n} partite in ${day.leagues.length} competizioni · `,
         h('button', { class: 'sp-link', onclick: () => ctx.goTab('partite') }, 'Vedi tutte')));
@@ -564,6 +568,6 @@ export function renderSoccerVerify(box, ctx) {
       (v.days || []).slice().reverse().map((d) => h('div', { class: 'sp-card', style: { padding: '12px', display: 'flex', flexDirection: 'column', gap: '6px' } },
         h('b', { style: { fontSize: '13px' } }, dateLabel(d.date)),
         d.picks.map((p) => h('div', { class: 'bt-leg' }, h('span', {}, `${p.label} · ${p.home} – ${p.away}`),
-          h('span', { class: `bt-res ${p.result || ''}` }, p.result ? ({ won: 'vinto', lost: 'perso', void: 'annullato' }[p.result] + (p.actual != null ? ` (${num(p.actual, 0)})` : '')) : 'da giocare'))))));
+          h('span', { class: `bt-res ${p.result || ''}` }, p.result ? ({ won: 'vinto', lost: 'perso', void: 'annullato', withdrawn: 'ritirato (non titolare)' }[p.result] + (p.actual != null ? ` (${num(p.actual, 0)})` : '')) : 'da giocare'))))));
   }).catch(() => message(box, 'Non riesco a leggere la verifica.'));
 }
