@@ -16,3 +16,4 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: python pipeline/${{ inputs.script }} --data data ${{ inputs.args }}
+        env: { ODDS_API_KEY: "${{ secrets.ODDS_API_KEY }}" }
