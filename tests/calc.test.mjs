@@ -43,3 +43,14 @@ test('filtro casa/trasferta: le percentuali usano solo quelle partite', () => {
   assert.deepEqual(home.values, homeVals);
   assert.ok(Object.keys(MARKETS).length === 21);
 });
+
+test('mercato sospeso dalla pagella: mai ★, anche cambiando linea', () => {
+  const pl = JSON.parse(JSON.stringify(game.players.find((p) => Object.values(p.markets).some((m) => m.dk))));
+  const mk = Object.keys(pl.markets).find((k) => pl.markets[k].dk);
+  const why = 'mercato sospeso dalla pagella: vinte 18 su 40 (45%) contro il 62% promesso';
+  pl.markets[mk].suspended = why;
+  for (const line of [pl.markets[mk].line, 0.5]) {
+    const r = evaluate(pl, mk, line, { overOdds: 3.0 });
+    assert.equal(r.star, false); assert.ok(r.fails.includes(why));
+  }
+});

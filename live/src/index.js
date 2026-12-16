@@ -6,6 +6,7 @@ import { accessToken, Firestore } from './google.js';
 
 const REPO = 'SportPlus2026/sportplus';
 const WORKFLOW = 'live.yml';
+const NBA_WORKFLOW = 'nba.yml';
 const BEFORE_H = 2;      // si comincia 2 ore prima della prima partita
 const STALE_H = 5;       // una partita "da giocare" da più di 5 ore senza notizie: si lascia perdere
 const MAX_TRIES = 3;
@@ -29,6 +30,22 @@ export function needLive(days, now) {
       if (state === 'in') reasons.push(`${g.id} in corso`);
       else if (done) { if (settled !== 'done' && !(settled >= MAX_TRIES)) reasons.push(`${g.id} da chiudere`); }
       else if (state === 'pre' && toTip < BEFORE_H && toTip > -STALE_H) reasons.push(`${g.id} inizia tra ${Math.round(toTip * 60)} min`);
+    }
+  }
+  return reasons;
+}
+
+// NBA: un giro completo tra 50 e 25 minuti prima della palla a due (infortuni e linee dell'ultimo momento),
+// finché il giro non segna la partita come aggiornata (sports/nba/days/{data}/live/pre)
+export const PRE_FROM = 25, PRE_TO = 50;
+export function needNbaPre(days, now) {
+  const reasons = [];
+  for (const { day, scores, pre } of days) {
+    for (const g of day?.games || []) {
+      const state = scores?.games?.[g.id]?.state || g.state;
+      if (state !== 'pre' || pre?.games?.[g.id]) continue;
+      const toTip = (new Date(g.date) - now) / 60e3;
+      if (toTip >= PRE_FROM && toTip <= PRE_TO) reasons.push(`${g.id} pre-partita`);
     }
   }
   return reasons;
@@ -80,9 +97,11 @@ export async function check(env, now = new Date(), { dispatch = true, fetchFn = 
   for (const date of datesFor(now)) {
     const day = (await db.get(`sports/nba/days/${date}`))?.data;
     if (!day) continue;
-    days.push({ day, scores: (await db.get(`sports/nba/days/${date}/live/scores`))?.data || null });
+    days.push({ day, scores: (await db.get(`sports/nba/days/${date}/live/scores`))?.data || null,
+      pre: (await db.get(`sports/nba/days/${date}/live/pre`))?.data || null });
   }
   const reasons = needLive(days, now);
+  const preReasons = needNbaPre(days, now);
   let soccer = 'non letto';
   try {
     const live = (await db.get('sports/soccer/meta/live'))?.data;
@@ -98,16 +117,18 @@ export async function check(env, now = new Date(), { dispatch = true, fetchFn = 
     tennis = Object.keys(live?.fixtures || {}).length;
     if (live) reasons.push(...needTennis(live, (await db.get('sports/tennis/meta/livestate'))?.data || null, now));
   } catch (e) { console.log('tennis', e.message); tennis = 'errore: ' + e.message; }
-  let started = false;
-  if (reasons.length && dispatch) {
-    const r = await fetchFn(`https://api.github.com/repos/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
-      method: 'POST', body: JSON.stringify({ ref: 'main' }),
+  const run = async (workflow, body) => {
+    const r = await fetchFn(`https://api.github.com/repos/${REPO}/actions/workflows/${workflow}/dispatches`, {
+      method: 'POST', body: JSON.stringify(body),
       headers: { authorization: 'Bearer ' + env.GH_TOKEN, accept: 'application/vnd.github+json', 'user-agent': 'sportplus-live',
         'x-github-api-version': '2022-11-28', 'content-type': 'application/json' } });
     if (r.status !== 204) throw new Error('GitHub ' + r.status + ' ' + (await r.text()).slice(0, 200));
-    started = true;
-  }
-  return { reasons, started, soccer, tennis };
+  };
+  let started = false, preStarted = false;
+  if (reasons.length && dispatch) { await run(WORKFLOW, { ref: 'main' }); started = true; }
+  // giro NBA completo prima della palla a due (scrive davvero: i giri avviati a mano partono in prova)
+  if (preReasons.length && dispatch) { await run(NBA_WORKFLOW, { ref: 'main', inputs: { dry_run: false } }); preStarted = true; }
+  return { reasons, started, pre: preReasons, preStarted, soccer, tennis };
 }
 
 export default {

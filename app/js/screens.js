@@ -696,6 +696,21 @@ function roleName(r, singular) {
   return map[r] ? map[r][singular ? 1 : 0] : (singular ? 'Giocatore' : 'giocatori del ruolo');
 }
 
+// Pagella automatica: ogni tipo di consiglio e mercato, dall'inizio. Sospeso = dopo 30 giocate vince molto meno del promesso.
+function reportCard(rep) {
+  const rows = Object.entries(rep || {});
+  if (!rows.length) return null;
+  const kindName = (k) => { const [kind, , side] = k.split('|'); return kind === 'safe' ? 'Sicure' : side === 'under' ? '★ Under' : '★ Over'; };
+  rows.sort((a, b) => (a[1].status === 'sospeso' ? -1 : 0) - (b[1].status === 'sospeso' ? -1 : 0) || b[1].n - a[1].n);
+  return [h('div', { class: 'vw-h2' }, h('h2', {}, 'Pagella dei mercati'), h('span', {}, 'da sempre')),
+    h('div', { class: 'sp-card rc-card' },
+      rows.map(([k, x]) => h('div', { class: `rc-row ${x.status === 'sospeso' ? 'off' : ''}` },
+        h('span', { class: 'rc-what' }, h('b', {}, `${kindName(k)} · ${SHORT[k.split('|')[1]] || k.split('|')[1]}`),
+          h('small', {}, `vinte ${x.won} su ${x.n} (${pct(x.rate)}) · promesso ${pct(x.promised)}`)),
+        h('span', { class: `rc-st ${x.status === 'sospeso' ? 'off' : x.status === 'attivo' ? 'on' : ''}` }, x.status))),
+      h('p', { class: 'vw-tm-note' }, 'Ogni mercato viene giudicato dopo 30 giocate chiuse. Se vince più di 8 punti sotto la probabilità promessa (e non è un caso), viene sospeso: niente più ★ o sicure su quel mercato.'))];
+}
+
 // ── Verifica dei suggerimenti ────────────────────────────────
 // Qualità delle giocate: rendimento alla quota vera, Over e Under, probabilità dette contro risultati
 function verifyQuality(x) {
@@ -742,6 +757,7 @@ export function renderVerify(box, ctx) {
         h('div', { class: 'pl-dvp', style: { fontSize: '13px' } }, h('span', { class: 'nm' }, SHORT[mk] || mk),
           h('div', { class: 'tr' }, h('i', { style: { width: (x.rate * 100) + '%', background: x.rate >= 0.55 ? 'var(--over)' : x.rate >= 0.5 ? 'var(--text-2)' : 'var(--under)' } })),
           h('b', { style: { width: '64px', textAlign: 'right' } }, `${pct(x.rate)} · ${x.won}/${x.n}`))),
+      reportCard(v.report),
       h('div', { class: 'vw-h2' }, h('h2', {}, 'Giorno per giorno')),
       days.length ? days.map((d) => h('div', { class: 'sp-card', style: { padding: '12px', display: 'flex', flexDirection: 'column', gap: '6px' } },
         h('b', { style: { fontSize: '13px' } }, dayLabel(d.date)),

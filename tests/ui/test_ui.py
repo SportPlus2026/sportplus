@@ -353,11 +353,16 @@ with sync_playwright() as pw:
       days: [{date: '2026-12-07', picks: [{name: 'Prova Uno', market: 'pts', line: 20.5, result: 'vinto', actual: 24}, {name: 'Prova Due', market: 'pts', line: 10.5, result: 'non giocato', actual: null}],
         safe: [{name: 'Sicura Tre', market: 'reb', line: 4.5, result: 'vinto', actual: 7}]}]}""")
     p.evaluate("window.__MOCK.docs['sports/nba/meta/verification']['30'].safe = {n: 9, won: 8, rate: 0.8889}")
+    p.evaluate("""window.__MOCK.docs['sports/nba/meta/verification'].report = {'star|pts|over': {n: 42, won: 19, rate: 0.4524, promised: 0.62, status: 'sospeso'},
+      'safe|reb|over': {n: 35, won: 33, rate: 0.9429, promised: 0.91, status: 'attivo'}, 'star|ast|under': {n: 6, won: 4, rate: 0.6667, promised: 0.6, status: 'in prova'}}""")
     p.tap('nav.ap-tabs >> text=Verifica')
     p.wait_for_selector('text=Per mercato')
     check('verifica: totale e percentuale', p.is_visible('text=3 su 4') and p.is_visible('text=75%'))
     check('verifica: esiti giorno per giorno', p.is_visible('text=vinto (24)') and p.is_visible('text=non giocato'))
     check('verifica: niente selettore data', p.locator('.vw-date').count() == 0)
+    rc = p.inner_text('.rc-card')
+    check('verifica: pagella dei mercati, prima i sospesi', p.locator('.rc-row').count() == 3 and p.locator('.rc-row.off').count() == 1
+          and p.inner_text('.rc-row >> nth=0').startswith('★ Over · Punti') and 'vinte 19 su 42' in rc and 'Sicure · Rimbalzi' in rc and 'in prova' in rc.lower(), rc)
     check('verifica: NBA sicure contate a parte', p.is_visible('text=NBA sicure: 8/9') and p.is_visible('text=✓ Sicura Tre Over 4,5 Rimbalzi') and p.is_visible('text=vinto (7)'))
     vq = p.inner_text('.vq')
     check('verifica: rendimento alla quota vera, Over/Under, probabilità contro risultati', '+12,3%' in vq and 'Under: 1/1' in vq and '75% su 4' in vq, vq)

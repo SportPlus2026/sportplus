@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { enc, dec, encFields, decFields, accessToken } from '../live/src/google.js';
-import { needLive, needSoccer, needTennis, needLineups, check, datesFor } from '../live/src/index.js';
+import { needLive, needSoccer, needTennis, needLineups, needNbaPre, check, datesFor } from '../live/src/index.js';
 
 const day = JSON.parse(readFileSync(new URL('./fixtures/nba/board_day.json', import.meta.url)));
 // partite dell'8/12: 401937079 alle 00:00 UTC del 9, 401937080 alle 02:30 UTC del 9
@@ -60,9 +60,10 @@ test('giro dell’orologio: legge il database e avvia GitHub solo se serve', asy
   crypto.subtle.importKey = async () => ({}); crypto.subtle.sign = async () => new Uint8Array(4);
   t.after(() => { crypto.subtle.importKey = ri; crypto.subtle.sign = rs; });
   const calls = [];
-  let soccer = null;
+  let soccer = null, pre = null;
   const fetchFn = async (url, init = {}) => {
     calls.push([url, init]);
+    if (url.endsWith('/documents/sports/nba/days/2026-12-08/live/pre') && pre) return Response.json({ fields: encFields(pre), updateTime: 'v' });
     if (url.startsWith('https://oauth2')) return Response.json({ access_token: 'T' });
     if (url.includes('/documents/sports/nba/days/2026-12-08/live/scores')) return new Response('{}', { status: 404 });
     if (url.endsWith('/documents/sports/nba/days/2026-12-08')) return Response.json({ fields: encFields(day), updateTime: 'v' });
@@ -72,18 +73,32 @@ test('giro dell’orologio: legge il database e avvia GitHub solo se serve', asy
     throw new Error(url);
   };
   const env = { SA_JSON: JSON.stringify({ project_id: 'sp', client_email: 'x', private_key: '' }), GH_TOKEN: 'G' };
-  assert.deepEqual(await check(env, at('2026-12-08T20:00:00Z'), { fetchFn }), { reasons: [], started: false, soccer: 0, tennis: 0 });
+  assert.deepEqual(await check(env, at('2026-12-08T20:00:00Z'), { fetchFn }), { reasons: [], started: false, pre: [], preStarted: false, soccer: 0, tennis: 0 });
   assert.ok(!calls.some(([u]) => u.includes('api.github.com')));
   const r = await check(env, at('2026-12-08T23:00:00Z'), { fetchFn });
+  assert.equal(r.preStarted, false);    // 60 minuti prima: troppo presto per il giro pre-partita
   assert.equal(r.started, true);
   const [u, init] = calls.find(([x]) => x.includes('api.github.com'));
   assert.equal(u, 'https://api.github.com/repos/SportPlus2026/sportplus/actions/workflows/live.yml/dispatches');
   assert.equal(init.headers.authorization, 'Bearer G'); assert.deepEqual(JSON.parse(init.body), { ref: 'main' });
 
+  // 40 minuti prima della palla a due: giro live e giro NBA completo (che scrive davvero)
+  calls.length = 0;
+  const r3 = await check(env, at('2026-12-08T23:20:00Z'), { fetchFn });
+  assert.deepEqual([r3.started, r3.preStarted, r3.pre], [true, true, ['401937079 pre-partita']]);
+  const gh = calls.filter(([x]) => x.includes('api.github.com')).map(([x, i]) => [x.split('/workflows/')[1], JSON.parse(i.body)]);
+  assert.deepEqual(gh, [['live.yml/dispatches', { ref: 'main' }], ['nba.yml/dispatches', { ref: 'main', inputs: { dry_run: false } }]]);
+  // già aggiornata dal giro: non si riparte
+  pre = { games: { 401937079: '2026-12-08T23:25:00+00:00' } }; calls.length = 0;
+  const r4 = await check(env, at('2026-12-08T23:35:00Z'), { fetchFn });
+  assert.deepEqual([r4.preStarted, r4.pre], [false, []]);
+  assert.ok(!calls.some(([x]) => x.includes('nba.yml')));
+  pre = null;
+
   // calcio: partita da chiudere anche senza NBA
   calls.length = 0; soccer = { fixtures: { 401875017: { t: '2026-12-08T14:00Z', lg: 'ita.1' } } };
   const r2 = await check(env, at('2026-12-08T16:00:00Z'), { fetchFn });
-  assert.deepEqual(r2, { reasons: ['calcio 401875017 da chiudere'], started: true, soccer: 1, tennis: 0 });
+  assert.deepEqual(r2, { reasons: ['calcio 401875017 da chiudere'], started: true, pre: [], preStarted: false, soccer: 1, tennis: 0 });
 });
 
 test('calcio: si chiude da 105 minuti dopo l’inizio, una volta sola', () => {
@@ -115,4 +130,22 @@ test('orologio: formazioni ufficiali tra 55 e 25 minuti prima, una volta lette b
   assert.deepEqual(needLineups(live, null, at('2026-12-06T12:50:00Z')), []);
   assert.deepEqual(needLineups(live, null, at('2026-12-06T13:45:00Z')), []);
   assert.deepEqual(needLineups(live, { lineups: { a: true } }, at('2026-12-06T13:20:00Z')), []);
+});
+
+test('NBA: giro pre-partita tra 50 e 25 minuti prima, una volta sola, mai a partita iniziata', () => {
+  const days = [{ day: { games: [{ id: 'a', date: '2026-12-09T00:00Z', state: 'pre' }, { id: 'b', date: '2026-12-09T02:30Z', state: 'pre' }] }, scores: null, pre: null }];
+  assert.deepEqual(needNbaPre(days, at('2026-12-08T23:05:00Z')), []);                  // 55 minuti prima
+  assert.deepEqual(needNbaPre(days, at('2026-12-08T23:10:00Z')), ['a pre-partita']);   // 50
+  assert.deepEqual(needNbaPre(days, at('2026-12-08T23:35:00Z')), ['a pre-partita']);   // 25
+  assert.deepEqual(needNbaPre(days, at('2026-12-08T23:40:00Z')), []);                  // 20: troppo tardi
+  assert.deepEqual(needNbaPre(days, at('2026-12-09T01:50:00Z')), ['b pre-partita']);
+  assert.deepEqual(needNbaPre([{ ...days[0], pre: { games: { a: 'x' } } }], at('2026-12-08T23:20:00Z')), []);
+  assert.deepEqual(needNbaPre([{ ...days[0], scores: { games: { a: { state: 'in' } } } }], at('2026-12-08T23:20:00Z')), []);
+  // controlli ogni 15 minuti: qualunque sia l'orario della partita, almeno uno cade nella finestra
+  const tip = Date.parse('2026-12-09T00:00:00Z');
+  for (let o = 0; o < 15; o++) {
+    const g = [{ day: { games: [{ id: 'z', date: new Date(tip + o * 60e3).toISOString(), state: 'pre' }] } }];
+    const ticks = [15, 30, 45, 60, 75].map((k) => new Date(tip - k * 60e3));
+    assert.ok(ticks.some((t) => needNbaPre(g, t).length), `partita alle 00:${String(o).padStart(2, '0')}`);
+  }
 });

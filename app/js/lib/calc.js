@@ -84,6 +84,7 @@ export function evaluate(player, market, line, { overOdds = null, filter = 'all'
   const fails = starFails({ p, hasDK: !!dk, odds, projection: m.projection, line, l10: hitRate(vals, line, 10),
     season: hitRate(Q1.has(market) ? vals : series(rowsFor(player.log.filter((r) => r[COL.season] === 1), market), market), line),
     dvpRank: m.dvp ? m.dvp.rank : null, status: player.status, games: player.gamesSeason });
+  if (m.suspended) fails.push(m.suspended);      // mercato sospeso dalla pagella automatica (come sul server)
   return { p, pModel, pMarket: fin.pMarket ?? null, minOdds: minOdds(p), ev: odds ? ev(p, odds) : null, odds,
     under, minOddsUnder: minOdds(under), rates, h2hGames: h2hVals.length, values: shown, fails, star: fails.length === 0 };
 }

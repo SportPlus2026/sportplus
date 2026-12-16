@@ -91,6 +91,11 @@ def build_player(player: dict, games: list[dict], *, season_games: list[dict], q
                     'projection': proj['projection'], 'line': line, 'l10': _under_rate(vals, line, 10),
                     'season': _under_rate(season_vals, line), 'dvpRank': d['rank'] if d else None, 'status': status, 'games': out['gamesSeason']}
         ufails = M.under_star_fails(under_in) if v2 else ['solo mercati principali']
+        sus, sus_u = SUSPENDED.get(f'star|{mk}|over'), SUSPENDED.get(f'star|{mk}|under')
+        if sus:
+            fails = fails + [sus]
+        if sus_u:
+            ufails = ufails + [sus_u]
         out['markets'][mk] = {
             'projection': proj['projection'], 'base': proj['base'], 'sd': proj['sd'], 'seasonAvg': proj['seasonAvg'],
             'factors': proj['factors'], 'line': line, 'lineSource': 'dk' if dk else 'stima', 'dk': dk,
@@ -101,6 +106,7 @@ def build_player(player: dict, games: list[dict], *, season_games: list[dict], q
             'star': not fails, 'starFails': fails, 'starUnder': not ufails, 'underFails': ufails,
             'evUnder': _r(M.ev(1 - p_fin, dk['under'])) if dk and p_fin is not None else None,
             **({'v2': v2} if v2 else {}),
+            **({'suspended': sus} if sus else {}),
         }
         safe = M2.safe_line(mk, proj['projection'], proj['sd'], estimate_line(proj['projection']), vals)
         if safe:
@@ -210,6 +216,11 @@ def league_index(season_archive: list[dict], team_abbr: dict, photos: dict, upco
                     'last': [r[:2] + r[3:] for r in gs[-5:]][::-1], 'next': nxt.get(pid)})
     out.sort(key=lambda r: (-r['min'], r['name']))
     return out
+
+
+# ── Pagella dei mercati ──────────────────────────────────────
+# Mercati sospesi dalla pagella automatica (run_nba.report_card): {'star|pts|over': 'motivo', 'safe|reb|over': ...}
+SUSPENDED: dict[str, str] = {}
 
 
 # ── Stesso ruolo contro l'avversario ─────────────────────────

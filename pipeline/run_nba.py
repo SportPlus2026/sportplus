@@ -8,7 +8,7 @@
 
 Uso:  python pipeline/run_nba.py --data DIR [--dry-run] [--date YYYY-MM-DD]"""
 from __future__ import annotations
-import argparse, datetime as dt, json, os, sys, time, urllib.request, urllib.error
+import argparse, datetime as dt, json, math, os, sys, time, urllib.request, urllib.error
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -369,7 +369,7 @@ def safe_picks(out_games, n=10):
                 continue
             if (p.get('min') or 0) < SAFE_MIN:
                 continue      # solo chi gioca davvero: con 24+ minuti di media il test sale dal 90,7% al 94,8%
-            safes = [(mk, m['safe']) for mk, m in p['markets'].items() if m.get('safe')]
+            safes = [(mk, m['safe']) for mk, m in p['markets'].items() if m.get('safe') and f'safe|{mk}|over' not in B.SUSPENDED]
             if not safes:
                 continue
             mk, sf = min(safes, key=lambda x: (x[1]['p'], -x[1]['line']))      # la quota più alta tra le sicure
@@ -379,6 +379,46 @@ def safe_picks(out_games, n=10):
     return out[:n]
 
 # ── Verifica dei suggerimenti ────────────────────────────────
+
+def _started(g: dict, now: dt.datetime) -> bool:
+    if g.get('state') not in (None, 'pre'):
+        return True
+    try:
+        return dt.datetime.fromisoformat(g['date'].replace('Z', '+00:00')) <= now
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def freeze_started(store: Store, day_doc: dict, now: dt.datetime | None = None) -> dict:
+    """Giri vicini alla palla a due: per le partite già cominciate restano i consigli registrati prima (quelli che si
+    verificano); il nuovo giro cambia solo le partite ancora da giocare."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    prev = store.read('nba', 'suggestions', day_doc['date'] + '.json')
+    gone = {g['id'] for g in day_doc.get('games', []) if _started(g, now)}
+    if not prev or not gone:
+        return day_doc
+    old_p = [p for p in prev.get('picks', []) if p['gameId'] in gone]
+    new_p = [p for p in day_doc['picks'] if p['gameId'] not in gone]
+    day_doc['picks'] = sorted(old_p + new_p, key=lambda x: -(x.get('ev') or 0))
+    old_s = [p for p in prev.get('safe', []) if p['gameId'] in gone]
+    new_s = [p for p in day_doc.get('safe', []) if p['gameId'] not in gone and p['playerId'] not in {x['playerId'] for x in old_s}]
+    day_doc['safe'] = sorted(old_s + new_s[:max(0, 10 - len(old_s))], key=lambda x: x['p'])
+    return day_doc
+
+
+def mark_pre(day_doc: dict, now: dt.datetime | None = None, within_min: int = 75) -> dict:
+    """Partite che iniziano entro 75 minuti: il giro pre-partita le ha aggiornate (l'orologio non lo richiede più)."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    out = {}
+    for g in day_doc.get('games', []):
+        try:
+            tip = dt.datetime.fromisoformat(g['date'].replace('Z', '+00:00'))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if g.get('state') in (None, 'pre') and 0 < (tip - now).total_seconds() <= within_min * 60:
+            out[g['id']] = now.isoformat(timespec='seconds')
+    return out
+
 
 def save_suggestions(store: Store, day_doc: dict):
     """Registra i suggerimenti del giorno (l'ultimo giro prima delle partite vince)."""
@@ -416,6 +456,42 @@ def verify_suggestions(store: Store, archive: list[dict], extra: dict | None = N
         days.append(d)
     return summarize_verification(days)
 
+# ── Pagella automatica dei mercati ───────────────────────────
+REPORT_MIN, REPORT_GAP, REPORT_Z = 30, 0.08, -1.65
+
+
+def report_card(days: list[dict]) -> dict:
+    """Per ogni tipo di consiglio (★ Over/Under e sicure) e mercato: giocate chiuse, vinte, probabilità promessa media.
+    Sospeso se dopo almeno 30 giocate vince più di 8 punti sotto il promesso e lo scarto non è un caso (z ≤ −1,65)."""
+    acc = {}
+    for d in days:
+        for field, kind in (('picks', 'star'), ('safe', 'safe')):
+            for p in d.get(field, []):
+                if p.get('result') not in ('vinto', 'perso') or p.get('p') is None:
+                    continue
+                a = acc.setdefault(f"{kind}|{p['market']}|{p.get('side') or 'over'}", [0, 0, 0.0, 0.0])
+                a[0] += 1; a[1] += p['result'] == 'vinto'; a[2] += p['p']; a[3] += p['p'] * (1 - p['p'])
+    out = {}
+    for k, (n, w, ps, var) in sorted(acc.items()):
+        prom, rate = ps / n, w / n
+        z = (w - ps) / math.sqrt(var) if var > 0 else 0.0
+        off = n >= REPORT_MIN and rate < prom - REPORT_GAP and z <= REPORT_Z
+        out[k] = {'n': n, 'won': w, 'rate': round(rate, 4), 'promised': round(prom, 4), 'z': round(z, 2),
+                  'status': 'sospeso' if off else 'attivo' if n >= REPORT_MIN else 'in prova'}
+    return out
+
+
+def suspended_from(report: dict) -> dict:
+    return {k: f"mercato sospeso dalla pagella: vinte {v['won']} su {v['n']} ({round(v['rate'] * 100)}%) contro il {round(v['promised'] * 100)}% promesso"
+            for k, v in report.items() if v['status'] == 'sospeso'}
+
+
+def load_report(store: Store) -> dict:
+    folder = os.path.join(store.root, 'nba', 'suggestions')
+    days = [store.read('nba', 'suggestions', fn) for fn in sorted(os.listdir(folder))] if os.path.isdir(folder) else []
+    return report_card([d for d in days if d])
+
+
 def summarize_verification(days: list[dict]) -> dict:
     """Totali per mercato e per periodo (7 e 30 giorni, tutto)."""
     import datetime as _dt
@@ -444,6 +520,7 @@ def summarize_verification(days: list[dict]) -> dict:
                       'bySide': {s: agg([p for p in sel if (p.get('side') or 'over') == s]) for s in ('over', 'under')}, **quality(sel),
                       'safe': agg([p for d in days if (today - _dt.date.fromisoformat(d['date'])).days <= n_days for p in d.get('safe', [])])}
     out['days'] = [{'date': d['date'], 'picks': d['picks'], 'safe': d.get('safe', [])} for d in days[-30:]]
+    out['report'] = report_card(days)
     return out
 
 # ── Scrittura nel database ───────────────────────────────────
@@ -661,6 +738,9 @@ def main():
     archive = update_archive(store, day - dt.timedelta(days=1))
     past_lines = update_lines(store, archive)
     abbrs = team_abbrs()
+    B.SUSPENDED.clear(); B.SUSPENDED.update(suspended_from(load_report(store)))
+    for k, why in B.SUSPENDED.items():
+        print(f'  pagella: {k} → {why}', flush=True)
     out_games, injuries = build_day(store, day, archive, past_lines=past_lines, abbrs=abbrs)
     day_doc = summarize(day, out_games, injuries, archive)
     for x in day_doc['picks']:
@@ -668,6 +748,7 @@ def main():
     for x in day_doc['safe']:
         print(f"  ✓ sicura {x['name']} Over {x['line']} {x['market']} · p {x['p']} · quota minima {x['minOdds']}", flush=True)
     if out_games:
+        freeze_started(store, day_doc)
         save_suggestions(store, day_doc)
     # Una volta al giorno (giro delle 17 italiane) si prepara anche la giornata di domani,
     # così nell'app si vede in anticipo (linee quasi tutte stimate finché non escono quelle vere).
@@ -695,6 +776,10 @@ def main():
         store.write(index, 'out', 'index.json')
     else:
         write_firestore(day_doc, out_games, verification)
+        pre = mark_pre(day_doc)
+        if pre:     # giro pre-partita fatto per queste partite (l'orologio su Cloudflare lo legge)
+            _db().collection('sports').document('nba').collection('days').document(day_doc['date']).collection('live').document('pre').set({'games': pre}, merge=True)
+            print(f'pre-partita aggiornate: {sorted(pre)}', flush=True)
         if nxt:
             write_firestore(nxt[0], nxt[1], verification)
         write_index(index)
