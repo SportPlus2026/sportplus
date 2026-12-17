@@ -1,7 +1,7 @@
 // Schermate NBA ed Eurolega con i dati reali: Home, Partite, Props, scheda giocatore (stessi dati, cartelle diverse).
 import { h, clear, fill, toast } from './lib/dom.js';
 import { itDetail } from './lib/livetext.js';
-import { withWithout, MARKETS, GROUPS, SHORT, evaluate, value, rowsFor, COL, vsOpponent, VS_STATS, logWithout, logWith, roleVsOpp, series } from './lib/calc.js';
+import { withWithout, MARKETS, GROUPS, SHORT, evaluate, value, rowsFor, COL, vsOpponent, VS_STATS, logWithout, logWith, roleVsOpp, series, ddGame, ddSummary } from './lib/calc.js';
 import { logoUrl } from './lib/teams.js';
 import { courtSpots } from './lib/court.js';
 import { loadIndex, loadDay, loadGame, loadAllGames, currentSlate, shiftDay, dayLabel, dateLabel, tipTime, tipDay, statusIt, league } from './nba.js';
@@ -520,6 +520,40 @@ export function renderPlayer(box, ctx) {
   }).catch((e) => { console.error(e); message(box, 'Non riesco a leggere i dati del giocatore.'); });
 }
 
+// Doppia doppia / tripla doppia: quante volte e con quali statistiche (ultime 5/10/20/50, stagione, testa a testa)
+const DD_SAMPLES = [['L5', 'L5'], ['L10', 'L10'], ['L20', 'L20'], ['L50', 'L50'], ['season', 'Stagione'], ['H2H', 'H2H']];
+function ddSection(p, st, redraw) {
+  const kind = st.ddKind || 'dd';
+  const sample = st.ddSample || 'L10';
+  const sum = ddSummary(p.log, p.h2hLog);
+  const name = kind === 'dd' ? 'Doppia doppia' : 'Tripla doppia';
+  const cur = sum[kind][sample];
+  const rows = sum.rows[sample];
+  return h('section', { class: 'sp-card pl-sec dd-sec' },
+    h('h2', {}, 'Doppia doppia e tripla doppia', h('small', {}, 'punti, rimbalzi, assist, rubate, stoppate')),
+    h('div', { class: 'vw-row', role: 'group', 'aria-label': 'Tipo' }, [['dd', 'Doppia doppia (DD)'], ['td', 'Tripla doppia (TD)']].map(([k, l]) =>
+      h('button', { class: 'vw-chip sq', 'aria-pressed': String(kind === k), onclick: () => { st.ddKind = k; redraw(); } }, l))),
+    h('div', { class: 'vw-chips' }, DD_SAMPLES.map(([k, l]) => {
+      const c = sum[kind][k];
+      return h('button', { class: `vw-rate dd-chip ${c.rate == null ? 'r-n' : c.rate >= 0.6 ? 'r-g' : c.rate < 0.4 ? 'r-r' : 'r-n'}`, 'aria-pressed': String(sample === k),
+        onclick: () => { st.ddSample = k; redraw(); } }, h('small', {}, k === 'H2H' ? `H2H (${c.n})` : l), c.n ? pct(c.rate) : '—');
+    })),
+    h('div', { class: `rv-big ${cur.rate >= 0.6 ? 'good' : cur.rate != null && cur.rate < 0.4 ? 'bad' : ''}` },
+      h('b', {}, cur.n ? `${cur.w} su ${cur.n}` : '—'),
+      h('span', {}, cur.n ? `${name}: ${pct(cur.rate)} delle partite (${DD_SAMPLES.find(([k]) => k === sample)[1]}${sample === 'H2H' ? ' contro ' + p.opp : ''})` : `Nessuna partita ${sample === 'H2H' ? 'contro ' + p.opp : ''} in archivio.`),
+      cur.n && cur.rate > 0 ? h('small', {}, `Quota minima per giocare "${kind.toUpperCase()} sì" su questa frequenza: ${odds(1 / cur.rate)}. È una frequenza, non un modello tarato.`) : null),
+    h('div', { class: 'vs-last dd-list' }, rows.map((r) => {
+      const x = ddGame(r);
+      const yes = x[kind];
+      const top = x.tens.length ? x.tens : [];
+      return h('div', { class: 'vs-row dd-row' },
+        h('span', {}, h('b', { class: `rv-mine ${yes ? 'over' : 'under'}` }, yes ? `${kind.toUpperCase()} sì` : 'no'), ` ${dateLabel(r[COL.date])} ${r[COL.home] ? 'vs' : '@'} ${r[COL.opp]}`),
+        h('span', { class: 'dd-what' }, top.length ? top.map((t) => `${num(t.v, 0)} ${t.l}`).join(' · ')
+          : `${num(r[COL.pts] || 0, 0)} pt · ${num(r[COL.reb] || 0, 0)} rimb · ${num(r[COL.ast] || 0, 0)} ast`));
+    })),
+    h('div', { class: 'pl-fails' }, 'DD = almeno 10 in due statistiche; TD = almeno 10 in tre (tra punti, rimbalzi, assist, rubate, stoppate). Accanto a ogni partita: le statistiche in doppia cifra.'));
+}
+
 function drawPlayer(box, ctx, g, p, color) {
   const st = ctx.state.player;
   const mk = st.market;
@@ -527,8 +561,26 @@ function drawPlayer(box, ctx, g, p, color) {
   const saved = getLine(ctx.state.date, p.id, mk) || {};
   const ui = { line: saved.line ?? m.line, over: saved.over ?? null, under: saved.under ?? null, filter: st.filter || 'all', sample: st.sample || 'L10', without: st.without || '', mateMode: st.mateMode || 'without' };
   const status = statusIt(p.status);
-  const group = MARKETS[mk][0];
+  const group = st.alt ? 'Altro' : MARKETS[mk][0];
   const out = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' } });
+  // gruppi di mercati + "Altro" (doppia doppia / tripla doppia: si/no, non una linea)
+  const groupRow = () => h('div', { class: 'vw-row' }, [...GROUPS, 'Altro'].map((gr) => h('button', { class: 'vw-chip', 'aria-pressed': String(group === gr),
+    onclick: () => {
+      st.alt = gr === 'Altro';
+      if (!st.alt) st.market = Object.keys(MARKETS).find((k) => MARKETS[k][0] === gr && p.markets[k]) || st.market;
+      drawPlayer(box, ctx, g, p, color);
+    } }, gr)));
+  if (st.alt) {
+    fill(box, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' } },
+      h('div', { class: 'pl-head' },
+        avatar(p.name, color, 84, p.nbaId),
+        h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '0' } },
+          h('h1', {}, p.name),
+          h('span', { class: 'sub pl-vs' }, `${p.team} ${p.home ? 'vs' : '@'} ${p.opp}`),
+          h('span', { class: 'sub' }, `${roleName(p.role, true)} · ${tipDay(g.game.date)} ${tipTime(g.game.date)}`))),
+      groupRow(), ddSection(p, st, () => drawPlayer(box, ctx, g, p, color))));
+    return;
+  }
 
   const lineInput = h('input', { class: 'sp-input', inputmode: 'decimal', 'aria-label': 'Linea', value: num(ui.line) });
   const maxLine = Math.max(50, Math.ceil(Math.max(...(series => series.length ? series : [0])(rowsFor(p.log, mk).map((r) => value(r, mk)).filter((v) => v != null))) + 10));
@@ -678,8 +730,7 @@ function drawPlayer(box, ctx, g, p, color) {
         h('span', { class: 'sub' }, `${roleName(p.role, true)} · ${tipDay(g.game.date)} ${tipTime(g.game.date)}`),
         h('span', { class: 'sub' }, `${num(p.min)} min · media ${num(m.seasonAvg)} ${SHORT[mk].toLowerCase()}`,
           status ? h('span', { class: `vw-tag ${status.cls}`, style: { marginLeft: '6px' } }, status.label) : null))),
-    h('div', { class: 'vw-row' }, GROUPS.map((gr) => h('button', { class: 'vw-chip', 'aria-pressed': String(group === gr),
-      onclick: () => { st.market = Object.keys(MARKETS).find((k) => MARKETS[k][0] === gr && p.markets[k]) || st.market; drawPlayer(box, ctx, g, p, color); } }, gr))),
+    groupRow(),
     h('div', { class: 'vw-row' }, Object.keys(MARKETS).filter((k) => MARKETS[k][0] === group && p.markets[k]).map((k) =>
       h('button', { class: 'vw-chip sq', 'aria-pressed': String(k === mk), onclick: () => { st.market = k; drawPlayer(box, ctx, g, p, color); } }, SHORT[k]))),
     h('section', { class: 'sp-card pl-sec' },

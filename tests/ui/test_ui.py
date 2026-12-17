@@ -335,6 +335,26 @@ with sync_playwright() as pw:
     p.wait_for_selector('.ak-sheet', state='detached')
     p.wait_for_selector('text=Stephon Castle')
     check('chiedi: tocco sul risultato apre la scheda del giocatore', p.is_visible('text=Stephon Castle'))
+    # Altro → doppia doppia / tripla doppia (dal registro del giocatore, come lo calcola l'app)
+    _cas = next(x for fn in ('board_game.json', 'board_game2.json') for x in json.load(open(os.path.join(FX, fn)))['players'] if x['name'] == 'Stephon Castle')
+    _pl = [r for r in _cas['log'] if (r[3] or 0) > 0][:10]
+    _tens = lambda r: [v for v in (r[4], r[5], r[6], r[7], r[8]) if (v or 0) >= 10]
+    _dd = sum(len(_tens(r)) >= 2 for r in _pl)
+    p.tap('.vw-row >> text=Altro'); p.wait_for_selector('.dd-sec')
+    big = p.inner_text('.dd-sec .rv-big')
+    check('altro: doppia doppia ultime 10 (come a mano)', big.startswith(f'{_dd} su {len(_pl)}') and 'Doppia doppia' in big
+          and p.locator('.dd-chip').count() == 6 and p.locator('.dd-row').count() == len(_pl), (big, _dd, len(_pl)))
+    first = p.inner_text('.dd-row >> nth=0')
+    _t0 = _tens(_pl[0])
+    check('altro: per ogni partita sì/no e le statistiche in doppia cifra', ('DD sì' in first) == (len(_t0) >= 2) and (not _t0 or f'{int(_t0[0])} ' in first), first)
+    p.tap('.dd-sec >> text=Tripla doppia (TD)'); p.tap('.dd-chip:has(small:text-is("L50"))')
+    _p50 = [r for r in _cas['log'] if (r[3] or 0) > 0][:50]
+    check('altro: tripla doppia ultime 50', p.inner_text('.dd-sec .rv-big').startswith(f"{sum(len(_tens(r)) >= 3 for r in _p50)} su {len(_p50)}"), p.inner_text('.dd-sec .rv-big'))
+    p.locator('.dd-sec').screenshot(path='/tmp/ui-dd.png')
+    p.tap('.dd-chip >> text=H2H')
+    check('altro: testa a testa contro l’avversario', p.locator('.dd-row').count() == len([r for r in _cas['h2hLog'] if (r[3] or 0) > 0]))
+    p.tap('.vw-row >> text=Principali'); p.wait_for_selector('.pl-ou')
+    check('altro: si torna ai mercati con la linea', p.locator('.dd-sec').count() == 0 and p.is_visible('.pl-ou'))
     # senza un compagno: il grafico usa solo le partite in cui mancava
     bars0 = p.locator('.pl-chart .bar, .pl-chart rect').count()
     p.locator('.wo-pick select').scroll_into_view_if_needed()

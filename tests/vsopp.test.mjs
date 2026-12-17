@@ -67,3 +67,21 @@ test('stesso ruolo contro l’avversario: linea loro, risultato, confronto con l
   assert.equal(r2.n, 5); assert.equal(r2.games, 4); assert.equal(r2.hitters, 3);
   assert.equal(roleVsOpp([], 'pts', 10).rate, null);
 });
+
+test('doppia doppia e tripla doppia: conteggi e statistiche in doppia cifra', async () => {
+  const { ddGame, ddSummary, COL } = await import('../app/js/lib/calc.js');
+  const r = (min, pts, reb, ast, stl, blk, season = 1) => { const x = new Array(19).fill(0); x[COL.min] = min; x[COL.pts] = pts; x[COL.reb] = reb;
+    x[COL.ast] = ast; x[COL.stl] = stl; x[COL.blk] = blk; x[COL.season] = season; return x; };
+  assert.deepEqual(ddGame(r(30, 24, 11, 3, 1, 0)).tens.map((t) => t.l), ['punti', 'rimbalzi']);
+  assert.equal(ddGame(r(30, 24, 11, 3, 1, 0)).dd, true); assert.equal(ddGame(r(30, 24, 11, 3, 1, 0)).td, false);
+  assert.equal(ddGame(r(30, 10, 10, 10, 0, 0)).td, true);                 // 10 conta come doppia cifra
+  assert.equal(ddGame(r(30, 9, 10, 2, 0, 10)).dd, true);                   // rimbalzi + stoppate
+  assert.equal(ddGame(r(30, 30, 9, 9, 0, 0)).dd, false);
+  const log = [r(30, 20, 10, 1, 0, 0), r(0, 0, 0, 0, 0, 0), r(30, 12, 12, 12, 0, 0), r(30, 5, 3, 2, 0, 0), r(30, 15, 11, 2, 0, 0, 0)];
+  const s = ddSummary(log, [r(30, 11, 10, 0, 0, 0)]);
+  assert.deepEqual([s.dd.L5.w, s.dd.L5.n], [3, 4]);                        // la partita non giocata non conta
+  assert.deepEqual([s.td.L5.w, s.td.L5.n], [1, 4]);
+  assert.deepEqual([s.dd.season.w, s.dd.season.n], [2, 3]);                // solo questa stagione
+  assert.deepEqual([s.dd.H2H.w, s.dd.H2H.n], [1, 1]);
+  assert.equal(ddSummary([], null).dd.L10.rate, null);
+});

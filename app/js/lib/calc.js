@@ -166,3 +166,22 @@ export function roleVsOpp(rows, market, line, exceptId = null) {
     withLine: withLine.length, overTheirs: withLine.filter((x) => x.result === 'over').length,
     overMine: out.filter((x) => x.overMine).length };
 }
+
+// ── Doppia doppia / tripla doppia ──
+// In doppia cifra (10 o più) in almeno 2 (DD) o 3 (TD) tra punti, rimbalzi, assist, rubate, stoppate.
+export const DD_STATS = [['pts', 'punti'], ['reb', 'rimbalzi'], ['ast', 'assist'], ['stl', 'rubate'], ['blk', 'stoppate']];
+export function ddGame(row) {
+  const tens = DD_STATS.filter(([k]) => (row[COL[k]] || 0) >= 10).map(([k, l]) => ({ k, l, v: row[COL[k]] }));
+  return { dd: tens.length >= 2, td: tens.length >= 3, tens };
+}
+// Partite giocate (prima le più recenti): quante DD/TD su ultime 5/10/20/50, stagione e testa a testa
+export function ddSummary(log, h2hLog) {
+  const played = (rows) => (rows || []).filter((r) => (r[COL.min] || 0) > 0);
+  const all = played(log);
+  const count = (rows, k) => { const n = rows.length; const w = rows.filter((r) => ddGame(r)[k]).length; return { n, w, rate: n ? w / n : null }; };
+  const sets = { L5: all.slice(0, 5), L10: all.slice(0, 10), L20: all.slice(0, 20), L50: all.slice(0, 50),
+    season: all.filter((r) => r[COL.season] === 1), H2H: played(h2hLog) };
+  const out = {};
+  for (const k of ['dd', 'td']) out[k] = Object.fromEntries(Object.entries(sets).map(([s, rows]) => [s, count(rows, k)]));
+  return { ...out, rows: sets };
+}
