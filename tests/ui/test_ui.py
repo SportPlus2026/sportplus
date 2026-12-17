@@ -91,7 +91,8 @@ with sync_playwright() as pw:
     p.tap('nav.ap-tabs >> text=Props')
     check('app: cambio scheda funziona al tocco', p.inner_text('header h1') == 'Props')
     p.tap('text=Calcio')
-    check('app: cambio sport funziona al tocco', p.get_attribute('.ap-seg button:nth-child(2)', 'aria-pressed') == 'true')
+    check('app: cambio sport funziona al tocco', p.get_attribute('.ap-seg >> text=Calcio', 'aria-pressed') == 'true'
+          and p.locator('.ap-seg button').count() == 4 and p.is_visible('.ap-seg >> text=Eurolega'))
     time.sleep(0.2)
     check('app: sessione unica registrata sul profilo', 'sessionId' in (p.evaluate("window.__MOCK.docs['users/u1']") or {}))
     p.screenshot(path='/tmp/ui-app.png')
@@ -173,6 +174,21 @@ with sync_playwright() as pw:
     sys.path.insert(0, os.path.dirname(__file__))
     import soccer_data
     sdocs, sfx, spicks, slive = soccer_data.build('2026-12-08')
+    # Eurolega: tabellone vero calcolato dal server sui tabellini salvati (stesse schermate dell'NBA)
+    import datetime as _dt, tempfile as _tf
+    import run_euroleague as _RE, euroleague_board as _EB
+    _s = json.load(open(os.path.join(FX, '..', 'euroleague', 'sample.json')))
+    _t = lambda x: {'id': x, 'name': x, 'short': {'PAR': 'Partizan', 'BAR': 'Barca'}[x], 'abbr': x, 'crest': 'https://media-cdn.incrowdsports.com/crest.png', 'score': None}
+    _sched = [{'id': 'E2026_900', 'season': 'E2026', 'code': 900, 'utc': '2026-12-08T19:45:00Z', 'date': '2026-12-08', 'round': 14,
+               'phase': 'RS', 'played': False, 'home': _t('PAR'), 'away': _t('BAR')}]
+    _st = _RE.Store(_tf.mkdtemp())
+    _EB.publish(_st, _dt.date(2026, 12, 8), [g for g in _s['archive'] if g['date'] < '2026-12-08'], _sched, _s['people'], dry=True, days_ahead=0)
+    el_day = _st.read('out', 'el_day_2026-12-08.json'); el_game = _st.read('out', 'el_game_E2026_900.json')
+    nba_docs['sports/euroleague/days/2026-12-08'] = el_day
+    nba_docs['sports/euroleague/days/2026-12-08/games/E2026_900'] = {'game': el_game['game'], 'pace': el_game['pace']}
+    for _tid in ('PAR', 'BAR'):
+        nba_docs[f'sports/euroleague/days/2026-12-08/games/E2026_900/teams/{_tid}'] = {
+            'players': [x for x in el_game['players'] if x['teamId'] == _tid], 'presence': el_game['presence'][_tid], 'vsRole': el_game['vsRole'][_tid]}
     nba_docs.update(sdocs)
     import tennis_data
     tdocs, tsched, tpicks, tlive = tennis_data.build('2026-12-08')
@@ -455,6 +471,47 @@ with sync_playwright() as pw:
     p.tap('button[aria-label="Giorno successivo"]')
     p.wait_for_selector('text=Nessuna partita NBA')
     check('giorno senza dati: messaggio chiaro', True)
+    # ── Eurolega: stesse schermate dell'NBA, dati dell'Eurolega ──
+    el_imgs = []
+    p.route('https://media-cdn.incrowdsports.com/**', lambda r: (el_imgs.append(r.request.url), r.fulfill(status=200, content_type='image/png', body=PNG))[1])
+    p.route('https://media-cdn.cortextech.io/**', lambda r: (el_imgs.append(r.request.url), r.fulfill(status=200, content_type='image/png', body=PNG))[1])
+    p.tap('nav.ap-tabs >> text=Home')
+    p.tap('.ap-seg >> text=Eurolega')
+    p.wait_for_selector('.vw-el-note')
+    hm = p.inner_text('main') if p.locator('main').count() else p.inner_text('body')
+    check('eurolega home: niente ★, spiegazione, giornata giusta', 'Giocate consigliate' not in hm and 'niente ★' in p.inner_text('.vw-el-note')
+          and p.locator('.vw-pick:not(.vw-safe)').count() == 0 and 'NBA sicure' not in hm, hm[:300])
+    el_m = el_day['games'][0]['matchups']
+    check('eurolega home: matchup migliori', (p.locator('.mt-home .mt-row').count() == len(el_m)) if el_m else not p.is_visible('text=Matchup migliori'), len(el_m))
+    p.tap('nav.ap-tabs >> text=Partite'); p.wait_for_selector('.vw-game')
+    eg = p.inner_text('.vw-game')
+    check('eurolega partite: Barca @ Partizan, niente mercati di squadra NBA', 'Barca' in eg and 'Partizan' in eg and p.locator('.vw-game .vw-tm-box, .vw-game .vw-tm-note').count() == 0, eg[:200])
+    p.wait_for_timeout(300)
+    check('eurolega: stemmi ufficiali (non i loghi NBA)', any('crest.png' in u for u in el_imgs) and p.locator('.vw-game .vw-av.tl img').count() == 2, el_imgs[:3])
+    p.tap('.vw-game >> .mt-btn'); p.wait_for_selector('.vw-game >> .mt-card')
+    mtc = p.inner_text('.vw-game >> .mt-card')
+    pi = el_day['games'][0]['paceInfo']
+    check('eurolega: ritmo e cosa concede ai ruoli', str(pi['expected']).replace('.', ',') in mtc and p.locator('.vw-game .mt-cell').count() == 24, mtc[:200])
+    p.tap('.vw-game >> .vw-game-head'); p.wait_for_selector('.vw-prop')
+    check('eurolega props: giocatori della partita', p.locator('.vw-prop').count() >= 15)
+    top = el_game['players'][0]
+    p.tap(f'.vw-prop[data-pid="{top["id"]}"] >> .top'); p.wait_for_selector('.pl-ou')
+    ou = p.inner_text('.pl-ou >> nth=0')
+    same = any(f"OVER {str(m['line']).replace('.', ',')}" in ou and f"{round(m['p'] * 100)}%" in ou for m in top['markets'].values())
+    check('eurolega scheda: giocatore, linea stimata, probabilità del server', p.is_visible(f'text={top["name"]}') and p.is_visible('text=Fonte: stimata (proiezione)') and same, ou)
+    check('eurolega scheda: stesso ruolo e con/senza compagno', p.locator('.rv-sec').count() == 1 and p.locator('.wo-mode').count() == 1
+          and 'l’Eurolega' in p.inner_text('.rv-sec') and 'DraftKings' not in p.inner_text('.rv-sec') and p.is_visible('text=Eurolega: niente ★')
+          and 'DraftKings' not in p.inner_text('.pl-sec >> nth=0'))
+    p.tap('text=Gioca Over'); p.wait_for_selector('.bt-sheet')
+    p.fill('.bt-sheet .bt-odds', '1,80'); p.tap('.bt-sheet >> text=10 €'); p.tap('.bt-sheet >> text=Salva giocata')
+    p.wait_for_selector('.bt-sheet', state='detached')
+    elb = p.evaluate("Object.values(window.__MOCK.docs).filter(d => d.legs && d.legs[0] && d.legs[0].sport === 'euroleague')")
+    check('eurolega: giocata salvata come Eurolega (si chiude con i tabellini dell’Eurolega)', len(elb) == 1 and elb[0]['legs'][0]['gameId'] == 'E2026_900'
+          and elb[0]['legs'][0]['playerId'] == top['id'], elb)
+    p.screenshot(path='/tmp/ui-el-player.png', full_page=True)
+    p.tap('button[aria-label=Indietro]')
+    p.tap('.ap-seg >> text=NBA'); p.wait_for_selector('text=Nessuna partita NBA')
+    check('di nuovo NBA: torna la giornata NBA di prima', p.is_visible('text=Nessuna partita NBA'))
     # ── Calcio ──
     espn = []
     p.route('https://upload.wikimedia.org/**', lambda r: r.fulfill(status=200, content_type='image/png', body=PNG))

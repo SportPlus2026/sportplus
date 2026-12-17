@@ -65,8 +65,9 @@ export function evaluate(player, market, line, { overOdds = null, filter = 'all'
   const h2hVals = Q1.has(market) ? [] : series(rowsFor(h2hLog, market), market);
   const dk = m.dk;
   let pModel, fin;
-  if (!dk && CAL[market]) {   // senza linea DraftKings: probabilità calibrata sul passato (come il server)
-    pModel = pCal(market, m.projection, m.sd, line, hitRate(vals, line, 20));
+  const calp = m.cal || CAL[market];
+  if (!dk && calp) {   // senza linea DraftKings: probabilità calibrata sul passato (come il server; Eurolega: m.cal)
+    pModel = pCal(market, m.projection, m.sd, line, hitRate(vals, line, 20), calp);
     fin = { p: pModel, pMarket: null };
   } else if (m.v2) {          // modello v2 (mercati principali): stessa formula del server
     pModel = pLineV2(m.v2.projection, m.v2.sd, line);

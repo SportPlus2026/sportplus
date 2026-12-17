@@ -33,6 +33,14 @@ class TestSicure(unittest.TestCase):
         h = lambda l: sum(v > l for v in vals[:20]) / 20
         self.assertLess(M2.p_cal('pts', 23.0, 7.0, s['line'] + 1, h(s['line'] + 1)), M2.SAFE_P)   # un punto sopra non basta
 
+    def test_linea_minima(self):
+        # tanti punti di fila: la linea al 90% sarebbe bassissima, ma sotto metà proiezione (o sotto 4,5) non si va
+        vals = [20] * 20
+        s = M2.safe_line('pts', 20.0, 9.0, 19.5, vals)
+        self.assertTrue(s is None or s['line'] >= 10.0)
+        self.assertIsNone(M2.safe_line('ast', 1.2, 1.0, 0.5, [2] * 20))       # stimata 0,5: sotto il minimo di 1,5, niente sicura
+        self.assertEqual(M2.SAFE_MIN_LINE['pra'], 7.5)
+
     def test_solo_mercati_offerti(self):
         self.assertIsNone(M2.safe_line('fga', 15.0, 4.0, 14.5, [15] * 20))
 

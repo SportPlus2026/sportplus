@@ -81,7 +81,24 @@ def _name(s: str) -> str:
     if ',' in s:
         last, first = [x.strip() for x in s.split(',', 1)]
         s = f'{first} {last}'
-    return ' '.join(w[:1].upper() + w[1:].lower() if w.isupper() or w.islower() else w for w in s.split()).replace(' Mc', ' Mc')
+    return ' '.join(_word(w) for w in s.split())
+
+
+ROMAN = {'II', 'III', 'IV', 'V'}
+
+
+def _word(w: str) -> str:
+    if w.upper() in ROMAN:
+        return w.upper()
+    out = w if not (w.isupper() or w.islower()) else '-'.join(x[:1].upper() + x[1:].lower() for x in w.split('-'))
+    if out.startswith('Mc') and len(out) > 2:
+        out = 'Mc' + out[2:3].upper() + out[3:]
+    return out
+
+
+def fix_name(name: str) -> str:
+    """Nomi già salvati nell'archivio con la vecchia scrittura ('Jimmy Clark Iii' → 'Jimmy Clark III')."""
+    return ' '.join(_word(w) for w in (name or '').split())
 
 
 def _minutes(m) -> float:

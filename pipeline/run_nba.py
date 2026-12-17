@@ -360,7 +360,7 @@ SAFE_MIN = 24.0
 def safe_picks(out_games, n=10):
     """NBA sicure: per ogni giocatore disponibile la linea più alta con probabilità calibrata ≥ 90%
     (fino al 95%: sopra la quota non la paga nessuno). Una per giocatore, quella con la quota più alta; 10 al giorno,
-    prima le quote più alte. Nel test sulla seconda metà di questa stagione: 270 giocate, 94,8% vinte (promesso 90,2%)."""
+    prima le quote più alte. Nel test sulla seconda metà di questa stagione, con la linea minima: 213 giocate, 91,5% vinte (promesso 90,7%)."""
     from sportplus.board import DOUBTFUL
     out = []
     for og in out_games:

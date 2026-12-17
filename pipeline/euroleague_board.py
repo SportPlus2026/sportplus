@@ -13,7 +13,7 @@ from sportplus import board as B, season as S, model as M
 from euroleague import source as E, calib as C
 
 SAFE_MIN = C.SAFE_MIN          # minuti di media per le sicure (tarato nel test)
-SAFE_N = 10
+SAFE_N = C.SAFE_N          # 0: per l'Eurolega le sicure non hanno passato il test (euroleague/calib.py)
 PALETTE = ('#0E4C92', '#B3121F', '#0B6E4F', '#6A1B9A', '#C25E00', '#1F2A37', '#00838F', '#8E244D', '#2E7D32', '#5D4037')
 
 

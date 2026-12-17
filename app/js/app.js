@@ -4,7 +4,7 @@ import { BLOCK_MESSAGES, authErrorMessage, mailtoLink } from './lib/access.js';
 import { isValidEmail, normalizeEmail, formatDay, lastDayFromExpiresAt } from './lib/subscription.js';
 import { CONTACT_EMAIL } from '../firebase-config.js';
 import { renderHome, renderGames, renderProps, renderPlayer, renderVerify as renderVerification, dateBar } from './screens.js';
-import { currentSlate, loadLive } from './nba.js';
+import { currentSlate, loadLive, setLeague } from './nba.js';
 import { syncLines } from './lines.js';
 import { pushState, enablePush, disablePush, refreshPush, KINDS } from './push.js';
 import { doc, getDoc, setDoc, serverTimestamp } from '../vendor/firebase.js';
@@ -150,7 +150,8 @@ const TABS = [
   { id: 'giocate', label: 'Giocate', icon: 'M6 3h12v18l-6-4-6 4z' },
   { id: 'verifica', label: 'Verifica', icon: 'M20 6L9 17l-5-5' }
 ];
-const SPORTS = [['nba', 'NBA'], ['calcio', 'Calcio'], ['tennis', 'Tennis']];
+const SPORTS = [['nba', 'NBA'], ['eurolega', 'Eurolega'], ['calcio', 'Calcio'], ['tennis', 'Tennis']];
+const BASKET = new Set(['nba', 'eurolega']);
 const svg = (d, s = 22) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 
 // Home e Partite si aggiornano da sole quando cambiano i punteggi live
@@ -184,8 +185,21 @@ function watchLive(acc) {
   }, 60e3);
 }
 
+// NBA ed Eurolega usano le stesse schermate: cambiando sport si cambia cartella dei dati e giornata.
+function switchSport(id) {
+  if (state.sport === id) return;
+  state.dates ||= {};
+  if (BASKET.has(state.sport)) state.dates[state.sport] = state.date;
+  if (BASKET.has(id)) {
+    state.date = state.dates[id] || (id === 'eurolega' ? romeToday() : currentSlate());
+    state.props.game = 'all'; state.player = null;
+  }
+  state.sport = id;
+}
+
 function renderApp(acc) {
   if (!synced) { synced = true; syncLines(); refreshPush(); watchLive(acc); }
+  setLeague(state.sport === 'eurolega' ? 'euroleague' : 'nba');
   const inPlayer = state.view === 'player' && state.player;
   const tab = TABS.find((t) => t.id === state.tab);
   const content = h('section', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } });
@@ -252,7 +266,7 @@ function renderApp(acc) {
         h('button', { class: 'ap-icon', 'aria-label': 'Account', onclick: () => openMenu(acc) },
           h('span', { html: svg('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0', 20) }))),
       inPlayer || inMatch || inSlips ? null : h('div', { class: 'ap-seg', role: 'group', 'aria-label': 'Sport' },
-        SPORTS.map(([id, label]) => h('button', { 'aria-pressed': String(state.sport === id), onclick: () => { state.sport = id; state.view = 'tabs'; rerender(); } }, label))),
+        SPORTS.map(([id, label]) => h('button', { 'aria-pressed': String(state.sport === id), onclick: () => { switchSport(id); state.view = 'tabs'; rerender(); } }, label))),
       showDate && !inPlayer ? (state.sport === 'calcio' ? soccerDateBar(ctx) : state.sport === 'tennis' ? tennisDateBar(ctx) : dateBar(ctx)) : null,
       state.view === 'tabs' && state.tab === 'home' ? h('button', { class: 'sp-card sl-entry', onclick: () => ctx.openSlips() },
         h('span', { class: 'ic', html: svg('M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6', 20) }),

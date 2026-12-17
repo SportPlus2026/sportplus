@@ -1,10 +1,10 @@
-// Schermate NBA con i dati reali: Home, Partite, Props, scheda giocatore.
+// Schermate NBA ed Eurolega con i dati reali: Home, Partite, Props, scheda giocatore (stessi dati, cartelle diverse).
 import { h, clear, fill, toast } from './lib/dom.js';
 import { itDetail } from './lib/livetext.js';
 import { withWithout, MARKETS, GROUPS, SHORT, evaluate, value, rowsFor, COL, vsOpponent, VS_STATS, logWithout, logWith, roleVsOpp, series } from './lib/calc.js';
 import { logoUrl } from './lib/teams.js';
 import { courtSpots } from './lib/court.js';
-import { loadIndex, loadDay, loadGame, loadAllGames, currentSlate, shiftDay, dayLabel, dateLabel, tipTime, tipDay, statusIt } from './nba.js';
+import { loadIndex, loadDay, loadGame, loadAllGames, currentSlate, shiftDay, dayLabel, dateLabel, tipTime, tipDay, statusIt, league } from './nba.js';
 import { getLine, saveLine, resetLine } from './lines.js';
 
 const pct = (x) => (x == null ? '—' : Math.round(x * 100) + '%');
@@ -14,22 +14,28 @@ const evTxt = (x) => (x == null ? '—' : (x >= 0 ? '+' : '') + num(x * 100, 1) 
 const initials = (name) => (name || '?').split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 const rateCls = (x) => (x == null ? 'r-n' : x >= 0.6 ? 'r-g' : x < 0.45 ? 'r-r' : 'r-n');
 
-// Foto ufficiale NBA.com quando c'è il codice; altrimenti, o se non si carica, le iniziali.
+// Foto ufficiale (NBA.com dal codice; Eurolega: indirizzo della foto ufficiale); altrimenti, o se non si carica, le iniziali.
+const photoUrl = (id) => (!id ? null : /^\d+$/.test(String(id)) ? `https://cdn.nba.com/headshots/nba/latest/260x190/${id}.png`
+  : /^https:\/\/media-cdn\.(cortextech\.io|incrowdsports\.com)\//.test(String(id)) ? String(id) : null);
 function avatar(name, color, size = 40, nbaId = null) {
   const box = h('div', { class: 'vw-av', 'aria-hidden': 'true', style: { width: size + 'px', height: size + 'px', background: color || '#1F2A37', fontSize: Math.round(size / 3) + 'px' } }, initials(name));
-  if (nbaId && /^\d+$/.test(String(nbaId))) {
-    const img = h('img', { alt: '', decoding: 'async', referrerpolicy: 'no-referrer',
-      src: `https://cdn.nba.com/headshots/nba/latest/260x190/${nbaId}.png` });
+  const src = photoUrl(nbaId);
+  if (src) {
+    const img = h('img', { alt: '', decoding: 'async', referrerpolicy: 'no-referrer', src });
     img.addEventListener('load', () => { box.textContent = ''; box.append(img); box.classList.add('ph'); });
     img.addEventListener('error', () => img.remove());
   }
   return box;
 }
 
-// Logo della squadra (NBA.com); se non si carica restano sigla e colore.
+// Logo della squadra (NBA.com; Eurolega: stemma ufficiale arrivato con i dati); se non si carica restano sigla e colore.
+const LOGOS = {};
+function rememberLogos(games) {
+  for (const g of games || []) for (const s of ['home', 'away']) if (g[s]?.logo) (LOGOS[league()] ||= {})[g[s].abbr] = g[s].logo;
+}
 function teamLogo(abbr, color, size = 36) {
   const box = h('div', { class: 'vw-av tl', 'aria-hidden': 'true', style: { width: size + 'px', height: size + 'px', background: color || '#1F2A37', fontSize: Math.round(size / 3.2) + 'px' } }, abbr || '?');
-  const url = logoUrl(abbr);
+  const url = league() === 'nba' ? logoUrl(abbr) : LOGOS[league()]?.[abbr] || null;
   if (url) {
     const img = h('img', { alt: '', decoding: 'async', referrerpolicy: 'no-referrer', src: url });
     img.addEventListener('load', () => { box.textContent = ''; box.append(img); box.classList.add('lg'); });
@@ -60,7 +66,8 @@ async function withDay(box, ctx, fn) {
   loading(box);
   try {
     const day = await loadDay(ctx.state.date);
-    if (!day || !(day.games || []).length) return message(box, 'Nessuna partita NBA in questa giornata, oppure i dati non sono ancora pronti.');
+    if (!day || !(day.games || []).length) return message(box, `Nessuna partita ${league() === 'nba' ? 'NBA' : 'di Eurolega'} in questa giornata, oppure i dati non sono ancora pronti.`);
+    rememberLogos(day.games);
     await fn(day);
   } catch (e) {
     console.error(e);
@@ -73,8 +80,10 @@ export function renderHome(box, ctx) {
   withDay(box, ctx, (day) => {
     const colors = teamColors(day);
     const picks = day.picks || [];
+    const el = day.league === 'euroleague';
     fill(box, 
-      h('div', { class: 'vw-h2' }, h('h2', {}, 'Giocate consigliate'), h('span', {}, picks.length ? `${picks.length} · 1 per giocatore` : '')),
+      el ? null : h('div', { class: 'vw-h2' }, h('h2', {}, 'Giocate consigliate'), h('span', {}, picks.length ? `${picks.length} · 1 per giocatore` : '')),
+      el ? h('div', { class: 'sp-card vw-msg vw-el-note' }, 'Eurolega: i siti di riferimento non pubblicano le linee dei giocatori, quindi niente ★. Le probabilità sono tarate sulle partite passate dell’Eurolega: guarda le sicure e i matchup, poi confronta con la quota del tuo sito.') :
       picks.length ? picks.map((p) => h('button', { class: 'sp-card vw-pick', onclick: () => ctx.openPlayer(p.gameId, p.playerId, p.market) },
         avatar(p.name, colors[p.team], 46, p.nbaId),
         h('div', { style: { flex: '1', minWidth: '0', display: 'flex', flexDirection: 'column', gap: '3px' } },
@@ -110,7 +119,7 @@ function bestMatchups(day, colors, ctx) {
 function safeSection(day, colors, ctx) {
   const safe = day.safe || [];
   if (!safe.length) return null;
-  return [h('div', { class: 'vw-h2' }, h('h2', {}, 'NBA sicure'), h('span', {}, `${safe.length} · ~9 su 10 nel test`)),
+  return [h('div', { class: 'vw-h2' }, h('h2', {}, `${day.league === 'euroleague' ? 'Eurolega' : 'NBA'} sicure`), h('span', {}, `${safe.length} · ~9 su 10 nel test`)),
     h('div', { class: 'sp-card vw-msg vw-safe-note' }, 'Linee basse che nel test sul passato hanno vinto circa 9 volte su 10. Giocale solo se il tuo sito paga almeno la quota minima: sotto quella si perde anche vincendo spesso.'),
     safe.map((p) => h('button', { class: 'sp-card vw-pick vw-safe', onclick: () => ctx.openPlayer(p.gameId, p.playerId, p.market) },
       avatar(p.name, colors[p.team], 46, p.nbaId),
@@ -143,7 +152,7 @@ export function renderGames(box, ctx) {
         h('div', { class: 'bk-btns' },
           g.home.five?.five?.length || g.away.five?.five?.length ? fiveToggle(g, ctx) : null,
           g.paceInfo || g.roleD || (g.matchups || []).length ? matchToggle(g, ctx) : null),
-        g.state === 'pre' ? teamMarkets(g, ctx) : null);
+        g.state === 'pre' && g.league !== 'euroleague' ? teamMarkets(g, ctx) : null);
     }), h('p', { class: 'vw-msg', style: { padding: '4px 8px', fontSize: '12px' } }, 'Tocca una partita per vedere i giocatori.'));
   });
 }
@@ -427,7 +436,7 @@ function propRow({ g, p, m }, ctx, colors) {
 function vsSection(p, mk, line) {
   const v = vsOpponent(p, mk, line);
   const head = h('h2', {}, `Contro ${p.opp}`, h('small', {}, v.n ? `${v.n} partite in carriera${v.thisSeason ? ` · ${v.thisSeason} in questa stagione` : ''}` : ''));
-  if (!v.n) return h('section', { class: 'sp-card pl-sec vs-sec' }, head, h('div', { class: 'pl-fails' }, `${p.name} non ha mai giocato contro ${p.opp} nelle stagioni in archivio (dal 2021).`));
+  if (!v.n) return h('section', { class: 'sp-card pl-sec vs-sec' }, head, h('div', { class: 'pl-fails' }, `${p.name} non ha mai giocato contro ${p.opp} nelle stagioni in archivio (dal ${league() === 'nba' ? '2021' : '2024'}).`));
   const diff = (a, b) => (a == null || b == null ? null : a - b);
   const sign = (d) => (d == null ? '' : `${d >= 0 ? '+' : '−'}${num(Math.abs(d))}`);
   const col = (d) => (d == null || Math.abs(d) < 0.05 ? 'var(--text-2)' : d > 0 ? 'var(--over)' : 'var(--under)');
@@ -491,7 +500,7 @@ function roleSection(g, p, mk, line) {
       h('div', {}, h('small', {}, `Sulla linea ${num(line)} di ${p.name.split(' ').slice(-1)[0]}`), h('b', {}, `${r.overMine} su ${r.n}`),
         h('span', {}, `media ${num(r.avg)} ${mkName}`))),
     roleList(r.rows, line),
-    h('div', { class: 'pl-fails' }, `${MARKETS[mk][1]}: ${who} avversarie (con almeno 10 minuti) in tutte le partite di ${p.opp} di questa stagione. ✓ = Over sulla linea che hai scelto. Linea = linea di riferimento DraftKings di quella partita. Ruoli come li indica ESPN: guardie, ali, centri.`));
+    h('div', { class: 'pl-fails' }, `${MARKETS[mk][1]}: ${who} avversarie (con almeno 10 minuti) in tutte le partite di ${p.opp} di questa stagione. ✓ = Over sulla linea che hai scelto.${league() === 'nba' ? ' Linea = linea di riferimento DraftKings di quella partita.' : ''} Ruoli come li indica ${league() === 'nba' ? 'ESPN' : 'l’Eurolega'}: guardie, ali, centri.`));
 }
 
 function chip(label, v) {
@@ -593,7 +602,8 @@ function drawPlayer(box, ctx, g, p, color) {
         h('div', { class: 'pl-box' },
           h('button', { class: 'sp-btn over', onclick: () => ctx.openBetSheet({ side: 'over', p, g, market: mk, line: ui.line, prob: r.p, odds: ui.over || r.odds }) }, 'Gioca Over'),
           h('button', { class: 'sp-btn danger', onclick: () => ctx.openBetSheet({ side: 'under', p, g, market: mk, line: ui.line, prob: 1 - r.p, odds: underOdds }) }, 'Gioca Under')),
-        r.fails.length ? h('div', { class: 'pl-fails' }, 'Non è un Over suggerito: ' + r.fails.join(', ') + '.')
+        g.game.league === 'euroleague' ? h('div', { class: 'pl-fails' }, 'Eurolega: niente ★ (i siti non pubblicano le linee dei giocatori). Probabilità tarata sulle partite passate dell’Eurolega.')
+          : r.fails.length ? h('div', { class: 'pl-fails' }, 'Non è un Over suggerito: ' + r.fails.join(', ') + '.')
           : p.bestStar !== mk ? h('div', { class: 'pl-fails' }, `Supera i controlli, ma per ${p.name} il suggerimento è su ${SHORT[p.bestStar] || 'un altro mercato'} (al massimo uno per giocatore).`) : null),
 
       vsSection(p, mk, ui.line),
@@ -652,7 +662,7 @@ function drawPlayer(box, ctx, g, p, color) {
         why('Difesa avversaria (squadra + ruolo)', pctDiff(m.factors.defense)),
         why('Compagni assenti', m.factors.absence > 1 ? pctDiff(m.factors.absence) : 'nessun effetto'),
         why('Seconda partita in due sere', m.factors.b2b ? 'Sì (−3%)' : 'No'),
-        why('Peso del bookmaker nella stima', m.dk ? '65% (linea DraftKings)' : 'nessuno: linea DraftKings assente')));
+        why('Peso del bookmaker nella stima', m.dk ? '65% (linea DraftKings)' : league() === 'nba' ? 'nessuno: linea DraftKings assente' : 'nessuno: per l’Eurolega non ci sono linee')));
     live.style.minHeight = '';
     window.scrollTo(0, y);
     if (focusId) live.querySelector(`[aria-label="${CSS.escape(focusId)}"]`)?.focus({ preventScroll: true });

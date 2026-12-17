@@ -23,9 +23,9 @@
   color: var(--text); display: inline-flex; align-items: center; justify-content: center; }
 .ap-ask { height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid rgba(34,211,238,0.6); background: rgba(34,211,238,0.12);
   color: var(--brand-hi); font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 0 18px rgba(34,211,238,0.3); }
-.ap-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: 16px;
+.ap-seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: 16px;
   background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); }
-.ap-seg button { height: 40px; border-radius: 12px; border: 1px solid transparent; background: none; color: var(--muted); font-size: 14px; font-weight: 500; }
+.ap-seg button { height: 40px; border-radius: 12px; border: 1px solid transparent; background: none; color: var(--muted); font-size: 13px; font-weight: 500; }
 .ap-seg button[aria-pressed="true"] { border-color: rgba(34,211,238,0.5); background: rgba(34,211,238,0.14); color: var(--brand-hi); font-weight: 600; box-shadow: 0 0 16px rgba(34,211,238,0.25); }
 
 .ap-tabs { position: fixed; left: 50%; transform: translateX(-50%); width: min(740px, calc(100% - 20px));

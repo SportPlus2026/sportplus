@@ -42,7 +42,7 @@ export function slipBar(ctx) {
 // Selezione di una giocata dal tabellone
 function legFrom({ side, p, g, market, line, prob, odds, leg }) {
   if (leg) return leg;   // mercati di squadra: selezione già pronta
-  return { gameId: g.game.id, playerId: p.id, name: p.name, team: p.team, opp: p.opp, market, line, side,
+  return { ...(g.game.league === 'euroleague' ? { sport: 'euroleague' } : {}), gameId: g.game.id, playerId: p.id, name: p.name, team: p.team, opp: p.opp, market, line, side,
     odds: odds || null, prob: prob ?? null, gameLabel: `${g.game.away.abbr} @ ${g.game.home.abbr}` };
 }
 const signed = (x) => (x > 0 ? '+' : '') + num(x, 1);

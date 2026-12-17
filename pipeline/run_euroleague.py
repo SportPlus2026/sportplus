@@ -66,6 +66,7 @@ def update_archive(store: Store, day: dt.date) -> tuple[list[dict], dict, dict]:
             if got:
                 # ruoli aggiornati (un giocatore senza ruolo all'inizio può averlo dopo)
                 for p in got['players']:
+                    p['name'] = E.fix_name(p['name'])
                     if not p.get('role') and (roles.get(p['id']) or {}).get('pos'):
                         p['role'] = roles[p['id']]['pos']
                 archive.append(got)
