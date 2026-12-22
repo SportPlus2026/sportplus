@@ -3,14 +3,14 @@ formazioni e statistiche dei giocatori; per le altre restano gol e risultato."""
 
 LEAGUES = {
     # Italia
-    'ita.1': 'Serie A', 'ita.2': 'Serie B', 'ita.coppa_italia': 'Coppa Italia',
+    'ita.1': 'Serie A', 'ita.2': 'Serie B', 'ita.coppa_italia': 'Coppa Italia', 'ita.super_cup': 'Supercoppa Italiana',
     # Inghilterra
     'eng.1': 'Premier League', 'eng.2': 'Championship', 'eng.3': 'League One', 'eng.4': 'League Two',
-    'eng.fa': 'FA Cup', 'eng.league_cup': 'Carabao Cup',
+    'eng.fa': 'FA Cup', 'eng.league_cup': 'Carabao Cup', 'eng.charity': 'Community Shield',
     # Spagna, Germania, Francia
-    'esp.1': 'LaLiga', 'esp.2': 'LaLiga 2', 'esp.copa_del_rey': 'Copa del Rey',
-    'ger.1': 'Bundesliga', 'ger.2': '2. Bundesliga', 'ger.dfb_pokal': 'Coppa di Germania',
-    'fra.1': 'Ligue 1', 'fra.2': 'Ligue 2', 'fra.coupe_de_france': 'Coppa di Francia',
+    'esp.1': 'LaLiga', 'esp.2': 'LaLiga 2', 'esp.copa_del_rey': 'Copa del Rey', 'esp.super_cup': 'Supercopa de España',
+    'ger.1': 'Bundesliga', 'ger.2': '2. Bundesliga', 'ger.dfb_pokal': 'Coppa di Germania', 'ger.super_cup': 'Supercoppa di Germania',
+    'fra.1': 'Ligue 1', 'fra.2': 'Ligue 2', 'fra.coupe_de_france': 'Coppa di Francia', 'fra.super_cup': 'Supercoppa di Francia',
     # resto d'Europa
     'ned.1': 'Eredivisie', 'ned.2': 'Eerste Divisie', 'ned.cup': 'Coppa d’Olanda',
     'por.1': 'Primeira Liga', 'por.taca.portugal': 'Coppa di Portogallo', 'bel.1': 'Pro League (Belgio)',
@@ -18,7 +18,7 @@ LEAGUES = {
     'aut.1': 'Bundesliga (Austria)', 'sui.1': 'Super League (Svizzera)', 'den.1': 'Superliga (Danimarca)',
     'nor.1': 'Eliteserien', 'swe.1': 'Allsvenskan', 'rus.1': 'Premier League (Russia)', 'rou.1': 'Liga 1 (Romania)', 
     # coppe europee e nazionali
-    'uefa.champions': 'Champions League', 'uefa.europa': 'Europa League', 'uefa.europa.conf': 'Conference League',
+    'uefa.champions': 'Champions League', 'uefa.europa': 'Europa League', 'uefa.europa.conf': 'Conference League', 'uefa.super_cup': 'Supercoppa UEFA',
     'uefa.nations': 'Nations League', 'fifa.worldq.uefa': 'Qualificazioni Mondiali (UEFA)', 'uefa.euro': 'Europei',
     'fifa.world': 'Mondiali', 'fifa.friendly': 'Amichevoli nazionali', 'fifa.cwc': 'Mondiale per club',
     # Americhe
